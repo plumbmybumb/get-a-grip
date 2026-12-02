@@ -37,12 +37,12 @@ final class PlanMathTests: XCTestCase {
     ///   set 4  5 +  4·10 +  3·20 = 105
     ///   set 5  5 +  2·10 +  1·20 =  45
     ///   set 6  5 +  2·10 +  1·20 =  45   → 990
-    ///   + 5 set breaks × 60             = 300
-    ///                                    1290
+    ///   + 5 set breaks × (60 − 5 lead-in) = 275
+    ///                                    1265
     /// Mutation check: dropping the six lead-ins gives 1260 and a 30 s set break gives
-    /// 1140 — both must fail this test.
-    func testStarterTotalsExactly1290Seconds() {
-        XCTAssertEqual(PlanMath.totalSeconds(starter), 1290)
+    /// 1115 — both must fail this test.
+    func testStarterTotalsExactly1265Seconds() {
+        XCTAssertEqual(PlanMath.totalSeconds(starter), 1265)
     }
 
     func testStarterDerivedNumbers() {
@@ -68,7 +68,7 @@ final class PlanMathTests: XCTestCase {
         let plan = starter
         XCTAssertEqual(PlanMath.subtitleLine(plan), "≈21 min · 36 pulls")
         XCTAssertEqual(PlanMath.summaryLine(plan), "6 sets · 36 pulls · ≈21 min")
-        XCTAssertEqual(PlanMath.totalsLine(plan), "6 sets · 36 pulls · 21:30 in total")
+        XCTAssertEqual(PlanMath.totalsLine(plan), "6 sets · 36 pulls · 21:05 in total")
         XCTAssertEqual(PlanMath.perSideLine(plan), "18 pulls per side · 3:00 under tension per side")
     }
 
@@ -323,7 +323,7 @@ final class PlanMathTests: XCTestCase {
         plan.sets.insert(SetPlan(grip: GripSpec(edgeMM: 25, fingers: .four, position: .drag),
                                  repsPerSide: 0), at: 2)
 
-        XCTAssertEqual(PlanMath.totalSeconds(plan), 1290)
+        XCTAssertEqual(PlanMath.totalSeconds(plan), 1265)
         XCTAssertEqual(PlanMath.setCount(plan), 6)
         XCTAssertEqual(plan.executable.sets.count, 6)
         XCTAssertEqual(Set(PlanMath.sequence(for: plan).map(\.setIndex)), Set(0..<6))

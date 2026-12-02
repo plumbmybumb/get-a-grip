@@ -14,8 +14,9 @@ final class RoutineOverviewUITests: XCTestCase {
         let duration = element("routine.overview.duration", in: app)
         XCTAssertTrue(duration.waitForExistence(timeout: 3))
         // Six lead-ins, 36 ten-second pulls, 30 twenty-second rests and five
-        // one-minute set breaks: 1,290 seconds, not just the hold time.
-        XCTAssertTrue(spokenText(duration).contains("21 min 30 s"), spokenText(duration))
+        // one-minute set breaks that each count the next lead-in down inside
+        // them: 1,265 seconds, not just the hold time.
+        XCTAssertTrue(spokenText(duration).contains("21 min 5 s"), spokenText(duration))
         let totals = element("routine.overview.totals", in: app)
         XCTAssertTrue(spokenText(totals).contains("6 sets · 36 pulls total"), spokenText(totals))
         XCTAssertTrue(app.staticTexts["Lead-in before each set"].exists)
