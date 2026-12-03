@@ -222,7 +222,7 @@ enum PlanMath {
                     targetBand: set.targetBand
                         ?? targetBand(set, in: live, side: repSide, maxes: maxes,
                                       criticalForces: criticalForces),
-                    restAfter: isLast ? (isLastSet ? 0 : live.setBreakSeconds) : restSeconds,
+                    restAfter: isLast ? (isLastSet ? 0 : breakRest(live)) : restSeconds,
                     isFirstOfSet: isFirst,
                     isLastOfSet: isLast))
             }
@@ -231,6 +231,13 @@ enum PlanMath {
     }
 
     // MARK: - Totals
+
+    /// The rest between two sets. The next set's lead-in counts down inside the break, so
+    /// a 180 s break with a 5 s lead-in rests 175 s and then counts down 5. A lead-in longer
+    /// than the break runs in full.
+    static func breakRest(_ plan: SessionPlan) -> Int {
+        Swift.max(0, plan.setBreakSeconds - plan.leadInSeconds)
+    }
 
     /// One set, EXCLUDING its trailing break: `leadIn + reps·hold + (reps−1)·rest`.
     /// The break belongs to the gap between two sets, not to either of them, which is
@@ -246,7 +253,7 @@ enum PlanMath {
     static func totalSeconds(_ plan: SessionPlan) -> Int {
         let live = plan.executable
         return live.sets.reduce(0) { $0 + setSeconds($1, in: live) }
-            + max(0, live.sets.count - 1) * live.setBreakSeconds
+            + max(0, live.sets.count - 1) * breakRest(live)
     }
 
     /// Time under tension across the whole session (both sides together).

@@ -75,7 +75,7 @@ final class PullCountTests: XCTestCase {
                                restSeconds: 600, setBreakSeconds: 900, leadInSeconds: 60)
         XCTAssertEqual(PlanMath.totalReps(plan), 10_000)
         XCTAssertEqual(PlanMath.tensionSeconds(plan), 1_200_000)
-        XCTAssertEqual(PlanMath.totalSeconds(plan), 7_217_100)
+        XCTAssertEqual(PlanMath.totalSeconds(plan), 7_214_160)
     }
 
     func testLargestSharedPlanStartsAndSkipsOneSetWithBoundedWork() {
