@@ -231,7 +231,7 @@ object PlanMath {
                         // fresh lookup. Otherwise resolve for THIS hand.
                         targetBand = set.targetBand
                             ?: targetBand(set, live, repSide, maxes, criticalForces),
-                        restAfter = if (isLast) (if (isLastSet) 0 else live.setBreakSeconds) else restSeconds,
+                        restAfter = if (isLast) (if (isLastSet) 0 else breakRest(live)) else restSeconds,
                         isFirstOfSet = isFirst,
                         isLastOfSet = isLast,
                     )
@@ -242,6 +242,11 @@ object PlanMath {
     }
 
     // MARK: - Totals
+
+    /// The rest between two sets. The next set's lead-in counts down inside the break, so
+    /// a 180 s break with a 5 s lead-in rests 175 s and then counts down 5. A lead-in longer
+    /// than the break runs in full.
+    fun breakRest(plan: SessionPlan): Int = maxOf(0, plan.setBreakSeconds - plan.leadInSeconds)
 
     /// One set, EXCLUDING its trailing break: `leadIn + reps·hold + (reps−1)·rest`.
     /// The break belongs to the gap between two sets, not to either of them, which is
@@ -256,7 +261,7 @@ object PlanMath {
     /// pull just to show a builder total. Zero-pull sets contribute no lead-in or break.
     fun totalSeconds(plan: SessionPlan): Int {
         val live = plan.executable
-        return live.sets.sumOf { setSeconds(it, live) } + maxOf(0, live.sets.size - 1) * live.setBreakSeconds
+        return live.sets.sumOf { setSeconds(it, live) } + maxOf(0, live.sets.size - 1) * breakRest(live)
     }
 
     /// Time under tension across the whole session (both sides together).

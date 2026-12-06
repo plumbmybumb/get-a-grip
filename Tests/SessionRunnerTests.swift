@@ -1690,7 +1690,8 @@ final class SessionRunnerTests: XCTestCase {
         XCTAssertNil(runner.newGripID)
         feeder.letGo(&runner)
         XCTAssertEqual(runner.newGripID, "1.0")
-        _ = feeder.wait(&runner, seconds: 5.1)
+        // The 5 s break rests 3 s, then counts the 2 s lead-in down.
+        _ = feeder.wait(&runner, seconds: 3.1)
         XCTAssertEqual(runner.phase, .leadIn(slot: 1))
         XCTAssertEqual(runner.newGripID, "1.0")
         _ = feeder.wait(&runner, seconds: 2.1)

@@ -1950,7 +1950,8 @@ class SessionRunnerTests {
         assertEquals(null, runner.newGripID)
         feeder.letGo(runner)
         assertEquals("1.0", runner.newGripID)
-        feeder.wait(runner, 5.1)
+        // The 5 s break rests 3 s, then counts the 2 s lead-in down.
+        feeder.wait(runner, 3.1)
         assertEquals(RunnerPhase.LeadIn(1), runner.phase)
         assertEquals("1.0", runner.newGripID)
         feeder.wait(runner, 2.1)

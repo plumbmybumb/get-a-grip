@@ -279,7 +279,7 @@ class TemplateStoreTests {
         assertEquals("alternateEachRep", template.handModeRaw)
         assertEquals(seed.plan.sets.map { it.grip.key }, template.sets.map { it.grip.key })
         assertEquals(seed.reminders, template.reminders)
-        assertEquals(1290, template.estimatedSeconds)
+        assertEquals(1265, template.estimatedSeconds)
         assertEquals("6\u00A0sets\u00A0· 36\u00A0pulls\u00A0· ≈21\u00A0min", template.summaryLine)
 
         val summary = w.store.summary(template)

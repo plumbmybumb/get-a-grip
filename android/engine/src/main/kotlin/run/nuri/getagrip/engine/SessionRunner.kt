@@ -474,7 +474,7 @@ class SessionRunner(
                 return cues
             }
             phase = RunnerPhase.Resting(index)
-            cues += beginCountdown(slots[index].restAfter, t) { RunnerCue.RestTick(it) }
+            cues += beginRestCountdown(index, t)
             return cues
         }
         cues += enter(next, t)
@@ -485,7 +485,14 @@ class SessionRunner(
     /// the link died mid-wait.
     private fun beginRest(afterIndex: Int, t: Double): List<RunnerCue> {
         phase = RunnerPhase.Resting(afterIndex)
-        return beginCountdown(slots[afterIndex].restAfter, t) { RunnerCue.RestTick(it) }
+        return beginRestCountdown(afterIndex, t)
+    }
+
+    /// A set break counts down to the next set, so its ticks include the lead-in that
+    /// follows it: the numeral and the cues run on into the lead-in without restarting.
+    private fun beginRestCountdown(afterIndex: Int, t: Double): List<RunnerCue> {
+        val leadIn = restLeadIn
+        return beginCountdown(slots[afterIndex].restAfter, t) { RunnerCue.RestTick(it + leadIn) }
     }
 
     private fun skipSet(t: Double): List<RunnerCue> {
@@ -552,7 +559,7 @@ class SessionRunner(
         if (remaining <= 0) return countdownFinished(t)
         return when (phase) {
             is RunnerPhase.LeadIn -> listOf(RunnerCue.LeadInTick(remaining))
-            is RunnerPhase.Resting -> listOf(RunnerCue.RestTick(remaining))
+            is RunnerPhase.Resting -> listOf(RunnerCue.RestTick(remaining + restLeadIn))
             else -> emptyList()
         }
     }
@@ -924,15 +931,25 @@ class SessionRunner(
             clock = at
         }
         if (!phaseToRead.isCountingDown) return null
-        return countdownSeconds(clock)
+        return countdownSeconds(clock) + restLeadIn
     }
 
     /** Unrounded interval for countdown consumers; stored timing remains unchanged. */
     fun countdownRemainingInterval(at: Double): Double? {
         if (!unpaused.isCountingDown) return null
         val clock = if (phase.isPaused) pausedAt else at
-        return max(0.0, min(countdownDuration, countdownEndsAt - clock))
+        return max(0.0, min(countdownDuration, countdownEndsAt - clock)) + restLeadIn
     }
+
+    /// The lead-in that follows the running rest, which only a set break has. A set break
+    /// counts down to the next set, so every reading of its clock adds this: a 60 s break
+    /// with a 10 s lead-in reads 60 down to 11, and the lead-in carries on from 10.
+    private val restLeadIn: Int
+        get() {
+            if (unpaused !is RunnerPhase.Resting) return 0
+            val next = pending(phase) ?: return 0
+            return slots[next].leadInBefore
+        }
 
     private fun countdownSeconds(clock: Double): Int {
         val remaining = countdownEndsAt - clock

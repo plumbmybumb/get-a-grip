@@ -221,7 +221,7 @@ final class TemplateStoreTests: XCTestCase {
         XCTAssertEqual(template.handModeRaw, "alternateEachRep")
         XCTAssertEqual(template.sets.map(\.grip.key), seed.plan.sets.map(\.grip.key))
         XCTAssertEqual(template.reminders, seed.reminders)
-        XCTAssertEqual(template.estimatedSeconds, 1290)
+        XCTAssertEqual(template.estimatedSeconds, 1265)
         XCTAssertEqual(template.summaryLine, "6 sets · 36 pulls · ≈21 min")
 
         let summary = w.store.summary(for: template)

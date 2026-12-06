@@ -79,7 +79,7 @@ class PullCountTests {
             restSeconds = 600, setBreakSeconds = 900, leadInSeconds = 60)
         assertEquals(10_000, PlanMath.totalReps(plan))
         assertEquals(1_200_000, PlanMath.tensionSeconds(plan))
-        assertEquals(7_217_100, PlanMath.totalSeconds(plan))
+        assertEquals(7_214_160, PlanMath.totalSeconds(plan))
     }
 
     @Test fun largestSharedPlanStartsAndSkipsOneSetWithBoundedWork() {

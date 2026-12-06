@@ -66,13 +66,13 @@ class PlanMathTests {
     ///   set 4  5 +  4·10 +  3·20 = 105
     ///   set 5  5 +  2·10 +  1·20 =  45
     ///   set 6  5 +  2·10 +  1·20 =  45   → 990
-    ///   + 5 set breaks × 60             = 300
-    ///                                    1290
+    ///   + 5 set breaks × (60 − 5 lead-in) = 275
+    ///                                    1265
     /// Mutation check: dropping the six lead-ins gives 1260 and a 30 s set break gives
-    /// 1140 — both must fail this test.
+    /// 1115 — both must fail this test.
     @Test
-    fun starterTotalsExactly1290Seconds() {
-        assertEquals(1290, PlanMath.totalSeconds(starter))
+    fun starterTotalsExactly1265Seconds() {
+        assertEquals(1265, PlanMath.totalSeconds(starter))
     }
 
     @Test
@@ -103,7 +103,7 @@ class PlanMathTests {
         val plan = starter
         assertEquals("≈21\u00A0min\u00A0· 36\u00A0pulls", PlanMath.subtitleLine(plan))
         assertEquals("6\u00A0sets\u00A0· 36\u00A0pulls\u00A0· ≈21\u00A0min", PlanMath.summaryLine(plan))
-        assertEquals("6\u00A0sets\u00A0· 36\u00A0pulls\u00A0· 21:30\u00A0in\u00A0total", PlanMath.totalsLine(plan))
+        assertEquals("6\u00A0sets\u00A0· 36\u00A0pulls\u00A0· 21:05\u00A0in\u00A0total", PlanMath.totalsLine(plan))
         assertEquals("18 pulls per side · 3:00 under tension per side", PlanMath.perSideLine(plan))
     }
 
@@ -403,7 +403,7 @@ class PlanMathTests {
         )
         val plan = starter.copy(sets = sets)
 
-        assertEquals(1290, PlanMath.totalSeconds(plan))
+        assertEquals(1265, PlanMath.totalSeconds(plan))
         assertEquals(6, PlanMath.setCount(plan))
         assertEquals(6, plan.executable.sets.size)
         assertEquals((0 until 6).toSet(), PlanMath.sequence(plan).map { it.setIndex }.toSet())
