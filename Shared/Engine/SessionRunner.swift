@@ -430,7 +430,7 @@ struct SessionRunner: Sendable {
                 return cues
             }
             phase = .resting(slot: index)
-            cues += beginCountdown(seconds: slots[index].restAfter, at: t, tick: RunnerCue.restTick)
+            cues += beginRestCountdown(after: index, at: t)
             return cues
         }
         cues += enter(slot: next, at: t)
@@ -441,7 +441,16 @@ struct SessionRunner: Sendable {
     /// the link died mid-wait.
     private mutating func beginRest(after index: Int, at t: TimeInterval) -> [RunnerCue] {
         phase = .resting(slot: index)
-        return beginCountdown(seconds: slots[index].restAfter, at: t, tick: RunnerCue.restTick)
+        return beginRestCountdown(after: index, at: t)
+    }
+
+    /// A set break counts down to the next set, so its ticks include the lead-in that
+    /// follows it: the numeral and the cues run on into the lead-in without restarting.
+    private mutating func beginRestCountdown(after index: Int, at t: TimeInterval) -> [RunnerCue] {
+        let leadIn = restLeadIn
+        return beginCountdown(seconds: slots[index].restAfter, at: t) {
+            .restTick(secondsRemaining: $0 + leadIn)
+        }
     }
 
     private mutating func skipSet(at t: TimeInterval) -> [RunnerCue] {
@@ -504,7 +513,7 @@ struct SessionRunner: Sendable {
         guard remaining > 0 else { return countdownFinished(at: t) }
         switch phase {
         case .leadIn: return [.leadInTick(secondsRemaining: remaining)]
-        case .resting: return [.restTick(secondsRemaining: remaining)]
+        case .resting: return [.restTick(secondsRemaining: remaining + restLeadIn)]
         default: return []
         }
     }
@@ -859,7 +868,7 @@ struct SessionRunner: Sendable {
             clock = t
         }
         guard phaseToRead.isCountingDown else { return nil }
-        return countdownSeconds(at: clock)
+        return countdownSeconds(at: clock) + restLeadIn
     }
 
     /// Unrounded wall-clock time for a system countdown, rather than the numeral's
@@ -867,7 +876,15 @@ struct SessionRunner: Sendable {
     func countdownRemainingInterval(at t: TimeInterval) -> TimeInterval? {
         guard unpaused.isCountingDown else { return nil }
         let clock = phase.isPaused ? pausedAt : t
-        return max(0, min(countdownDuration, countdownEndsAt - clock))
+        return max(0, min(countdownDuration, countdownEndsAt - clock)) + Double(restLeadIn)
+    }
+
+    /// The lead-in that follows the running rest, which only a set break has. A set break
+    /// counts down to the next set, so every reading of its clock adds this: a 60 s break
+    /// with a 10 s lead-in reads 60 down to 11, and the lead-in carries on from 10.
+    private var restLeadIn: Int {
+        guard case .resting = unpaused, let next = pending(in: phase) else { return 0 }
+        return slots[next].leadInBefore
     }
 
     private func countdownSeconds(at clock: TimeInterval) -> Int {

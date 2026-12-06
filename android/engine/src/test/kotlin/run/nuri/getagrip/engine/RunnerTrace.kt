@@ -331,6 +331,7 @@ object RunnerScenarios {
         linkLostWhileReleasing(),
         finalPullNeverWaits(),
         leadInOnlyBeforeASetsFirstRep(),
+        setBreakCountsDownToTheNextSet(),
         handsAlternate(),
         handsAlternateRightFirst(),
         emptyPlan(),
@@ -706,6 +707,17 @@ object RunnerScenarios {
         hold(pulling, 3.4)
         letGo()
         wait(2.2)
+    }
+
+    /// A 6 s break with a 3 s lead-in rests 3 s, and its ticks count down to the next set
+    /// (6, 5, 4) so the lead-in carries on from 3 with the only 3-2-1.
+    private fun setBreakCountsDownToTheNextSet() = RunnerTrace(
+        "set-break-counts-down-to-the-next-set",
+        plan(reps = 1, sets = 2, hold = 2, setBreak = 6, leadIn = 3),
+        timerOnly = true,
+    ).apply {
+        start()
+        wait(12.0)
     }
 
     /// Hands alternate across reps and reset at each set boundary.

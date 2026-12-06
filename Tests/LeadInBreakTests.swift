@@ -4,7 +4,8 @@
 import XCTest
 @testable import Doigt
 
-/// The next set's lead-in counts down inside the break between sets.
+/// The next set's lead-in counts down inside the break between sets, and the break's
+/// clock counts down to the next set so the lead-in carries it on.
 final class LeadInBreakTests: XCTestCase {
 
     private func plan(setBreak: Int, leadIn: Int, sets: Int = 3) -> SessionPlan {
@@ -45,5 +46,85 @@ final class LeadInBreakTests: XCTestCase {
         }
         // 3 sets of (5 + 10 + 20 + 10) and two 175 s breaks.
         XCTAssertEqual(PlanMath.totalSeconds(plan(setBreak: 180, leadIn: 5)), 3 * 45 + 2 * 175)
+    }
+
+    // MARK: - The break's clock runs on into the lead-in
+
+    private struct Reading { let resting: Bool; let leadIn: Bool; let setBreak: Bool; let seconds: Int? }
+
+    /// A gauge-free session ticked every quarter second: the clock each tick shows, and
+    /// every rest tick cue with whether it came from a set break.
+    private func run(_ p: SessionPlan, until end: Double)
+        -> (readings: [Reading], restTicks: [(setBreak: Bool, seconds: Int)]) {
+        var runner = SessionRunner(plan: p, timerOnly: true)
+        var readings: [Reading] = []
+        var restTicks: [(setBreak: Bool, seconds: Int)] = []
+        var t = 0.0
+        var cues = runner.handle(.start, at: t)
+        while t <= end {
+            for case .restTick(let seconds) in cues {
+                restTicks.append((runner.isSetBreak, seconds))
+            }
+            var resting = false, leadIn = false
+            if case .resting = runner.phase { resting = true }
+            if case .leadIn = runner.phase { leadIn = true }
+            readings.append(Reading(resting: resting, leadIn: leadIn, setBreak: runner.isSetBreak,
+                                    seconds: runner.secondsRemaining(at: t)))
+            t += 0.25
+            cues = runner.handle(.tick, at: t)
+        }
+        return (readings, restTicks)
+    }
+
+    /// Two sets of two 2 s pulls, 3 s between them, a 12 s break and a 4 s lead-in: the
+    /// break rests 8 s.
+    private func shortPlan(setBreak: Int = 12, leadIn: Int = 4) -> SessionPlan {
+        var p = plan(setBreak: setBreak, leadIn: leadIn, sets: 2)
+        p.holdSeconds = 2
+        p.restSeconds = 3
+        p.sets = [SetPlan(repsPerSide: 2), SetPlan(repsPerSide: 2)]
+        return p
+    }
+
+    func testTheSetBreakCountsDownToTheNextSet() {
+        let (readings, restTicks) = run(shortPlan(), until: 24)
+        let breakClock = readings.filter { $0.resting && $0.setBreak }.compactMap(\.seconds)
+        XCTAssertEqual(breakClock.first, 12, "the break starts on the whole break")
+        XCTAssertEqual(breakClock.last, 5, "and hands over just above the lead-in")
+        let handover = readings.lastIndex { $0.resting && $0.setBreak }! + 1
+        XCTAssertTrue(readings[handover].leadIn)
+        XCTAssertEqual(readings[handover].seconds, 4, "the lead-in carries the same countdown on")
+        XCTAssertEqual(restTicks.filter(\.setBreak).map(\.seconds), Array((5...12).reversed()),
+                       "no 3-2-1 before the lead-in's own")
+    }
+
+    func testARestBetweenRepsStillCountsToZero() {
+        let (readings, restTicks) = run(shortPlan(), until: 24)
+        let repRest = readings.filter { $0.resting && !$0.setBreak }.compactMap(\.seconds)
+        XCTAssertEqual(repRest.first, 3)
+        XCTAssertEqual(repRest.last, 1)
+        XCTAssertEqual(restTicks.filter { !$0.setBreak }.map(\.seconds), [3, 2, 1])
+    }
+
+    func testWithNoLeadInTheBreakCountsToZero() {
+        let (readings, restTicks) = run(shortPlan(setBreak: 6, leadIn: 0), until: 20)
+        let breakClock = readings.filter { $0.resting && $0.setBreak }.compactMap(\.seconds)
+        XCTAssertEqual(breakClock.first, 6)
+        XCTAssertEqual(breakClock.last, 1)
+        XCTAssertEqual(restTicks.filter(\.setBreak).map(\.seconds), [6, 5, 4, 3, 2, 1])
+    }
+
+    func testThePausedBreakAndTheSystemCountdownReadToTheNextSet() {
+        var runner = SessionRunner(plan: shortPlan(), timerOnly: true)
+        var t = 0.0
+        runner.handle(.start, at: t)
+        while !runner.isSetBreak {
+            t += 0.25
+            runner.handle(.tick, at: t)
+        }
+        XCTAssertEqual(runner.countdownRemainingInterval(at: t) ?? 0, 12, accuracy: 1e-9)
+        runner.handle(.pause, at: t + 2)
+        XCTAssertEqual(runner.secondsRemaining(at: t + 30), 10, "a paused break holds its reading")
+        XCTAssertEqual(runner.countdownRemainingInterval(at: t + 30) ?? 0, 10, accuracy: 1e-9)
     }
 }
