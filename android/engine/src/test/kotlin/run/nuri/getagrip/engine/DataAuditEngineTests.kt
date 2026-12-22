@@ -25,6 +25,7 @@ class DataAuditEngineTests {
         val draft = blank.copy(plan = blank.plan.copy(sets = listOf(SetPlan())), sessionsPerDay = 3,
             reminders = listOf(morning, morning), parkedReminders = listOf(morning, ReminderTime(hour = 19, minute = 0)))
         assertNotNull(draft.validationIssue)
+        assertNull(draft.copy(isOnDemand = true).validationIssue, "times it does not show cannot hold it back")
         val normalized = draft.normalized
         assertEquals(3, normalized.sessionsPerDay)
         assertEquals(3, normalized.reminders.size)

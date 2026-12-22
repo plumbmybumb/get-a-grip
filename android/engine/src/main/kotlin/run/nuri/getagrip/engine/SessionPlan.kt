@@ -599,6 +599,8 @@ data class RoutineDraft(
     val validationIssue: String?
         get() {
             if (plan.executable.sets.isEmpty()) return L10n.tr("Add at least one set with a pull in it.")
+            // A Whenever routine shows no reminders, so none can hold it back.
+            if (isOnDemand) return null
             if (remindersEnabled && reminders.isEmpty()) {
                 return L10n.tr("Add a reminder time, or turn reminders off.")
             }

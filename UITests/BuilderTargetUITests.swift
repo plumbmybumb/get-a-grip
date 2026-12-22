@@ -155,6 +155,34 @@ final class BuilderTargetUITests: XCTestCase {
                        sets.element(boundBy: 1).label)
     }
 
+    /// The steppers stay when the range they reach is a preset's.
+    func testSteppingOntoAPresetKeepsTheSteppers() {
+        let app = launchApp(arguments: ["-mockDevice", "-seedTwoRoutines", "-previewBuilderNew",
+                                        "-builderSeedSets", "1", "-builderPage", "1", "-builderOpenTarget"])
+        defer { app.terminate() }
+        let percent = app.buttons["% of max"].firstMatch
+        XCTAssertTrue(percent.waitForExistence(timeout: 8))
+        percent.tap()
+        app.buttons["Custom"].firstMatch.tap()
+        let more = app.buttons["Increase From"].firstMatch
+        reveal(more, in: app)
+        more.tap()
+        waitFor(target(in: app), NSPredicate(format: "value == %@", "21–30 %"), timeout: 3)
+        // Coming back to the page forgets that Custom was tapped.
+        app.buttons["Next"].firstMatch.tap()
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(target(in: app).waitForExistence(timeout: 3))
+        if !app.buttons["Decrease From"].firstMatch.exists { target(in: app).tap() }
+        let less = app.buttons["Decrease From"].firstMatch
+        XCTAssertTrue(less.waitForExistence(timeout: 3))
+        reveal(less, in: app)
+        less.tap()
+        waitFor(target(in: app), NSPredicate(format: "value == %@", "20–30 %"), timeout: 3)
+        XCTAssertTrue(less.exists)
+        less.tap()
+        waitFor(target(in: app), NSPredicate(format: "value == %@", "19–30 %"), timeout: 3)
+    }
+
     /// Save with no sets yet leads to the page that needs one, and saves nothing.
     func testAWaitingSaveLeadsToTheSets() {
         let app = launchApp(arguments: ["-mockDevice", "-seedTwoRoutines", "-previewBuilderNew", "-builderPage", "1"])

@@ -24,6 +24,9 @@ final class DataAuditEngineTests: XCTestCase {
         draft.reminders = [morning, morning]
         draft.parkedReminders = [morning, ReminderTime(hour: 19, minute: 0)]
         XCTAssertNotNil(draft.validationIssue)
+        var whenever = draft
+        whenever.isOnDemand = true
+        XCTAssertNil(whenever.validationIssue, "times it does not show cannot hold it back")
         let normalized = draft.normalized
         XCTAssertEqual(normalized.sessionsPerDay, 3)
         XCTAssertEqual(normalized.reminders.count, 3)

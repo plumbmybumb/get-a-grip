@@ -137,22 +137,15 @@ struct ValueRow: View {
         VStack(alignment: .leading, spacing: hasTrack ? 8 : 4) {
             // Stacked at accessibility sizes, as in `ladderRow`: "100.0 kg" ran under the
             // two buttons.
-            let layout = control == .stepper && typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-            layout {
-                Text(title)
-                    .font(.system(.subheadline, weight: .medium))
-                    .foregroundStyle(Ink.primary)
+            if control == .stepper && typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    standardTitle
+                    HStack(alignment: .firstTextBaseline) { standardValue }
+                }
+            } else {
                 HStack(alignment: .firstTextBaseline) {
-                    Spacer(minLength: 8)
-                    if control == .stepper && !isTyping {
-                        stepButton("minus", by: -step)
-                    }
-                    if isTyping { field } else { tappableValue }
-                    if control == .stepper && !isTyping {
-                        stepButton("plus", by: step)
-                    }
+                    standardTitle
+                    standardValue
                 }
             }
 
@@ -181,6 +174,24 @@ struct ValueRow: View {
             }
         }
         .padding(.vertical, hasTrack ? 4 : 0)
+    }
+
+    private var standardTitle: some View {
+        Text(title)
+            .font(.system(.subheadline, weight: .medium))
+            .foregroundStyle(Ink.primary)
+    }
+
+    @ViewBuilder
+    private var standardValue: some View {
+        Spacer(minLength: 8)
+        if control == .stepper && !isTyping {
+            stepButton("minus", by: -step)
+        }
+        if isTyping { field } else { tappableValue }
+        if control == .stepper && !isTyping {
+            stepButton("plus", by: step)
+        }
     }
 
     // MARK: - Ladder stepper

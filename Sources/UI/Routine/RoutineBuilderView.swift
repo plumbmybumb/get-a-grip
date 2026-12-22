@@ -184,6 +184,10 @@ private struct BuilderDocument: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 pagedScroll(proxy)
+                // The reminders may be above the fold when Save points at them.
+                .onChange(of: missingTick) {
+                    withAnimation(Motion.state(reduceMotion)) { proxy.scrollTo("anchor.everyDay", anchor: .top) }
+                }
                 // ALWAYS via `.background {}`, never a ZStack sibling, which disturbs the
                 // ScrollView's safe-area layout.
                 .background { AppBackground() }
@@ -495,6 +499,7 @@ private struct BuilderDocument: View {
         Task { @MainActor in
             // After the page has arrived: a control that mounts with the tick does not play it.
             if turns { try? await Task.sleep(for: .milliseconds(420)) }
+            guard page == target else { return }
             missingTick += 1
             AccessibilityNotification.Announcement(issue).post()
         }
@@ -897,6 +902,7 @@ extension BuilderDocument {
     fileprivate var schedulePage: some View {
         everyDayBlock
             .nudged(by: missingTick)
+            .id("anchor.everyDay")
         FineTuningSection(access: access, defaults: draft.plan.routineLevel,
                           hasTarget: draft.plan.hasRoutineTarget || someSetHasTarget)
             .equatable()

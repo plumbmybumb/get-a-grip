@@ -303,6 +303,8 @@ struct RoutineTargetRow: View, Equatable {
         Binding(
             get: { Int(saturating: (cache.value[keyPath: edge] * 100).rounded()) },
             set: { new in
+                // Stepping onto a preset's numbers must not take the steppers away.
+                custom = true
                 let current = cache.value
                 let value = Double(min(max(new, 1), 100)) / 100
                 let lo = edge == \.lowerBound ? value : current.lowerBound

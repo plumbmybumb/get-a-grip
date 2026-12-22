@@ -555,6 +555,8 @@ struct RoutineDraft: Hashable, Sendable, Codable {
     /// Why Save is refused, in the exact words shown under it. nil = ready.
     var validationIssue: String? {
         if plan.executable.sets.isEmpty { return String(localized: "Add at least one set with a pull in it.") }
+        // A Whenever routine shows no reminders, so none can hold it back.
+        guard !isOnDemand else { return nil }
         if remindersEnabled && reminders.isEmpty { return String(localized: "Add a reminder time, or turn reminders off.") }
         if remindersEnabled && Set(reminders).count != reminders.count {
             return String(localized: "Choose a different time for each daily reminder.")
