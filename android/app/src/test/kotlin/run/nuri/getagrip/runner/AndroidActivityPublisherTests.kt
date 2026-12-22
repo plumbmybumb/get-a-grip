@@ -38,6 +38,8 @@ class AndroidActivityPublisherTests {
         publisher.start("Filter", plannedReps = 24, setCount = 2, state = resting)
         val first = card()
         assertEquals("Rest", first.extras.getString(Notification.EXTRA_TITLE))
+        // Opened, the card carries the whole line, however long.
+        assertEquals(first.extras.getString(Notification.EXTRA_TEXT), first.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString())
         publisher.update(resting.copy(endsAtEpochMillis = deadline + 40))
         assertSame(first, card())
 

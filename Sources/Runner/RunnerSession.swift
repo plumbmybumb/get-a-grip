@@ -143,7 +143,7 @@ final class RunnerSession {
     /// screen reads whole seconds off `snapshot`.
     @ObservationIgnored private(set) var now: TimeInterval = ProcessInfo.processInfo.systemUptime
 
-    /// Counters the view hangs `.sensoryFeedback` off — the house pattern, rather than
+    /// Counters the view hangs `sessionFeedback` off — the house pattern, rather than
     /// calling a feedback generator by hand.
     private(set) var repTick = 0
     private(set) var phaseTick = 0

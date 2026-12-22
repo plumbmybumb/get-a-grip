@@ -59,9 +59,8 @@ class MaxesReadoutFitTests {
     private fun row(grip: GripSpec, side: Side, kg: Double, age: Long = 0) = MaxRecordEntity.from(
         grip, kg, MaxSource.measured, side, Instant.parse("2026-10-28T10:00:00Z").minusSeconds(age))
 
-    private fun show(fontScale: Float) {
-        val rows = listOf(row(split, Side.both, 29.4), row(split, Side.left, 20.5, 60),
-            row(split, Side.right, 21.8, 120), row(single, Side.both, 30.5, 600))
+    private fun show(fontScale: Float, rows: List<MaxRecordEntity> = listOf(row(split, Side.both, 29.4),
+        row(split, Side.left, 20.5, 60), row(split, Side.right, 21.8, 120), row(single, Side.both, 30.5, 600))) {
         val db = GetAGripDatabase.inMemory(RuntimeEnvironment.getApplication())
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val feedScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -86,7 +85,8 @@ class MaxesReadoutFitTests {
         compose.waitForIdle()
     }
 
-    private fun height(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.height
+    // The column's own height: at huge text the foot of the screen can cut through the reference card.
+    private fun height(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().size.height.toFloat()
 
     private fun check(fontScale: Float, name: String, open: Boolean = false) {
         show(fontScale)
@@ -115,4 +115,11 @@ class MaxesReadoutFitTests {
     @Test fun hugeTextKeepsEveryColumnOnOneLine() = check(2f, "scale-200.png")
     @Test fun anOpenCardKeepsEveryColumnOnOneLine() = check(1.3f, "scale-130-open.png", open = true)
     @Test fun anOpenCardAtHugeTextKeepsEveryColumnOnOneLine() = check(2f, "scale-200-open.png", open = true)
+
+    /// Which grip or exercise a card is about is never cut, whatever the length and the text size.
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi") fun aLongNameIsWholeAtHugeText() {
+        val exercise = GripSpec(position = GripPosition.exercise("Flexion du poignet avec un halte")!!)
+        show(2f, listOf(row(exercise, Side.both, 24.0)))
+        compose.assertWordsFit("maxes.card.${exercise.key}")
+    }
 }
