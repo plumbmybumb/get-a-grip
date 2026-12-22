@@ -812,8 +812,7 @@ struct RunnerView: View {
         return VStack(spacing: Self.timeBarToPills) {
             RunnerTimeBar(session: session, mode: RunnerTimeBar.Mode(snapshot.phase),
                           identity: snapshot.countdownID ?? -1,
-                          needsYou: snapshot.isHandSwitch
-                              || (snapshot.showsTwoHands && isWorking(session) && isStalled(session)))
+                          needsYou: snapshot.showsTwoHands && isWorking(session) && isStalled(session))
             RoutinePills(model: routineModel(session), currentTint: tint(session))
         }
         // The panel stack's 12 pt either side is replaced by the rhythm above.

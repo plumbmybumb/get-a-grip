@@ -373,26 +373,15 @@ class TwoHandsRunnerTests {
             .filter { (x, y) -> image.getPixel(x, y) == fill }
     }
 
-    /// The bar's colour near its left end, once it has settled.
-    private fun bar(): Int {
-        compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(1_000)
-        val image = compose.onNodeWithTag("runner.timeBar").captureToImage().asAndroidBitmap()
-        return image.getPixel(image.height, image.height / 2)
-    }
-
-    @Test fun theTimeBarTakesAmberForTheSwitch() {
-        TwoHandsSession(timerOnly = true).use { h ->
-            show(h)
-            compose.runOnIdle { h.tick(16.0) }
-            assertTrue(h.session.snapshot.isHandSwitch, "${h.session.snapshot.phase}")
-            assertEquals(LightPalette.armed.toArgb(), bar())
-        }
-    }
-
     @Test fun theTimeBarTakesAmberForAStoppedHold() {
         TwoHandsSession().use { h ->
             show(h)
+            fun bar(): Int {
+                compose.waitForIdle()
+                compose.mainClock.advanceTimeBy(1_000)
+                val image = compose.onNodeWithTag("runner.timeBar").captureToImage().asAndroidBitmap()
+                return image.getPixel(image.height, image.height / 2)
+            }
             compose.runOnIdle { h.advance(5.5, 0.0); h.advance(5.0, 13.0) }
             assertEquals(LightPalette.bleu.toArgb(), bar())
             compose.runOnIdle { h.advance(1.0, 0.0) }

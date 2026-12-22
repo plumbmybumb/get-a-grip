@@ -868,7 +868,7 @@ private fun RunnerPanelHeader(
         Spacer(Modifier.height(8.dp))
         // One bar, always there: the hold while pulling, the rest's countdown while resting.
         RunnerTimeBar(session, timeBarMode(snapshot.phase), snapshot.clockIdentity,
-            needsYou = snapshot.isHandSwitch || (bothHands && isWorking(snapshot) && isStalled(snapshot)))
+            needsYou = bothHands && isWorking(snapshot) && isStalled(snapshot))
         Spacer(Modifier.height(11.dp))
         RoutinePills(model, currentTint = tint)
         Spacer(Modifier.height(4.dp))
