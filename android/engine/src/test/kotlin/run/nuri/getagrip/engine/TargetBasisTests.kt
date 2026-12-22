@@ -103,6 +103,50 @@ class TargetBasisTests {
         assertEquals(7, set.targetMaxSeconds)
     }
 
+    // MARK: - The routine's kilograms
+
+    /// Every set without a target of its own takes them, whatever its grip or hand and with no
+    /// max on file; a set's own kilograms or percentage still wins.
+    @Test fun theRoutinesKilogramsReachOnlyTheSetsWithoutATargetOfTheirOwn() {
+        val follows = SetPlan(grip = grip, repsPerSide = 1)
+        val ownKg = follows.copy(targetLoKg = 8.0, targetHiKg = 10.0)
+        val ownPercent = follows.copy(targetLoPercent = 0.5, targetHiPercent = 0.6)
+        val plan = SessionPlan(sets = listOf(follows, ownKg, ownPercent), targetLoKg = 15.5, targetHiKg = 12.0,
+            targetLoPercent = 0.7, targetHiPercent = 0.8)
+        assertEquals(12.0..15.5, plan.targetBand, "an upside-down band reads the right way up")
+
+        assertEquals(12.0..15.5, PlanMath.targetKilograms(follows, plan))
+        assertNull(PlanMath.targetPercent(follows, plan), "the routine's percentage beside them says nothing")
+        assertEquals(8.0..10.0, PlanMath.targetKilograms(ownKg, plan))
+        assertNull(PlanMath.targetKilograms(ownPercent, plan))
+        assertEquals(0.5..0.6, PlanMath.targetPercent(ownPercent, plan))
+
+        for (maxKg in listOf(null, 40.0)) assertEquals(12.0..15.5, PlanMath.targetBand(follows, plan, maxKg))
+        assertEquals(20.0..24.0, PlanMath.targetBand(ownPercent, plan, 40.0))
+        assertNull(PlanMath.targetBand(ownPercent, plan, null), "no max is no target, never the routine's kilograms")
+
+        // The hardest load is read off the same bands: 15.5 of 20 kg against the set's own 60 %.
+        assertEquals(0.775, PlanMath.peakIntensity(plan, maxTable(Side.both to 20.0))!!, 1e-9)
+    }
+
+    /// Nothing routine-level is ever stored: Save writes them onto the sets, before the percentage.
+    @Test fun savingPutsTheRoutinesKilogramsOnTheSets() {
+        val follows = SetPlan(grip = grip, repsPerSide = 1)
+        val ownPercent = follows.copy(targetLoPercent = 0.5, targetHiPercent = 0.6)
+        val draft = RoutineDraft.blank().let {
+            it.copy(plan = it.plan.copy(sets = listOf(follows, ownPercent), targetLoKg = 12.0, targetHiKg = 15.5,
+                targetLoPercent = 0.7, targetHiPercent = 0.8, targetBasisRaw = "criticalForce"))
+        }
+        val saved = draft.normalized.plan
+        assertNull(saved.targetBand)
+        assertNull(saved.targetPercentBand)
+        assertNull(saved.targetBasisRaw)
+        assertEquals(12.0..15.5, saved.sets[0].targetBand)
+        assertFalse(saved.sets[0].hasPercentTarget)
+        assertEquals(ownPercent, saved.sets[1])
+        assertEquals(saved, draft.normalized.normalized.plan)
+    }
+
     // MARK: - The table
 
     @Test fun theTableKeepsMaxTablesHandRules() {

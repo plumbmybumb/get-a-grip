@@ -198,7 +198,8 @@ fun RoutineBuilderHost(
         // Never over an import: the routine on screen is the one the person chose to edit.
         if (BuilderDraft.stashes(mode) && mode.walksPages) {
             val rescued = templates.restoreDraft()
-            if (rescued != null && rescued != draft) draft = BuilderDraft.opening(rescued)
+            // Exactly as it was left: folding it again would drop a target chosen before any set.
+            if (rescued != null && rescued != draft) draft = rescued
         }
     }
 
@@ -392,10 +393,13 @@ fun RoutineBuilderHost(
                                     }
                                     RhythmSection(RhythmValues.of(draft.plan), update = update)
                                     RoutineLoadBlock(
-                                        lo = draft.plan.targetLoPercent,
-                                        hi = draft.plan.targetHiPercent,
+                                        modifier = Modifier.onGloballyPositioned { anchors.placed(ROUTINE_TARGET, it) },
+                                        kind = BuilderDraft.routineTargetKind(draft.plan),
+                                        lo = draft.plan.targetPercentBand?.start,
+                                        hi = draft.plan.targetPercentBand?.endInclusive,
+                                        loKg = draft.plan.targetBand?.start,
+                                        hiKg = draft.plan.targetBand?.endInclusive,
                                         basis = draft.plan.targetMaxSeconds,
-                                        targetBasis = draft.plan.targetBasis,
                                         hasCriticalForce = draft.plan.sets.any {
                                             templates.currentCriticalForces.hasAny(it.grip.key)
                                         },
@@ -410,10 +414,12 @@ fun RoutineBuilderHost(
                                         // plus the selection. Empty hides the choice.
                                         basisOptions = (draft.plan.sets.flatMap { templates.maxTable.timedLengths(it.grip.key) } +
                                             listOfNotNull(draft.plan.targetMaxSeconds)).toSortedSet().toList(),
-                                        setsVary = draft.plan.sets.any { it.hasTarget || it.hasPercentTarget },
                                         missingMaxes = draft.plan.targetPercentBand != null &&
                                             draft.plan.targetBasis == TargetBasis.max &&
                                             PlanMath.missingBenchmarkGripCount(draft.plan, templates.maxTable) > 0,
+                                        onReveal = {
+                                            anchors.offset(ROUTINE_TARGET)?.let { scrollState.reveal(it, reduceMotion) }
+                                        },
                                         update = update,
                                     )
                                 }
@@ -562,31 +568,37 @@ fun RoutineBuilderHost(
 /// to fit one screen), plus the one warning that belongs to it.
 @Composable
 private fun RoutineLoadBlock(
+    kind: RoutineTargetKind?,
     lo: Double?,
     hi: Double?,
+    loKg: Double?,
+    hiKg: Double?,
     basis: Int?,
-    targetBasis: TargetBasis,
     hasCriticalForce: Boolean,
     missingCriticalForce: List<PlanMath.MissingReference>,
     basisOptions: List<Int>,
-    setsVary: Boolean,
     missingMaxes: Boolean,
+    onReveal: suspend () -> Unit,
     update: DraftUpdate,
+    modifier: Modifier = Modifier,
 ) {
     val palette = LocalGripPalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         InstrumentSurface(shape = RoundedCornerShape(Metrics.radiusCard), color = palette.card) {
             RoutineTargetRow(
+                kind = kind,
                 lo = lo,
                 hi = hi,
-                setsVary = setsVary,
+                loKg = loKg,
+                hiKg = hiKg,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 basis = basis,
                 basisOptions = basisOptions,
                 onBasisChange = { seconds -> update { BuilderDraft.withRoutineBasis(it, seconds) } },
-                targetBasis = targetBasis,
                 hasCriticalForce = hasCriticalForce,
-                onTargetBasisChange = { new -> update { BuilderDraft.withRoutineTargetBasis(it, new) } },
+                onKindChange = { new -> update { BuilderDraft.withRoutineTargetKind(it, new) } },
+                onKilogramsChange = { band -> update { BuilderDraft.withRoutineKilograms(it, band) } },
+                onReveal = onReveal,
             ) { band -> update { BuilderDraft.withRoutineBand(it, band) } }
         }
         // Each set names what it lacks; here it is said once.

@@ -59,17 +59,18 @@ object PlanMath {
     /// 1. **kilograms typed on this set** — the most specific thing anyone can say, and
     ///    a number a person typed must never be second-guessed by arithmetic;
     /// 2. **this set's own percentage** of `maxKg`;
-    /// 3. **the routine's percentage** of `maxKg` — the inheritance that makes "all six
+    /// 3. **the routine's kilograms**, for the sets with no target of their own;
+    /// 4. **the routine's percentage** of `maxKg` — the inheritance that makes "all six
     ///    sets at 17–22 %" a single edit, exactly like `hold` and `rest`;
-    /// 4. **nothing**.
+    /// 5. **nothing**.
     ///
     /// `maxKg` is the REFERENCE the percentage is of — a max or a critical force, per
-    /// `targetBasis`; `referenceKg` picks it. A null collapses 2 and 3 to nothing rather
+    /// `targetBasis`; `referenceKg` picks it. A null collapses 2 and 4 to nothing rather
     /// than to a guess: there is no percentage of a number nobody has recorded, and
     /// inventing one would put a confident kilogram figure on a screen somebody trains against.
     fun targetBand(set: SetPlan, plan: SessionPlan, maxKg: Double?): ClosedFloatingPointRange<Double>? {
-        set.targetBand?.let { return it }
-        val percent = set.targetPercentBand ?: plan.targetPercentBand ?: return null
+        targetKilograms(set, plan)?.let { return it }
+        val percent = targetPercent(set, plan) ?: return null
         if (maxKg == null || maxKg <= 0) return null
         val lo = roundedToHalfKg(maxKg * percent.start)
         val hi = roundedToHalfKg(maxKg * percent.endInclusive)
@@ -115,15 +116,21 @@ object PlanMath {
         TargetBasis.criticalForce -> criticalForces.criticalForce(set.grip.key, side)
     }
 
-    /// The percentage band a set will USE, ignoring any kg override — what the builder
-    /// shows as "following the routine". null when neither level sets one.
+    /// The percentage band a set will USE, ignoring a kg band of its own — what the builder
+    /// shows as "following the routine". null when neither level sets one, or when what the
+    /// routine sets is kilograms.
     fun targetPercent(set: SetPlan, plan: SessionPlan): ClosedFloatingPointRange<Double>? =
-        set.targetPercentBand ?: plan.targetPercentBand
+        set.targetPercentBand ?: if (plan.targetBand == null) plan.targetPercentBand else null
+
+    /// The kilograms a set will USE: its own, or the routine's when it has no target of its
+    /// own. The set's own percentage outranks the routine's kilograms.
+    fun targetKilograms(set: SetPlan, plan: SessionPlan): ClosedFloatingPointRange<Double>? =
+        set.targetBand ?: if (set.targetPercentBand == null) plan.targetBand else null
 
     /// The load for ONE rep, resolved against that rep's hand. A set covers both hands and
     /// they do not share a max, so this is computed per REP — see `sequence`. A kg band
-    /// typed on the set stays hand-agnostic: splitting a typed 8 kg into 8.4 / 7.6 would
-    /// second-guess a number a person typed. Per-hand loads come from percentages.
+    /// typed on the set or the routine stays hand-agnostic: splitting a typed 8 kg into
+    /// 8.4 / 7.6 would second-guess a number a person typed. Per-hand loads come from percentages.
     fun targetBand(
         set: SetPlan,
         plan: SessionPlan,
@@ -667,7 +674,7 @@ object PlanMath {
         // user has emptied out, and a band left on it prescribes nothing.
         val live = plan.executable
         for (set in live.sets) {
-            val kg = set.targetBand
+            val kg = targetKilograms(set, live)
             if (kg != null) {
                 for (side in handSequence(set, live).toSet()) {
                     val maxKg = maxes.max(set.grip.key, side) ?: continue

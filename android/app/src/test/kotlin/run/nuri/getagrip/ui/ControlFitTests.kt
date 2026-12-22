@@ -10,8 +10,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -26,6 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 import run.nuri.getagrip.ui.builder.keepUnitsAttached
 import run.nuri.getagrip.ui.components.AdaptiveActionRow
 import run.nuri.getagrip.ui.components.Chip
+import run.nuri.getagrip.ui.components.ChipGrid
 import run.nuri.getagrip.ui.components.EqualCellsOrStack
 import run.nuri.getagrip.ui.components.HouseSegmentedRow
 import run.nuri.getagrip.ui.components.SecondaryButton
@@ -126,6 +129,24 @@ class ControlFitTests {
                 }
             }
         }
+    }
+
+    /// The last words need a row of their own, and the chip before them does not stand beside a hole.
+    @Test fun aChipBeforeALongLastOneFillsItsRow() {
+        show(1f, width = 230.dp) {
+            ChipGrid(base = 3, lastFillsRow = true,
+                content = listOf("None", "% of max", "kg", "% of critical force").map { label ->
+                    { cell -> Chip(label, false, cell.testTag(label)) {} }
+                })
+        }
+        fun bounds(label: String) = compose.onNodeWithTag(label).fetchSemanticsNode().boundsInRoot
+        assertTrue(bounds("kg").top > bounds("None").top)
+        assertTrue(bounds("% of critical force").top > bounds("kg").top)
+        for (label in listOf("kg", "% of critical force")) {
+            assertEquals(bounds("None").left, bounds(label).left)
+            assertEquals(bounds("% of max").right, bounds(label).right)
+        }
+        assertOneLine("% of critical force")
     }
 
     private fun top(label: String): Float =

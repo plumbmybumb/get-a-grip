@@ -20,6 +20,8 @@ enum class WeightUnit(val rawValue: String, val symbol: String) {
         (kotlin.math.ceil(fromKg(rangeKg.start) / step) * step)..
             (kotlin.math.floor(fromKg(rangeKg.endInclusive) / step) * step)
     val spoken: String get() = L10n.tr(if (this == kg) "kilograms" else "pounds")
+    /** The unit's full name: what a chip that shows only the symbol is called aloud. */
+    val fullName: String get() = L10n.tr(if (this == kg) "Kilograms" else "Pounds")
 
     /** No conversion is ever written back merely because a value was formatted. */
     fun number(kilograms: Double, decimals: Int = 1): String =

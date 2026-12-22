@@ -286,6 +286,8 @@ class SmallScreenTests {
             title(if (look.french) "Rythme" else "Rhythm")
             compose.onNode(hasText(if (look.french) "Charge cible" else "Target load") and hasClickAction()).performScrollTo().performClick()
             compose.waitForIdle()
+            compose.onNodeWithText(if (look.french) "% du max" else "% of max").performScrollTo().performClick()
+            compose.waitForIdle()
             val custom = hasText(if (look.french) "Personnalisé" else "Custom")
             compose.onNode(custom and hasClickAction()).performScrollTo()
             assertEquals(1, compose.lines(custom), "$look: Custom")

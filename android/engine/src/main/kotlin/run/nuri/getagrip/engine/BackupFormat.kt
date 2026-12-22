@@ -417,6 +417,7 @@ object BackupFields {
         optional("setBreakSeconds", whole), optional("leadInSeconds", whole),
         optional("thresholdKg", BackupRule.Kg), optional("waitForReleaseBeforeRest", BackupRule.Flag),
         optional("pausesOutsideTargetBand", BackupRule.Flag), optional("pausesAboveTargetBand", BackupRule.Flag),
+        optional("targetLoKg", BackupRule.Kg), optional("targetHiKg", BackupRule.Kg),
         optional("targetLoPercent", decimal), optional("targetHiPercent", decimal),
         optional("targetMaxSeconds", whole), optional("targetBasis", BackupRule.Word),
     )

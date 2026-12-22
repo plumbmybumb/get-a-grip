@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,19 +48,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.floor
 import run.nuri.getagrip.engine.L10n
-import run.nuri.getagrip.engine.TargetBasis
 import run.nuri.getagrip.engine.roundToIntSaturating
 import run.nuri.getagrip.ui.components.Chip
 import run.nuri.getagrip.ui.components.ChipGrid
 import run.nuri.getagrip.ui.components.HouseSegmentedRow
 import run.nuri.getagrip.ui.components.IntValueRow
 import run.nuri.getagrip.ui.components.ValueControl
+import run.nuri.getagrip.ui.components.ValueRow
 import run.nuri.getagrip.ui.components.pressFeedback
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.LocalGripPalette
 import run.nuri.getagrip.ui.theme.Motion
 import run.nuri.getagrip.ui.theme.rememberReduceMotion
+import run.nuri.getagrip.ui.units.WeightUnit
+import run.nuri.getagrip.ui.units.WeightUnits
 
 /// The builder's three pages, in the order creating walks them.
 ///
@@ -116,47 +120,74 @@ internal fun BuilderPageSwitcher(current: BuilderPage, modifier: Modifier = Modi
 }
 
 /// The load every set follows unless it says otherwise — a percentage of each grip's own max,
-/// so one band lands on the right kilograms for every grip at once. Kilograms stay per set: a
-/// kilogram figure only means something for one grip.
+/// so one band lands on the right kilograms for every grip at once, or one typed weight for
+/// all of them (2026-12-22).
 ///
-/// Shut by default, like `TargetBandRow`: the header states the load.
+/// Shut by default, like `TargetBandRow`: the header states the load. Open, it asks two short
+/// questions: what the target is expressed in, then how much.
 @Composable
 internal fun RoutineTargetRow(
-    /// The routine's band, as its two edges (null = none) — values, so the row skips every
+    /// null = none here, but some set carries a target of its own. See `BuilderDraft.routineTargetKind`.
+    kind: RoutineTargetKind?,
+    /// The routine's percentage, as its two edges (null = none) — values, so the row skips every
     /// edit that is not its own.
     lo: Double?,
     hi: Double?,
-    /// Some set carries a target of its own, so "None" here is not the whole story.
-    setsVary: Boolean,
+    /// The routine's kilograms, the same way.
+    loKg: Double?,
+    hiKg: Double?,
     modifier: Modifier = Modifier,
     /// Which max the band is of — null is the peak. See `SetPlan.targetMaxSeconds`.
     basis: Int? = null,
     /// Timed lengths to offer beside "Peak max" — empty hides the choice (`MaxBasisChips`).
     basisOptions: List<Int> = emptyList(),
     onBasisChange: (Int?) -> Unit = {},
-    /// What the band is a percentage OF: the max, or critical force. See `TargetBasis`.
-    targetBasis: TargetBasis = TargetBasis.max,
-    /// Some grip in the routine has a critical force on file. Without one the band is of the
-    /// max, and there is nothing to choose.
+    /// Some grip in the routine has a critical force on file. Without one a percentage is of
+    /// the max.
     hasCriticalForce: Boolean = false,
-    onTargetBasisChange: (TargetBasis) -> Unit = {},
+    onKindChange: (RoutineTargetKind) -> Unit = {},
+    onKilogramsChange: (ClosedFloatingPointRange<Double>) -> Unit = {},
+    /// The row grew: bring it up the page, or its choices open behind the Next button.
+    onReveal: suspend () -> Unit = {},
     /// Writes the routine band and clears every set's own target: one band for all.
-    onChange: (ClosedFloatingPointRange<Double>?) -> Unit,
+    onChange: (ClosedFloatingPointRange<Double>) -> Unit,
 ) {
     val palette = LocalGripPalette.current
     val reduceMotion = rememberReduceMotion()
-    val band = if (lo != null && hi != null) minOf(lo, hi)..maxOf(lo, hi) else null
-    val ofCriticalForce = targetBasis == TargetBasis.criticalForce
+    val kilograms = if (loKg != null && hiKg != null) loKg..hiKg else null
+    // Kilograms outrank a percentage beside them, as in `PlanMath.targetBand`.
+    val band = if (kilograms == null && lo != null && hi != null) lo..hi else null
+    val ofCriticalForce = kind == RoutineTargetKind.PercentOfCriticalForce
     // DEBUG `--ez builderOpenTarget true` opens the editor for headless screenshots.
     val openForDebug = run.nuri.getagrip.BuildConfig.DEBUG &&
         androidx.activity.compose.LocalActivity.current?.intent?.getBooleanExtra("builderOpenTarget", false) == true
     var expanded by rememberSaveable { mutableStateOf(openForDebug) }
-    var custom by rememberSaveable { mutableStateOf(band != null && PRESETS.none { it.second == band }) }
-    val stacked = LocalDensity.current.fontScale >= 1.5f
+    /// Sticky once opened: a custom band landing on 20–30 % would otherwise close the steppers
+    /// under the finger. A band no preset expresses is custom without being asked.
+    var customChosen by rememberSaveable { mutableStateOf(false) }
+    val custom = customChosen || (band != null && PRESETS.none { it.second == band })
+    val showsBasis = band != null && !ofCriticalForce && basisOptions.isNotEmpty()
+    /// How much of the editor is showing, to tell growing from shrinking.
+    val openParts = when {
+        !expanded -> 0
+        kilograms != null -> 2
+        band != null -> 3 + (if (custom) 1 else 0) + (if (showsBasis) 1 else 0)
+        else -> 1
+    }
+    // Only what grows here, never a page that comes back with the row already open.
+    val seenParts = remember { intArrayOf(openParts) }
+    LaunchedEffect(openParts) {
+        val grew = openParts > seenParts[0]
+        seenParts[0] = openParts
+        if (grew) onReveal()
+    }
+    // "100.0–150.0 kg" is twice as long as a percentage, so it takes a line of its own sooner.
+    val stacked = LocalDensity.current.fontScale >= if (kilograms != null) 1.15f else 1.5f
 
     val valueText = when {
+        kilograms != null -> WeightUnits.band(kilograms)
         band != null -> "${percent(band.start)}–${percent(band.endInclusive)} %"
-        setsVary -> tr("Per set")
+        kind == null -> tr("Per set")
         else -> tr("None")
     }
     val interaction = remember { MutableInteractionSource() }
@@ -166,13 +197,13 @@ internal fun RoutineTargetRow(
     // No animateContentSize here: the disclosure below already animates its height, and the
     // two together animated every open and close twice (responsiveness audit, 2026-10-01).
     // The two conditional blocks inside get their own AnimatedVisibility instead.
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.testTag("routine.target").fillMaxWidth()) {
         val header: @Composable () -> Unit = {
             Text(
                 valueText,
                 style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.SemiBold,
-                color = if (band == null) palette.inkTertiary else palette.inkPrimary,
+                color = if (band == null && kilograms == null) palette.inkTertiary else palette.inkPrimary,
             )
             Icon(
                 if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
@@ -227,31 +258,47 @@ internal fun RoutineTargetRow(
             exit = shrinkVertically(Motion.state(reduceMotion)) + fadeOut(Motion.state(reduceMotion)),
         ) {
             Column(Modifier.padding(top = 6.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val cells = buildList<@Composable (Modifier) -> Unit> {
-                    add { m ->
-                        Chip(tr("None"), band == null && !custom && !setsVary, m) {
-                            custom = false
-                            onChange(null)
-                        }
-                    }
-                    PRESETS.forEach { (title, range) ->
-                        add { m ->
-                            Chip("$title %", band == range && !custom, m) {
-                                custom = false
-                                onChange(range)
+                val kinds = RoutineTargetKind.entries.filter {
+                    it != RoutineTargetKind.PercentOfCriticalForce || hasCriticalForce || ofCriticalForce
+                }
+                Column(Modifier.semantics { contentDescription = L10n.tr("Target load unit") }) {
+                    ChipGrid(
+                        // Three short words share a row; the critical force's long one gets its own.
+                        base = 4,
+                        lastFillsRow = true,
+                        content = kinds.map { option ->
+                            { m ->
+                                Chip(option.title, kind == option, m.testTag("routine.target.${option.name}")
+                                    .semantics { contentDescription = option.spoken }) {
+                                    if (option == RoutineTargetKind.None || option == RoutineTargetKind.Weight) {
+                                        customChosen = false
+                                    }
+                                    if (option != kind) onKindChange(option)
+                                }
+                            }
+                        },
+                    )
+                }
+                AnimatedVisibility(
+                    visible = band != null,
+                    enter = expandVertically(Motion.state(reduceMotion)) + fadeIn(Motion.state(reduceMotion)),
+                    exit = shrinkVertically(Motion.state(reduceMotion)) + fadeOut(Motion.state(reduceMotion)),
+                ) {
+                    val cells = buildList<@Composable (Modifier) -> Unit> {
+                        PRESETS.forEach { (title, range) ->
+                            add { m ->
+                                Chip("$title %", band == range && !custom, m) {
+                                    customChosen = false
+                                    onChange(range)
+                                }
                             }
                         }
+                        add { m -> Chip(tr("Custom"), custom, m) { customChosen = true } }
                     }
-                    add { m ->
-                        Chip(tr("Custom"), custom, m) {
-                            custom = true
-                            if (band == null) onChange(0.20..0.30)
-                        }
-                    }
+                    ChipGrid(base = 3, lastFillsRow = true, content = cells)
                 }
-                ChipGrid(base = 3, content = cells)
                 AnimatedVisibility(
-                    visible = custom,
+                    visible = band != null && custom,
                     enter = expandVertically(Motion.state(reduceMotion)) + fadeIn(Motion.state(reduceMotion)),
                     exit = shrinkVertically(Motion.state(reduceMotion)) + fadeOut(Motion.state(reduceMotion)),
                 ) { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -262,38 +309,27 @@ internal fun RoutineTargetRow(
                         range = 1..100,
                         unit = "%",
                         control = ValueControl.Stepper,
-                    ) { new -> onChange(ordered(new / 100.0, current.endInclusive)) }
+                    ) { new -> customChosen = true; onChange(ordered(new / 100.0, current.endInclusive)) }
                     IntValueRow(
                         title = tr("To"),
                         value = percent(current.endInclusive),
                         range = 1..100,
                         unit = "%",
                         control = ValueControl.Stepper,
-                    ) { new -> onChange(ordered(current.start, new / 100.0)) }
+                    ) { new -> customChosen = true; onChange(ordered(current.start, new / 100.0)) }
                 } }
-                // What the percentage is OF — kilograms stay per set, so two choices here.
                 AnimatedVisibility(
-                    visible = band != null && (hasCriticalForce || ofCriticalForce),
+                    visible = kilograms != null,
                     enter = expandVertically(Motion.state(reduceMotion)) + fadeIn(Motion.state(reduceMotion)),
                     exit = shrinkVertically(Motion.state(reduceMotion)) + fadeOut(Motion.state(reduceMotion)),
                 ) {
-                    Column(Modifier.semantics { contentDescription = L10n.tr("Target load unit") }) {
-                        ChipGrid(base = 2, content = buildList {
-                            add { m ->
-                                Chip(tr("% of max"), !ofCriticalForce, m.testTag("routine.basis.max")) {
-                                    onTargetBasisChange(TargetBasis.max)
-                                }
-                            }
-                            add { m ->
-                                Chip(tr("% of critical force"), ofCriticalForce, m.testTag("routine.basis.criticalForce")) {
-                                    onTargetBasisChange(TargetBasis.criticalForce)
-                                }
-                            }
-                        })
-                    }
+                    // On their way out the numbers stay what they were.
+                    val last = remember { arrayOf(kilograms) }
+                    if (kilograms != null) last[0] = kilograms
+                    last[0]?.let { WeightRows(it, onKilogramsChange) }
                 }
                 AnimatedVisibility(
-                    visible = band != null && !ofCriticalForce && basisOptions.isNotEmpty(),
+                    visible = showsBasis,
                     enter = expandVertically(Motion.state(reduceMotion)) + fadeIn(Motion.state(reduceMotion)),
                     exit = shrinkVertically(Motion.state(reduceMotion)) + fadeOut(Motion.state(reduceMotion)),
                 ) { MaxBasisChips(basis, basisOptions, onBasisChange) }
@@ -301,6 +337,43 @@ internal fun RoutineTargetRow(
         }
     }
 }
+
+/// From and To in the user's unit, half a kilogram or one pound a tap. They never cross: the
+/// one pushed past the other takes it along.
+@Composable
+private fun WeightRows(band: ClosedFloatingPointRange<Double>, onChange: (ClosedFloatingPointRange<Double>) -> Unit) {
+    val unit = WeightUnits.current
+    val step = if (unit == WeightUnit.kg) 0.5 else 1.0
+    // Up to the 250 kg a max can be typed to, in whole pounds for a pounds user.
+    val range = step..floor(unit.fromKg(250.0))
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (isLower in listOf(true, false)) {
+            ValueRow(
+                title = if (isLower) tr("From") else tr("To"),
+                value = unit.fromKg(if (isLower) band.start else band.endInclusive),
+                range = range,
+                unit = unit.symbol,
+                step = step,
+                decimals = 1,
+                control = ValueControl.Stepper,
+            ) { shown ->
+                val kg = unit.toKg(shown)
+                onChange(if (isLower) kg..maxOf(kg, band.endInclusive) else minOf(band.start, kg)..kg)
+            }
+        }
+    }
+}
+
+private val RoutineTargetKind.title: String
+    get() = when (this) {
+        RoutineTargetKind.None -> L10n.tr("None")
+        RoutineTargetKind.PercentOfMax -> L10n.tr("% of max")
+        RoutineTargetKind.PercentOfCriticalForce -> L10n.tr("% of critical force")
+        RoutineTargetKind.Weight -> WeightUnits.current.symbol
+    }
+
+private val RoutineTargetKind.spoken: String
+    get() = if (this == RoutineTargetKind.Weight) WeightUnits.current.fullName else title
 
 private fun percent(fraction: Double): Int = (fraction * 100).roundToIntSaturating()
 

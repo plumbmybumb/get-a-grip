@@ -5,19 +5,27 @@ package run.nuri.getagrip.ui
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import run.nuri.getagrip.engine.GripSpec
+import run.nuri.getagrip.engine.MaxTable
 import run.nuri.getagrip.engine.PlanMath
 import run.nuri.getagrip.engine.RoutineDraft
 import run.nuri.getagrip.engine.SessionPlan
 import run.nuri.getagrip.engine.SetPlan
 import run.nuri.getagrip.ui.builder.BuilderDraft
 import run.nuri.getagrip.ui.builder.BuilderPage
+import run.nuri.getagrip.ui.builder.FineTuningValues
+import run.nuri.getagrip.ui.builder.RoutineTargetKind
 import run.nuri.getagrip.ui.builder.SetRowContext
+import run.nuri.getagrip.ui.builder.inheritedTargetText
 import run.nuri.getagrip.ui.builder.loadText
 import run.nuri.getagrip.ui.builder.timingOverrideText
 import run.nuri.getagrip.ui.components.LadderMath
+import run.nuri.getagrip.ui.units.WeightUnit
+import run.nuri.getagrip.ui.units.WeightUnits
 
 /// The three-page builder's non-drawing rules: the ladder's step, the routine-wide band, Custom
 /// timing and the subtitle. Each is what a screenshot cannot show.
@@ -57,7 +65,39 @@ class BuilderPagesTests {
         assertTrue(saved.plan.sets.all { it.targetPercentBand == 0.2..0.3 })
     }
 
-    @Test fun aRampOrAKilogramBandStaysOnTheSets() {
+    @Test fun kilogramsEverySetSharesFoldUpToTheRhythmPageAndBackDownOnSave() {
+        val set = SetPlan(targetLoKg = 10.0, targetHiKg = 15.0)
+        val draft = RoutineDraft(plan = SessionPlan(sets = listOf(set, set.copy(id = java.util.UUID.randomUUID()))))
+        val opened = BuilderDraft.opening(draft)
+        assertEquals(10.0..15.0, opened.plan.targetBand)
+        assertTrue(opened.plan.sets.none { it.hasTarget })
+        assertEquals(opened, BuilderDraft.opening(opened), "opening what is already open changes nothing")
+        val saved = opened.normalized
+        assertNull(saved.plan.targetBand)
+        for (maxKg in listOf(null, 20.0, 60.0)) for (i in draft.plan.sets.indices) {
+            val before = PlanMath.targetBand(draft.plan.sets[i], draft.plan, maxKg)
+            assertEquals(before, PlanMath.targetBand(opened.plan.sets[i], opened.plan, maxKg))
+            assertEquals(before, PlanMath.targetBand(saved.plan.sets[i], saved.plan, maxKg))
+        }
+    }
+
+    /// A set's own target keeps the routine's kilograms from folding up: they stay on their sets.
+    @Test fun aRoutineInKilogramsWithOneSetOfItsOwnOpensAsItRuns() {
+        val own = SetPlan(targetLoPercent = 0.5, targetHiPercent = 0.6)
+        val draft = RoutineDraft(plan = SessionPlan(sets = listOf(SetPlan(), own), targetLoKg = 10.0, targetHiKg = 15.0,
+            targetLoPercent = 0.2, targetHiPercent = 0.3))
+        val opened = BuilderDraft.opening(draft)
+        assertNull(opened.plan.targetBand)
+        assertNull(opened.plan.targetPercentBand)
+        assertEquals(10.0..15.0, opened.plan.sets[0].targetBand)
+        assertEquals(own, opened.plan.sets[1])
+        for (maxKg in listOf(null, 40.0)) for (i in draft.plan.sets.indices) {
+            assertEquals(PlanMath.targetBand(draft.plan.sets[i], draft.plan, maxKg),
+                PlanMath.targetBand(opened.plan.sets[i], opened.plan, maxKg))
+        }
+    }
+
+    @Test fun aRampOrAMixedTargetStaysOnTheSets() {
         val ramp = RoutineDraft(plan = SessionPlan(sets = listOf(
             SetPlan(targetLoPercent = 0.5, targetHiPercent = 0.6),
             SetPlan(targetLoPercent = 0.7, targetHiPercent = 0.8),
@@ -67,6 +107,80 @@ class BuilderPagesTests {
             SetPlan(targetLoPercent = 0.2, targetHiPercent = 0.3, targetLoKg = 5.0, targetHiKg = 6.0),
         )))
         assertEquals(kilograms, BuilderDraft.promotingUniformBand(kilograms))
+        val oneWithout = RoutineDraft(plan = SessionPlan(sets = listOf(
+            SetPlan(targetLoKg = 5.0, targetHiKg = 6.0), SetPlan())))
+        assertEquals(oneWithout, BuilderDraft.promotingUniformBand(oneWithout))
+    }
+
+    // MARK: - What the target is expressed in
+
+    private fun targeted(plan: SessionPlan = SessionPlan()) = RoutineDraft(plan = plan)
+
+    @Test fun eachKindOfTargetClearsTheOthers() {
+        val none = targeted(SessionPlan(sets = listOf(SetPlan())))
+        assertEquals(RoutineTargetKind.None, BuilderDraft.routineTargetKind(none.plan))
+        val ofMax = BuilderDraft.withRoutineTargetKind(none, RoutineTargetKind.PercentOfMax)
+        assertEquals(0.2..0.3, ofMax.plan.targetPercentBand)
+        assertEquals(RoutineTargetKind.PercentOfMax, BuilderDraft.routineTargetKind(ofMax.plan))
+
+        // Between the percentages the numbers stay; a critical force has no length.
+        val timed = BuilderDraft.withRoutineBasis(BuilderDraft.withRoutineBand(ofMax, 0.17..0.22), 10)
+        val ofForce = BuilderDraft.withRoutineTargetKind(timed, RoutineTargetKind.PercentOfCriticalForce)
+        assertEquals(RoutineTargetKind.PercentOfCriticalForce, BuilderDraft.routineTargetKind(ofForce.plan))
+        assertEquals(0.17..0.22, ofForce.plan.targetPercentBand)
+        assertNull(ofForce.plan.targetMaxSeconds)
+        assertEquals(0.17..0.22,
+            BuilderDraft.withRoutineTargetKind(ofForce, RoutineTargetKind.PercentOfMax).plan.targetPercentBand)
+
+        val weight = BuilderDraft.withRoutineTargetKind(ofForce, RoutineTargetKind.Weight)
+        assertEquals(RoutineTargetKind.Weight, BuilderDraft.routineTargetKind(weight.plan))
+        assertEquals(10.0..15.0, weight.plan.targetBand)
+        assertNull(weight.plan.targetPercentBand)
+        assertNull(weight.plan.targetBasisRaw)
+
+        // From kilograms a percentage starts over, and of the max: the critical force went with it.
+        val again = BuilderDraft.withRoutineTargetKind(weight, RoutineTargetKind.PercentOfMax)
+        assertEquals(RoutineTargetKind.PercentOfMax, BuilderDraft.routineTargetKind(again.plan))
+        assertEquals(0.2..0.3, again.plan.targetPercentBand)
+        assertNull(again.plan.targetBand)
+
+        for (draft in listOf(ofMax, ofForce, weight)) {
+            assertEquals(none, BuilderDraft.withRoutineTargetKind(draft, RoutineTargetKind.None))
+        }
+    }
+
+    @Test fun theKindAlreadyChosenChangesNothing() {
+        for (plan in listOf(
+            SessionPlan(targetLoKg = 22.5, targetHiKg = 30.0),
+            SessionPlan(targetLoPercent = 0.4, targetHiPercent = 0.6, targetMaxSeconds = 10),
+            SessionPlan(targetLoPercent = 0.7, targetHiPercent = 0.8, targetBasisRaw = "criticalForce"),
+            SessionPlan(),
+        )) {
+            val draft = targeted(plan)
+            assertEquals(draft, BuilderDraft.withRoutineTargetKind(draft, BuilderDraft.routineTargetKind(plan)!!))
+        }
+    }
+
+    /// "None" is only true when no set has a target of its own either; choosing it clears them.
+    @Test fun aSetsOwnTargetIsNoKindOfTheRoutines() {
+        val draft = targeted(SessionPlan(sets = listOf(SetPlan(targetLoKg = 5.0, targetHiKg = 6.0), SetPlan())))
+        assertNull(BuilderDraft.routineTargetKind(draft.plan))
+        val cleared = BuilderDraft.withRoutineTargetKind(draft, RoutineTargetKind.None)
+        assertTrue(cleared.plan.sets.none { it.hasTarget })
+        val weight = BuilderDraft.withRoutineTargetKind(draft, RoutineTargetKind.Weight)
+        assertEquals(10.0..15.0, weight.plan.targetBand)
+        assertTrue(weight.plan.sets.none { it.hasTarget }, "one load for every set")
+    }
+
+    @Test fun aPoundsUserStartsOnWholePoundsStoredExactly() {
+        WeightUnits.current = WeightUnit.lb
+        try {
+            val band = BuilderDraft.withRoutineTargetKind(targeted(), RoutineTargetKind.Weight).plan.targetBand!!
+            assertEquals(25 * 0.45359237, band.start)
+            assertEquals(35 * 0.45359237, band.endInclusive)
+        } finally {
+            WeightUnits.current = WeightUnit.kg
+        }
     }
 
     @Test fun theRoutineBandIsOneBandForEverySet() {
@@ -79,6 +193,12 @@ class BuilderPagesTests {
         assertTrue(banded.plan.sets.none { it.hasTarget || it.hasPercentTarget })
         val cleared = BuilderDraft.withRoutineBand(banded, null)
         assertNull(cleared.plan.targetPercentBand)
+        val weight = BuilderDraft.withRoutineKilograms(
+            banded.copy(plan = banded.plan.copy(targetMaxSeconds = 10, targetBasisRaw = "max", sets = draft.plan.sets)),
+            10.0..15.0)
+        assertEquals(SessionPlan(name = draft.plan.name, sets = banded.plan.sets, targetLoKg = 10.0, targetHiKg = 15.0),
+            weight.plan)
+        assertNull(BuilderDraft.withRoutineBand(weight, 0.2..0.3).plan.targetBand)
     }
 
     @Test fun customTimingSeedsFromTheRoutineAndOffFollowsItAgain() {
@@ -104,6 +224,26 @@ class BuilderPagesTests {
         assertEquals("20–30 %", loadText(SetPlan(), routine))
         assertEquals("40–50 %", loadText(SetPlan(targetLoPercent = 0.4, targetHiPercent = 0.5), routine))
         assertNull(loadText(SetPlan(), SetRowContext()))
+
+        val weight = SetRowContext.of(SessionPlan(targetLoKg = 10.0, targetHiKg = 15.0))
+        assertEquals("10.0–15.0\u00A0kg", loadText(SetPlan(), weight))
+        assertEquals("40–50 %", loadText(SetPlan(targetLoPercent = 0.4, targetHiPercent = 0.5), weight))
+        assertEquals("6.0–8.0\u00A0kg", loadText(SetPlan(targetLoKg = 6.0, targetHiKg = 8.0), weight))
+    }
+
+    /// The rows and the Schedule page redraw only for what their slices hold.
+    @Test fun theRoutinesKilogramsAreInTheSlicesThatShowThem() {
+        val plan = SessionPlan(targetLoKg = 10.0, targetHiKg = 15.0)
+        assertNotEquals(SetRowContext.of(plan), SetRowContext.of(plan.copy(targetHiKg = 16.0)))
+        assertNotEquals(SetRowContext.of(plan), SetRowContext.of(plan.copy(targetLoKg = 9.0)))
+        assertTrue(FineTuningValues.of(plan).hasTarget)
+        assertFalse(FineTuningValues.of(SessionPlan()).hasTarget)
+    }
+
+    @Test fun aSetThatFollowsTheRoutinesKilogramsSaysSoOnce() {
+        val plan = SessionPlan(targetLoKg = 10.0, targetHiKg = 15.0)
+        assertEquals("Routine target: 10.0–15.0\u00A0kg.", inheritedTargetText(SetPlan(), plan, MaxTable()))
+        assertNull(inheritedTargetText(SetPlan(targetLoPercent = 0.4, targetHiPercent = 0.5), plan, MaxTable()))
     }
 
     @Test fun theSubtitleStaysQuietUntilTheSetsPageWhileCreating() {

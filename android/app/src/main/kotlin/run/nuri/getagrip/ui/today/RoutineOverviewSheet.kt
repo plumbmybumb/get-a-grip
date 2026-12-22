@@ -317,7 +317,7 @@ private fun overviewTotalPullCount(total: Int): String =
 
 /** Show the prescription itself. No max lookup or newly calculated weight is needed. */
 internal fun overviewTarget(set: SetPlan, plan: SessionPlan): String? {
-    set.targetBand?.let { band ->
+    PlanMath.targetKilograms(set, plan)?.let { band ->
         return WeightUnits.tr("%s–%s kg target", WeightUnits.number(band.start), WeightUnits.number(band.endInclusive))
     }
     val band = PlanMath.targetPercent(set, plan) ?: return null

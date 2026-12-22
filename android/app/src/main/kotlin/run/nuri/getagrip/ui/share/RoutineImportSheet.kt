@@ -395,11 +395,12 @@ private fun Detail(line: String) {
 /// What this set does DIFFERENTLY — its own timing or load. A typed 40 kg band first met in
 /// the runner is the surprise this sheet prevents, and a per-set hold explains why the
 /// estimate disagrees with the rhythm line. Nothing for a set that inherits everything.
-private fun setDetailLine(set: SetPlan, plan: SessionPlan): String? {
+internal fun setDetailLine(set: SetPlan, plan: SessionPlan): String? {
     val parts = mutableListOf<String>()
     set.holdSeconds?.let { parts.add(L10n.tr("%s hold", PlanMath.durationText(it))) }
     set.restSeconds?.let { parts.add(L10n.tr("%s rest", PlanMath.durationText(it))) }
-    val kg = set.targetBand
+    // The routine's kilograms too: a set with no target of its own is given them when added.
+    val kg = PlanMath.targetKilograms(set, plan)
     val percent = set.targetPercentBand
     if (kg != null) {
         parts.add(WeightUnits.tr("%s–%s kg target", kgText(kg.start), kgText(kg.endInclusive)))
@@ -579,17 +580,19 @@ private fun ChangedNotes(changes: List<AgentRoutine.Note>) {
 private fun Notes(sets: List<SetPlan>, plan: SessionPlan, origin: ImportOrigin) {
     val palette = LocalGripPalette.current
     /// `PlanMath.targetBand` precedence: a set with typed kilograms never reaches its percentage.
-    val hasPercent = sets.any { it.targetBand == null && PlanMath.targetPercent(it, plan) != null }
+    val hasPercent = sets.any {
+        PlanMath.targetKilograms(it, plan) == null && PlanMath.targetPercent(it, plan) != null
+    }
     // The same, split by what the percentage is OF — each note shown only when true.
     val hasMaxPercent = sets.any {
-        it.targetBand == null && PlanMath.targetPercent(it, plan) != null &&
+        PlanMath.targetKilograms(it, plan) == null && PlanMath.targetPercent(it, plan) != null &&
             PlanMath.targetBasis(it, plan) == TargetBasis.max
     }
     val hasCriticalForcePercent = sets.any {
-        it.targetBand == null && PlanMath.targetPercent(it, plan) != null &&
+        PlanMath.targetKilograms(it, plan) == null && PlanMath.targetPercent(it, plan) != null &&
             PlanMath.targetBasis(it, plan) == TargetBasis.criticalForce
     }
-    val hasKilograms = sets.any { it.targetBand != null }
+    val hasKilograms = sets.any { PlanMath.targetKilograms(it, plan) != null }
     // Guarded around the STACK: an empty column is still a child, and the 18 dp spacing would
     // leave a gap under the (common) routine prescribing no load.
     if (!hasPercent && !hasKilograms) return

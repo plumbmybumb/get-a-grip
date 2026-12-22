@@ -14,6 +14,7 @@ import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.SessionPlan
 import run.nuri.getagrip.engine.SetPlan
 import run.nuri.getagrip.engine.Side
+import run.nuri.getagrip.ui.share.setDetailLine
 import run.nuri.getagrip.ui.today.overviewHandOrder
 import run.nuri.getagrip.ui.today.overviewPullCount
 import run.nuri.getagrip.ui.today.overviewTarget
@@ -70,6 +71,20 @@ class RoutineOverviewContentTests {
         assertEquals("8.8–17.6 lb target", overviewTarget(set, plan))
         assertEquals(4.0, set.targetLoKg)
         assertEquals(8.0, set.targetHiKg)
+    }
+
+    @Test fun aSetWithoutATargetOfItsOwnReadsTheRoutinesKilograms() {
+        val plan = SessionPlan(targetLoKg = 10.0, targetHiKg = 15.0)
+        assertEquals("10.0–15.0 kg target", overviewTarget(SetPlan(), plan))
+        assertEquals("Target: 18–22 % of max", overviewTarget(SetPlan(targetLoPercent = 0.18, targetHiPercent = 0.22), plan))
+    }
+
+    /// A shared routine is previewed before Save has put the routine's kilograms on its sets.
+    @Test fun theImportPreviewShowsTheRoutinesKilogramsOnEverySetTheyReach() {
+        val plan = SessionPlan(targetLoKg = 10.0, targetHiKg = 15.0)
+        assertEquals("10.0–15.0 kg target", setDetailLine(SetPlan(), plan))
+        assertEquals("4.0–8.0 kg target", setDetailLine(SetPlan(targetLoKg = 4.0, targetHiKg = 8.0), plan))
+        assertEquals("18–22 % of max", setDetailLine(SetPlan(targetLoPercent = 0.18, targetHiPercent = 0.22), plan))
     }
 
     @Test fun fractionalPercentageUsesTheReadersDecimalSeparator() {

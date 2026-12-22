@@ -162,6 +162,7 @@ class CustomExerciseFlowTests {
         tap("Today")
         tap("Build my routine")
         compose.onNodeWithContentDescription("Target load", substring = true).performScrollTo().performClick()
+        tap("% of max")
         compose.onNodeWithText("80–100 %").performScrollTo().performClick()
         tap("Next")
         tap("Add a set")

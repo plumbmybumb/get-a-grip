@@ -126,7 +126,8 @@ fun ChipGrid(
     modifier: Modifier = Modifier,
     spacing: Dp = 8.dp,
     /// The last chip takes what is left of the last row, or a row of its own when its words would
-    /// not fit there: one more chip never stands alone beside a hole.
+    /// not fit there: one more chip never stands alone beside a hole. Then the chip before it
+    /// fills its row instead. Chips that all fit on one row simply share it.
     lastFillsRow: Boolean = false,
     content: List<@Composable (Modifier) -> Unit>,
 ) {
@@ -138,12 +139,16 @@ fun ChipGrid(
         // somebody typed does not get to undo the grid: two columns stay.
         val word = chips.maxOfOrNull { it.minIntrinsicWidth(Constraints.Infinity) } ?: 0
         val needed = maxOf(minimum, minOf(word, (width - gap) / 2).toDp())
-        val grid = if (lastFillsRow) chips.dropLast(1) else chips
-        val columns = balancedColumns(grid.size, chipColumns(width.toDp(), needed, spacing))
+        val fitting = chipColumns(width.toDp(), needed, spacing)
+        val even = (width - gap * (chips.size - 1)) / chips.size.coerceAtLeast(1)
+        val lastApart = lastFillsRow && chips.isNotEmpty() &&
+            (chips.size > fitting || chips.last().maxIntrinsicWidth(Constraints.Infinity) > even)
+        val grid = if (lastApart) chips.dropLast(1) else chips
+        val columns = balancedColumns(grid.size, fitting)
         // The last row keeps the column WIDTH: chips changing size between lines read as two controls.
         val cell = ((width - gap * (columns - 1)) / columns).coerceAtLeast(0)
-        val lines = grid.chunked(columns).map { row -> row.map { it to cell } }.toMutableList()
-        if (lastFillsRow) {
+        val lines = grid.chunked(columns).map { row -> row.map { it to cell }.toMutableList() }.toMutableList()
+        if (lastApart) {
             val last = chips.last()
             // The columns' own right edge: dividing the width can leave a pixel or two after it.
             val full = columns * (cell + gap) - gap
@@ -151,7 +156,8 @@ fun ChipGrid(
             if (left < full && last.maxIntrinsicWidth(Constraints.Infinity) <= left) {
                 lines[lines.lastIndex] += last to left
             } else {
-                lines += listOf(last to full)
+                if (left < full) lines.last().let { row -> row[row.lastIndex] = row.last().first to left + gap + cell }
+                lines += mutableListOf(last to full)
             }
         }
         val rows = lines.map { row ->

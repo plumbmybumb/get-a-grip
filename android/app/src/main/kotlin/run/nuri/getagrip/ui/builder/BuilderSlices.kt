@@ -45,6 +45,9 @@ data class SetRowContext(
     /// The Rhythm page's band, which every set without its own follows.
     val targetLoPercent: Double? = null,
     val targetHiPercent: Double? = null,
+    /// The same page's band when it is in kilograms.
+    val targetLoKg: Double? = null,
+    val targetHiKg: Double? = null,
     /// Which max that band is of — null is the peak.
     val targetMaxSeconds: Int? = null,
     /// What that band is a percentage OF — a raw `TargetBasis`, null for max.
@@ -62,6 +65,8 @@ data class SetRowContext(
         leadInSeconds = leadInSeconds,
         targetLoPercent = targetLoPercent,
         targetHiPercent = targetHiPercent,
+        targetLoKg = targetLoKg,
+        targetHiKg = targetHiKg,
         targetMaxSeconds = targetMaxSeconds,
         targetBasisRaw = targetBasisRaw,
     )
@@ -69,7 +74,8 @@ data class SetRowContext(
     companion object {
         fun of(plan: SessionPlan): SetRowContext = SetRowContext(
             plan.handMode, plan.holdSeconds, plan.restSeconds, plan.leadInSeconds,
-            plan.targetLoPercent, plan.targetHiPercent, plan.targetMaxSeconds, plan.targetBasisRaw,
+            plan.targetLoPercent, plan.targetHiPercent, plan.targetLoKg, plan.targetHiKg,
+            plan.targetMaxSeconds, plan.targetBasisRaw,
         )
     }
 }
@@ -127,7 +133,8 @@ data class FineTuningValues(
     companion object {
         fun of(plan: SessionPlan): FineTuningValues =
             FineTuningValues(plan.thresholdKg, plan.targetBandGate, plan.leadInSeconds,
-                hasTarget = plan.targetPercentBand != null || plan.sets.any { it.hasTarget || it.hasPercentTarget })
+                hasTarget = plan.targetBand != null || plan.targetPercentBand != null ||
+                    plan.sets.any { it.hasTarget || it.hasPercentTarget })
     }
 }
 

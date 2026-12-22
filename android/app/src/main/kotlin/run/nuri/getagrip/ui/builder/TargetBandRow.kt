@@ -460,7 +460,8 @@ fun TargetBandRow(
                                 Unit_.entries.forEach { option ->
                                     if (option != Unit_.CriticalForce || offersCriticalForce) add { cell: Modifier ->
                                         Chip(option.label, currentUnit == option,
-                                            cell.testTag("target.unit.${option.name}")) { selectUnit(option) }
+                                            cell.testTag("target.unit.${option.name}")
+                                                .semantics { contentDescription = option.spoken }) { selectUnit(option) }
                                     }
                                 }
                             },
@@ -566,7 +567,8 @@ private enum class Unit_(private val key: String) {
     CriticalForce("% of critical force"),
     Kilograms("Kilograms");
 
-    val label: String get() = if (this == Kilograms) L10n.tr(if (WeightUnits.current == run.nuri.getagrip.ui.units.WeightUnit.kg) "Kilograms" else "Pounds") else L10n.tr(key)
+    val label: String get() = if (this == Kilograms) WeightUnits.current.symbol else L10n.tr(key)
+    val spoken: String get() = if (this == Kilograms) WeightUnits.current.fullName else label
 }
 
 private data class Preset(val label: String, val lo: Double, val hi: Double)

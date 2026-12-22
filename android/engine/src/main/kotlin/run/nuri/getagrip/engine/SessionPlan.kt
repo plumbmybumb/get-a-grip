@@ -363,6 +363,12 @@ data class SessionPlan(
     /// and go stale the next time a max is recorded.
     val targetLoPercent: Double? = null,
     val targetHiPercent: Double? = null,
+    /// The routine's target in KILOGRAMS (2026-12-22): one typed load for every set without
+    /// a target of its own, the same on each hand. It outranks the routine's percentage and
+    /// no max is needed. NOT a stored column: `RoutineDraft.normalized` demotes it onto the
+    /// sets, where every older build already reads kilograms.
+    val targetLoKg: Double? = null,
+    val targetHiKg: Double? = null,
     /// Which max the routine's percentage is of — see `SetPlan.targetMaxSeconds`. NOT a
     /// stored column: `RoutineDraft.normalized` demotes the routine band onto the sets
     /// (this with it) before every save, so it lives only in a draft and a share code.
@@ -382,6 +388,9 @@ data class SessionPlan(
     /// endpoint alone is a LINE, which is what one endpoint means.
     val targetPercentBand: ClosedFloatingPointRange<Double>?
         get() = SetPlan.band(targetLoPercent, targetHiPercent)
+
+    /// The routine's kilograms, normalized like `targetPercentBand`.
+    val targetBand: ClosedFloatingPointRange<Double>? get() = SetPlan.band(targetLoKg, targetHiKg)
 
     /// Sets that will actually run. Everything in `PlanMath` operates on this, and the
     /// runner freezes THIS, so `RepSummary.setIndex` is unambiguous forever after.
@@ -419,6 +428,8 @@ data class SessionPlan(
             "pausesOutsideTargetBand" to JsonPrimitive(pausesOutsideTargetBand),
             "pausesAboveTargetBand" to JsonPrimitive(pausesAboveTargetBand),
         )
+        targetLoKg?.let { fields["targetLoKg"] = JsonPrimitive(it) }
+        targetHiKg?.let { fields["targetHiKg"] = JsonPrimitive(it) }
         targetLoPercent?.let { fields["targetLoPercent"] = JsonPrimitive(it) }
         targetHiPercent?.let { fields["targetHiPercent"] = JsonPrimitive(it) }
         targetMaxSeconds?.let { fields["targetMaxSeconds"] = JsonPrimitive(it) }
@@ -476,6 +487,8 @@ data class SessionPlan(
                 ?.let { SetPlan.percentRange.clamping(it) },
             targetHiPercent = o.optionalDouble("targetHiPercent")
                 ?.let { SetPlan.percentRange.clamping(it) },
+            targetLoKg = SetPlan.kilograms(o.optionalDouble("targetLoKg")),
+            targetHiKg = SetPlan.kilograms(o.optionalDouble("targetHiKg")),
             targetMaxSeconds = SetPlan.maxSeconds(o.optionalInt("targetMaxSeconds")),
             targetBasisRaw = TargetBasis.rawFromJson(o["targetBasis"]),
         )
@@ -633,9 +646,21 @@ data class RoutineDraft(
                 outPlan = outPlan.copy(targetLoPercent = planHi, targetHiPercent = planLo)
             }
             outPlan = consolidatingInheritance(outPlan)
-            // DEMOTE a legacy routine-level band onto the sets and clear it, so "load lives
-            // per set" holds for older routines. Resolution-preserving: a set with its own
-            // target already outranked it; one without now shows the numbers it inherited.
+            // DEMOTE the routine-level band onto the sets and clear it, so "load lives per
+            // set" holds in storage. Resolution-preserving: a set with its own target already
+            // outranked it; one without now shows the numbers it inherited. Kilograms first,
+            // as in `PlanMath.targetBand`: once they land, the percentage finds no set to fill.
+            val kilograms = outPlan.targetBand
+            if (kilograms != null) {
+                outPlan = outPlan.copy(
+                    sets = outPlan.sets.map { set ->
+                        if (set.hasTarget || set.hasPercentTarget) set
+                        else set.copy(targetLoKg = kilograms.start, targetHiKg = kilograms.endInclusive)
+                    },
+                    targetLoKg = null,
+                    targetHiKg = null,
+                )
+            }
             val band = outPlan.targetPercentBand
             if (band != null) {
                 outPlan = outPlan.copy(

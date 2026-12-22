@@ -279,7 +279,8 @@ fun SetRowView(
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         TargetBandRow(set, maxes, sessionPlan.handMode, criticalForces = criticalForces,
-                            followsRoutine = sessionPlan.targetPercentBand != null, onChange = onSetChange)
+                            followsRoutine = sessionPlan.targetBand != null || sessionPlan.targetPercentBand != null,
+                            onChange = onSetChange)
                         // With no band of its own the set follows the routine's, said under the row that
                         // could override it.
                         val inherited = inheritedTargetText(set, sessionPlan, maxes, criticalForces)
@@ -409,10 +410,10 @@ private fun compactDetail(
 }
 
 /// The set's load as it will run: its own kilograms, its own percentage, or the routine's
-/// percentage it follows. null = no target.
+/// target it follows. null = no target.
 internal fun loadText(set: SetPlan, context: SetRowContext): String? {
-    set.targetBand?.let { return WeightUnits.band(it) }
-    val percent = set.targetPercentBand ?: context.plan.targetPercentBand ?: return null
+    PlanMath.targetKilograms(set, context.plan)?.let { return WeightUnits.band(it) }
+    val percent = PlanMath.targetPercent(set, context.plan) ?: return null
     val range = L10n.tr(
         "%d–%d %%",
         (percent.start * 100).roundToIntSaturating(),
@@ -435,9 +436,10 @@ internal fun timingOverrideText(set: SetPlan, context: SetRowContext): String {
     return parts.joinToString(" · ")
 }
 
-/// What the routine's percentage means for THIS grip, per hand — or null when the set has a
-/// target of its own or the routine has none. Without a max it says so rather than showing a
-/// percentage that resolves to nothing at session time.
+/// What the routine's target means for THIS grip, per hand — or null when the set has a
+/// target of its own or the routine has none. Kilograms are the same on every grip and hand.
+/// Without a max it says so rather than showing a percentage that resolves to nothing at
+/// session time.
 internal fun inheritedTargetText(
     set: SetPlan,
     plan: SessionPlan,
@@ -445,6 +447,7 @@ internal fun inheritedTargetText(
     criticalForces: CriticalForceTable = CriticalForceTable(),
 ): String? {
     if (set.hasTarget || set.hasPercentTarget) return null
+    plan.targetBand?.let { return L10n.tr("Routine target: %s.", WeightUnits.band(it)) }
     val percent = plan.targetPercentBand ?: return null
     val range = "${(percent.start * 100).roundToIntSaturating()}–${(percent.endInclusive * 100).roundToIntSaturating()} %"
     val ofCriticalForce = plan.targetBasis == TargetBasis.criticalForce
@@ -498,7 +501,7 @@ internal fun spokenOverride(set: SetPlan, context: SetRowContext, percentBandsVa
     set.restSeconds?.takeIf { it != context.restSeconds }?.let { parts.add(trQuantity("%d second rest", it)) }
     val kg = set.targetBand
     val percent = set.targetPercentBand
-    val anyPercent = percent ?: context.plan.targetPercentBand
+    val anyPercent = PlanMath.targetPercent(set, context.plan)
     if (kg != null) {
         parts.add(WeightUnits.tr("target %s to %s kilograms", kgText(kg.start), kgText(kg.endInclusive)))
     } else if (anyPercent != null && PlanMath.targetBasis(set, context.plan) == TargetBasis.criticalForce) {
