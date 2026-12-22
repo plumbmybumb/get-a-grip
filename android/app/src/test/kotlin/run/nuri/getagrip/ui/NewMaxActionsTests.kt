@@ -120,6 +120,22 @@ class NewMaxActionsTests {
         compose.onNodeWithTag("max.mode.hands").assertIsDisplayed()
     }
 
+    /// Before the first routine there is nothing to offer from one: no heading, no row.
+    @Test fun withoutARoutineNoGripIsOfferedFromOne() {
+        show(routine = false)
+        compose.onNodeWithText("FROM YOUR ROUTINES").assertDoesNotExist()
+        compose.onNodeWithTag("newMax.recentGrips").assertDoesNotExist()
+        compose.onNodeWithText(GripSpec().displayName).assertIsDisplayed()
+        checkTheBar("no-routine")
+    }
+
+    @Config(sdk = [35], qualifiers = "fr-w411dp-h891dp-xhdpi")
+    @Test fun withoutARoutineInFrenchInTheDark() {
+        show(routine = false, dark = true)
+        compose.onNodeWithText("DE TES ROUTINES").assertDoesNotExist()
+        checkTheBar("no-routine-french-dark")
+    }
+
     /// Typing an edge covers the bar instead of lifting it over the fields.
     @Test fun theKeyboardCoversTheBar() {
         show()
