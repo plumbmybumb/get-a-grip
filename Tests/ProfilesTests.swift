@@ -470,6 +470,7 @@ final class ProfilesTests: XCTestCase {
         profiles.add("Alex")
         let taps = ReminderTaps()
         let host = try host(AppRootView().environment(taps), profiles: profiles)
+        try await clearTheHostApp()
 
         let cover = UIViewController()
         cover.modalPresentationStyle = .fullScreen
@@ -500,6 +501,16 @@ final class ProfilesTests: XCTestCase {
         taps.opened(notification: ReminderPlanner.identifier(routine: UUID(), slot: ReminderTime(hour: 7, minute: 30)))
         try await waitUntil { !taps.isPending }
         XCTAssertTrue(profiles.active === own)
+    }
+
+    /// The app these tests run inside asks about a session an earlier run on this simulator
+    /// left unsaved. That alert is exactly what a tap waits for, so it goes away first.
+    private func clearTheHostApp() async throws {
+        let others = try XCTUnwrap(window?.windowScene).windows.filter { $0 !== window }
+        try await waitUntil {
+            others.forEach { $0.rootViewController?.dismiss(animated: false) }
+            return others.allSatisfy { $0.rootViewController?.presentedViewController == nil }
+        }
     }
 
     private func host(_ view: some View, profiles: Profiles) throws -> UIViewController {
