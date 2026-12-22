@@ -150,6 +150,44 @@ class BackupFormatTests {
                 assertEquals(test.text("profileName"), outcome.header?.profileName, name)
                 assertEquals(test.text("bodyMassKg")?.toDouble(), outcome.header?.bodyMassKg, name)
             }
+            // Of the first routine's sets: an id, "new" or "none".
+            val setIDs = test["setIDs"]?.jsonArray?.map { it.jsonPrimitive.content } ?: continue
+            val sets = BlobCodec.parse((outcome.rows.first() as BackupRoutine).setsData) as JsonArray
+            val ids = sets.map { it.jsonObject.text("id") }
+            assertEquals(setIDs, ids.map { if (it == null) "none" else if (it in setIDs) it else "new" }, name)
+            assertEquals(ids.size, ids.toSet().size, name)
+        }
+    }
+
+    /// What all rows of a file may hold together: `most` times `element`, `each` in a row,
+    /// where `put` has a `*`. A `#` in one is its number.
+    @Test
+    fun aWholeFileHoldsNoMoreThanTheSharedCasesSay() {
+        val limits = cases.getValue("limits").jsonArray.map { it.jsonObject }
+        assertTrue(limits.size >= 8, "the fixture lost its cases")
+        for (test in limits) {
+            val name = test.text("name")!!
+            val base = lines.getValue(test.text("row")!!)
+            val find = test.text("find")!!
+            assertTrue(find in base, name)
+            fun row(first: Int, count: Int): String {
+                val elements = (first until first + count).joinToString(",") { test.text("element")!!.replace("#", "$it") }
+                return base.replace(find, test.text("put")!!.replace("*", elements))
+                    .replace(Regex("\"id\":\"[^\"]*\""), "\"id\":\"${BackupSample.id(first)}\"")
+            }
+            fun file(rows: List<String>): String =
+                (listOf(lines.getValue("header")) + rows + end(rows.size) + "").joinToString("\n")
+            val most = test.count("most")
+            val rows = (0 until most step test.count("each")).map { row(it, test.count("each")) }
+            val oneMore = row(most, 1)
+            val full = read(file(rows))
+            assertNull(full.refusal, name)
+            assertEquals(rows.size, full.rows.size, name)
+            assertEquals(BackupRefusal.tooManyRows, read(file(rows + oneMore)).refusal, name)
+            // The writer leaves out what the reader would refuse the file for.
+            val (written, leftOut) = BackupSample.file(full.rows + read(file(listOf(oneMore))).rows)
+            assertEquals(1, leftOut, name)
+            assertEquals(rows.size, read(written).rows.size, name)
         }
     }
 
@@ -194,7 +232,7 @@ class BackupFormatTests {
     @Test
     fun oneRowPastTheLimitOfItsKindRefusesTheFile() {
         val limits = listOf(
-            BackupRow.Kind.routine to 500, BackupRow.Kind.workout to 20_000,
+            BackupRow.Kind.routine to 200, BackupRow.Kind.workout to 20_000,
             BackupRow.Kind.max to 20_000, BackupRow.Kind.criticalForce to 2_000,
         )
         for ((kind, limit) in limits) {
@@ -353,14 +391,14 @@ class BackupFormatTests {
     fun routinesPastTheLimitAreLeftOut() {
         val writer = BackupWriter(BackupSample.header)
         for (index in 0..BackupRow.Kind.routine.maxRows) writer.line(BackupSample.bareRoutine.copy(id = BackupSample.id(index)))
-        assertEquals(500, writer.counts.routines)
+        assertEquals(200, writer.counts.routines)
         assertEquals(1, writer.leftOut)
     }
 
     /// Somebody's odd weight or name is not a reason to have no backup.
     @Test
     fun aHeaderIsAlwaysReadable() {
-        for (kg in listOf(Double.NaN, -1.0, 0.0, 1000.5, Double.POSITIVE_INFINITY)) {
+        for (kg in listOf(Double.NaN, -1.0, 0.0, 4.9e-324, 0.009, 1000.5, Double.POSITIVE_INFINITY)) {
             val header = BackupHeader(exportedAt = BackupSample.now, profileName = " \n", bodyMassKg = kg)
             assertEquals(BackupHeader(exportedAt = BackupSample.now), read(BackupSample.file(emptyList(), header).first).header)
         }

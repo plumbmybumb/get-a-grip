@@ -545,6 +545,7 @@
     <string name="s_frez_sent_an_answer_this_app_could_not_read">Frez sent an answer this app could not read.</string>
     <string name="s_from">From</string>
     <string name="s_from_on_the_first_pull_to_on_the_last">From %1$s on the first pull to %2$s on the last</string>
+    <string name="s_from_a_newer_get_a_grip_update_the_app_first_to_keep_eve">From a newer Get a Grip. Update the app first to keep everything.</string>
     <string name="s_from_your_ai">From your AI</string>
     <string name="s_front_2">Front 2</string>
     <string name="s_front_3">Front 3</string>
@@ -797,6 +798,7 @@
     <string name="s_not_a_progressor">Not a Progressor</string>
     <string name="s_not_connected">Not connected</string>
     <string name="s_not_done_yet_today">Not done yet today</string>
+    <string name="s_not_enough_free_space">Not enough free space.</string>
     <string name="s_not_measured">Not measured</string>
     <string name="s_not_now">Not now</string>
     <string name="s_not_rated">Not rated</string>
@@ -818,6 +820,7 @@
     <string name="s_one_at_a_time">One at a time</string>
     <string name="s_one_at_a_time_24_pulls_on_one_hand_then_24_on_the_other">One at a time: 24 pulls on one hand, then 24 on the other, one result each. Both hands: they pull together through the gauge. Hands never alternate pull by pull; that would change the rhythm.</string>
     <string name="s_one_combined_measurement">One combined measurement</string>
+    <string name="s_one_file_per_profile">One file per profile.</string>
     <string name="s_one_hand">One hand</string>
     <string name="s_one_hand_at_a_time">One hand at a time</string>
     <string name="s_one_mark_a_day_a_session_at_the_climbing_gym_or_hangs_do">One mark a day. A session at the climbing gym, or hangs done away from the gauge, count too: log them here and they join the day.</string>
@@ -1085,6 +1088,7 @@
     <string name="s_starts_on_the_left_hand">Starts on the left hand</string>
     <string name="s_starts_on_the_right_hand">Starts on the right hand</string>
     <string name="s_status">Status</string>
+    <string name="s_stays_on_this_device_not_in_icloud">Stays on this device, not in iCloud.</string>
     <string name="s_steady_climbing_to_keep_what_you_have_between_easy_milea">Steady climbing to keep what you have, between easy mileage and your limit.</string>
     <string name="s_still_on_the_edge_after_the_bell_in_lld_of_lld_rests_tha">Still on the edge after the bell in %1$d of %2$d rests. That force isn\'t counted and shortens your rest.</string>
     <string name="s_stop">Stop</string>
@@ -1092,6 +1096,7 @@
     <string name="s_stopped_51e911">Stopped</string>
     <string name="s_stopped_before_pull_16_so_there_s_no_result">Stopped before pull 16, so there\'s no result.</string>
     <string name="s_stopped_before_pull_16_so_there_s_no_result_rest_at_leas">Stopped before pull 16, so there\'s no result. Rest at least 30 minutes before retesting.</string>
+    <string name="s_stored_on_this_device_and_in_its_backups">Stored on this device and in its backups.</string>
     <string name="s_stored_on_this_device_and_synced_to_your_private_icloud">Stored on this device and synced to your private iCloud when available.</string>
     <string name="s_stored_on_this_device_only">Stored on this device only.</string>
     <string name="s_summary">Summary</string>
@@ -1190,6 +1195,7 @@
     <string name="s_unsaved_session_from">Unsaved session from %s</string>
     <string name="s_up_across_lld_sessions">Up %1$s %2$s across %3$d sessions.</string>
     <string name="s_up_kg_across_lld_sessions">Up %1$s kg across %2$d sessions.</string>
+    <string name="s_updates_routines_you_have_lld">Updates routines you have: %d</string>
     <string name="s_upper_bound">Upper bound</string>
     <string name="s_use_as_max">Use as max</string>
     <string name="s_use_this_max">Use this max</string>
@@ -1281,6 +1287,7 @@
     <string name="s_held_since">held since %s</string>
     <string name="s_hour">hour</string>
     <string name="s_hours">hours</string>
+    <string name="s_icloud_brings_this_to_your_other_devices_import_it_here">iCloud brings this to your other devices. Import it here only.</string>
     <string name="s_icloud_is_still_downloading_try_again_in_a_moment">iCloud is still downloading. Try again in a moment.</string>
     <string name="s_icloud_is_unavailable_data_stays_on_this_device_and_won">iCloud is unavailable. Data stays on this device and won\'t sync.</string>
     <string name="s_iphone_camera_android_get_a_grip_today_menu_scan_a_routi">iPhone: Camera. Android: Get a Grip → Today menu → Scan a routine.</string>

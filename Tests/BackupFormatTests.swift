@@ -100,12 +100,22 @@ final class BackupFormatTests: XCTestCase {
             let skippedRows, skippedFields: Int?
             let profileName: String?
             let bodyMassKg: Double?
+            /// Of the first routine's sets: an id, "new" or "none".
+            let setIDs: [String]?
+        }
+
+        /// What all rows of a file may hold together: `most` times `element`, `each` in a row,
+        /// where `put` has a `*`. A `#` in one is its number.
+        struct Limit: Decodable {
+            let name, row, find, put, element: String
+            let each, most: Int
         }
 
         let now: Int64
         let lines: [String: String]
         let rows: [Row]
         let files: [File]
+        let limits: [Limit]
     }
 
     private func cases() throws -> Cases {
@@ -162,6 +172,41 @@ final class BackupFormatTests: XCTestCase {
                 XCTAssertEqual(outcome.header?.profileName, test.profileName, test.name)
                 XCTAssertEqual(outcome.header?.bodyMassKg, test.bodyMassKg, test.name)
             }
+            guard let setIDs = test.setIDs else { continue }
+            guard case .routine(let routine)? = outcome.rows.first,
+                  let sets = try JSONSerialization.jsonObject(with: routine.setsData) as? [[String: Any]]
+            else { XCTFail(test.name); continue }
+            let ids = sets.map { $0["id"] as? String }
+            XCTAssertEqual(ids.map { $0.map { setIDs.contains($0) ? $0 : "new" } ?? "none" }, setIDs, test.name)
+            XCTAssertEqual(Set(ids).count, ids.count, test.name)
+        }
+    }
+
+    func testAWholeFileHoldsNoMoreThanTheSharedCasesSay() throws {
+        let cases = try cases()
+        XCTAssertGreaterThanOrEqual(cases.limits.count, 8, "the fixture lost its cases")
+        for test in cases.limits {
+            let base = try XCTUnwrap(cases.lines[test.row], test.name)
+            XCTAssertTrue(base.contains(test.find), test.name)
+            func row(_ numbers: Range<Int>) -> String {
+                let elements = numbers.map { test.element.replacingOccurrences(of: "#", with: "\($0)") }.joined(separator: ",")
+                return base.replacingOccurrences(of: test.find, with: test.put.replacingOccurrences(of: "*", with: elements))
+                    .replacingOccurrences(of: #""id":"[^"]*""#, with: #""id":"\#(BackupSample.id(numbers.lowerBound).uuidString)""#,
+                                          options: .regularExpression)
+            }
+            func file(_ rows: [String]) -> Data {
+                Data(([cases.lines["header"]!] + rows + [end(rows.count), ""]).joined(separator: "\n").utf8)
+            }
+            let rows = stride(from: 0, to: test.most, by: test.each).map { row($0..<$0 + test.each) }
+            let oneMore = row(test.most..<test.most + 1)
+            let full = try read(file(rows))
+            XCTAssertNil(full.refusal, test.name)
+            XCTAssertEqual(full.rows.count, rows.count, test.name)
+            XCTAssertEqual(try read(file(rows + [oneMore])).refusal, .tooManyRows, test.name)
+            // The writer leaves out what the reader would refuse the file for.
+            let written = try BackupSample.file(full.rows + read(file([oneMore])).rows)
+            XCTAssertEqual(written.leftOut, 1, test.name)
+            XCTAssertEqual(try read(written.data).rows.count, rows.count, test.name)
         }
     }
 
@@ -198,7 +243,7 @@ final class BackupFormatTests: XCTestCase {
     }
 
     func testOneRowPastTheLimitOfItsKindRefusesTheFile() throws {
-        for (kind, limit) in [(BackupRow.Kind.routine, 500), (.workout, 20_000), (.max, 20_000), (.criticalForce, 2_000)] {
+        for (kind, limit) in [(BackupRow.Kind.routine, 200), (.workout, 20_000), (.max, 20_000), (.criticalForce, 2_000)] {
             XCTAssertEqual(kind.maxRows, limit)
             let line = #"{"type":"\#(kind.rawValue)"}"# + "\n"
             let full = headerLine + String(repeating: line, count: limit)
@@ -335,13 +380,13 @@ final class BackupFormatTests: XCTestCase {
             row.id = BackupSample.id(index)
             _ = writer.line(for: .routine(row))
         }
-        XCTAssertEqual(writer.counts.routines, 500)
+        XCTAssertEqual(writer.counts.routines, 200)
         XCTAssertEqual(writer.leftOut, 1)
     }
 
     /// Somebody's odd weight or name is not a reason to have no backup.
     func testAHeaderIsAlwaysReadable() throws {
-        for kg in [Double.nan, -1, 0, 1000.5, .infinity] {
+        for kg in [Double.nan, -1, 0, 4.9e-324, 0.009, 1000.5, .infinity] {
             let header = BackupHeader(exportedAt: BackupSample.now, profileName: " \n", bodyMassKg: kg)
             let outcome = try read(BackupSample.file([], header: header).data)
             XCTAssertEqual(outcome.header, BackupHeader(exportedAt: BackupFormat.date(millis: 1_766_300_000_123)))

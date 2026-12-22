@@ -25,6 +25,15 @@ enum BackupFormat {
     static let maxPulls = 10_000
     /// As many as a `protocolKey` can ask for.
     static let maxCriticalForcePulls = 999
+    /// The same for a whole file. The routine list works out every set, History keeps every
+    /// pull, an export every planned set, and a grip or an old routine's name is a card.
+    static let maxFileSets = 5_000
+    static let maxFilePulls = 500_000
+    static let maxFilePlannedSets = 500_000
+    static let maxFileGrips = 1_000
+    static let maxFileNames = 200
+    /// Less is nothing a gauge measured, and no chart can be drawn to it.
+    static let minKg = 0.01
 
     static let firstDate = Date(timeIntervalSince1970: 1_420_070_400)   // 2015-01-01 UTC
     static let maxAhead: TimeInterval = 2 * 86_400
@@ -51,7 +60,7 @@ enum BackupRefusal: Error, Equatable {
     case notABackup
     case newerVersion
     case fileTooLarge
-    /// More rows of one kind than the format allows.
+    /// More rows of one kind, or more in all rows together, than the format allows.
     case tooManyRows
     /// The last line is missing, does not add up, or is not the last: the file was cut short
     /// or changed on the way.
@@ -109,7 +118,7 @@ enum BackupRow: Equatable, Sendable {
 
         var maxRows: Int {
             switch self {
-            case .routine: 500
+            case .routine: 200
             case .workout, .max: 20_000
             case .criticalForce: 2_000
             }
@@ -231,6 +240,8 @@ indirect enum BackupRule: Sendable {
     /// number only has to be one no arithmetic can trip on.
     case whole(ClosedRange<Int> = 0...100_000)
     case decimal(ClosedRange<Double> = 0...1_000_000)
+    /// Up to 1,000. Below `minKg` it reads as 0.
+    case kg
     /// Whole milliseconds, from 2015 to two days ahead.
     case time
     /// `DayStamp.raw` within the same span, a day either side for the time zone.
@@ -243,10 +254,12 @@ indirect enum BackupRule: Sendable {
     case name
     case note
     case trace
-    case list(BackupRule, max: Int)
+    /// `isCut` drops what is past `max` instead of refusing the list.
+    case list(BackupRule, max: Int, isCut: Bool = false)
     case object([BackupField])
 
-    static let kg = BackupRule.decimal(0...1000)
+    /// The load a row is about. Without one there is no row.
+    static let measuredKg = BackupRule.decimal(BackupFormat.minKg...1000)
 }
 
 struct BackupField: Sendable {
@@ -310,6 +323,9 @@ struct BackupCheck {
             return value
         case (.decimal(let range), .number(let number)):
             return range.contains(number) ? value : nil
+        case (.kg, .number(let number)):
+            guard (0...1000).contains(number) else { return nil }
+            return number < BackupFormat.minKg ? .number(0) : value
         case (.time, .number(let number)):
             return number == number.rounded() && times.contains(number) ? value : nil
         case (.day, .number(let number)):
@@ -334,11 +350,11 @@ struct BackupCheck {
             guard let data = Data(base64Encoded: text), data.count <= BackupFormat.maxTraceBytes,
                   data.base64EncodedString() == text else { return nil }
             return value
-        case (.list(let element, let max), .list(let elements)):
-            guard elements.count <= max else { return nil }
+        case (.list(let element, let max, let isCut), .list(let elements)):
+            guard elements.count <= max || isCut else { return nil }
             var kept: [BackupJSON] = []
-            kept.reserveCapacity(elements.count)
-            for given in elements {
+            kept.reserveCapacity(min(elements.count, max))
+            for given in elements.prefix(max) {
                 guard let clean = cleaned(given, element) else { return nil }
                 kept.append(clean)
             }
@@ -439,15 +455,17 @@ extension BackupRow.Kind {
     ]
 
     private static let maxFields: [BackupField] = gripColumns + [
-        BackupField("type", .word), BackupField("id", .id), BackupField("kg", .kg),
+        BackupField("type", .word), BackupField("id", .id), BackupField("kg", .measuredKg),
         BackupField("recordedAt", .time), BackupField("sourceRaw", .word),
-        BackupField("note", .note), BackupField("durationSeconds", .whole()),
+        BackupField("note", .note),
+        // Each length has a line of its own on the grip's card.
+        BackupField("durationSeconds", .whole(0...SetPlan.holdRange.upperBound)),
     ]
 
     private static let criticalForceFields: [BackupField] = gripColumns + [
         BackupField("type", .word), BackupField("id", .id), BackupField("recordedAt", .time),
         BackupField("protocolKey", .protocolKey),
-        BackupField("criticalForceKg", .kg), BackupField("wPrimeKgS", .decimal()),
+        BackupField("criticalForceKg", .measuredKg), BackupField("wPrimeKgS", .decimal()),
         BackupField("peakKg", .kg), .optional("endForceKg", .kg),
         BackupField("repsRun", .whole()), BackupField("restsKept", .whole()),
         BackupField("restsTotal", .whole()),
@@ -502,5 +520,5 @@ extension BackupRule {
     static let plan = BackupRule.object(planFields)
     static let pull = BackupRule.object(pullFields)
     static let criticalForcePull = BackupRule.object(criticalForcePullFields)
-    static let reminders = BackupRule.list(.whole(ReminderTime.range), max: 1440)
+    static let reminders = BackupRule.list(.whole(ReminderTime.range), max: RoutineDraft.sessionsRange.upperBound, isCut: true)
 }
