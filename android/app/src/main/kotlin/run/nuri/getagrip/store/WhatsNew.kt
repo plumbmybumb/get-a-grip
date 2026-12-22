@@ -33,7 +33,7 @@ class WhatsNew(private val settings: SettingsStore) {
         isDue = isDue(shown, had)
         // A new install has nothing to catch up on, and is noted now: were its first launch
         // to end early, the next one would find a database and take it for an update.
-        if (shown == null && !had) settings.setWhatsNewShown(CURRENT)
+        if (shown == null && !had) settings.setWhatsNewShownNow(CURRENT)
     }
 
     fun show() {

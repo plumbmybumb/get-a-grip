@@ -5,6 +5,7 @@ package run.nuri.getagrip.store
 
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -63,6 +65,17 @@ class WhatsNewTests {
         assertFalse(launch { false }.isDue)
         assertEquals(WhatsNew.CURRENT, stored(), "noted before the database exists")
         assertFalse(launch { true }.isDue, "nor on the second launch, which finds one")
+    }
+
+    /// The database is opened as soon as this returns. A run that ends right after that must
+    /// not leave one without the number: the next launch would take it for an update.
+    @Test fun aNewInstallIsOnDiskBeforeTheDatabaseIsOpened() {
+        val neverRuns = CoroutineScope(SupervisorJob() + object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = Unit
+        })
+        WhatsNew(SettingsStore(context, neverRuns)).decide { false }
+        assertEquals(WhatsNew.CURRENT, stored())
+        assertFalse(launch { true }.isDue)
     }
 
     @Test fun anUpdateIsToldOnce() {

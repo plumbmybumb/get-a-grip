@@ -40,6 +40,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import run.nuri.getagrip.GetAGripApplication
 import run.nuri.getagrip.MainActivity
 import run.nuri.getagrip.data.GetAGripDatabase
@@ -53,6 +54,7 @@ import run.nuri.getagrip.engine.SessionPlan
 import run.nuri.getagrip.engine.SetPlan
 import run.nuri.getagrip.runner.FinishedSessionDraft
 import run.nuri.getagrip.runner.FinishedSessionDraftStore
+import run.nuri.getagrip.runner.WorkoutViewModel
 import run.nuri.getagrip.store.ProfileID
 import run.nuri.getagrip.store.ProfileList
 import run.nuri.getagrip.store.ProfileWorld
@@ -299,7 +301,33 @@ class WhatsNewFlowTests {
         assertItComes()
     }
 
+    /// A finger that was already down on Start when it came up, lifted a moment later.
+    @Test fun aSessionStartedUnderItRunsWithNothingOverIt() {
+        anEarlierVersionWasHere()
+        launch()
+        assertItComes()
+        compose.onNodeWithText("Start without a gauge").performClick()
+        compose.waitForIdle()
+        val workouts = ViewModelProvider(controller.get())[WorkoutViewModel::class.java]
+        val workout = assertNotNull(compose.runOnIdle { workouts.active })
+        assertFalse(isUp())
+        compose.runOnIdle { workouts.finish(workout) }
+        compose.waitUntil(5_000) { isUp() }
+        close()
+        assertItStaysAway()
+    }
+
     // MARK: - Once, however the phone is turned
+
+    @Test fun backClosesIt() {
+        anEarlierVersionWasHere()
+        launch()
+        assertItComes()
+        compose.runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
+        compose.waitUntil(5_000) { !isUp() }
+        assertItStaysAway()
+        assertFalse(controller.get().isFinishing)
+    }
 
     @Test fun turningThePhoneNeitherLosesItNorBringsItBack() {
         anEarlierVersionWasHere()
