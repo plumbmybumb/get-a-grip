@@ -192,6 +192,23 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(reminders.plans.flatMap { $0 }.allSatisfy { $0.id == mine.id })
     }
 
+    /// The switch in Settings is the device's, so it plans yours again whoever is on screen.
+    func testTheReminderSwitchActsOnYoursWithSomebodyElseOnScreen() async throws {
+        settings.remindsOnThisDevice = true
+        let mine = try XCTUnwrap(own.templates.create(routine("Mine", reminding: true)))
+        let profiles = launch()
+        profiles.add("Alex")
+        XCTAssertNotNil(profiles.active.templates.create(routine("Alex's", reminding: true)))
+        _ = try host(SettingsView().world(of: profiles.active), profiles: profiles)
+        try await waitUntil { self.reminders.plans.last?.map(\.id) == [mine.id] }
+
+        settings.remindsOnThisDevice = false
+        try await waitUntil { self.reminders.plans.last?.isEmpty == true }
+        settings.remindsOnThisDevice = true
+        try await waitUntil { self.reminders.plans.last?.map(\.id) == [mine.id] }
+        XCTAssertEqual(profiles.extraName, "Alex")
+    }
+
     // MARK: - Somebody who cannot be opened
 
     func testSomebodyWhoCannotBeOpenedLeavesYouOnScreenAndNothingOfTheirsTouched() throws {
