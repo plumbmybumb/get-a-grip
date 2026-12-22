@@ -190,7 +190,7 @@ class TrainingCSVTests {
             return records(pullCSV(input(listOf(s))), "pull").map { it["planned_rest_s"] }
         }
         assertEquals<List<String?>>(listOf("20", "20", "20", "60", "20", "20", "20", "0"), planned(HandMode.alternateEachRep))
-        assertEquals<List<String?>>(listOf("5", "20", "5", "60", "5", "20", "5", "0"), planned(HandMode.alternateRounds))
+        assertEquals<List<String?>>(listOf("0", "20", "0", "60", "0", "20", "0", "0"), planned(HandMode.alternateRounds))
     }
 
     @Test fun summaryDoesNotMergePrescriptionsThatRoundToTheSameDisplayValue() {

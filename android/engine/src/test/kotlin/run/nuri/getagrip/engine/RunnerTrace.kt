@@ -369,6 +369,7 @@ object RunnerScenarios {
         breakTheLeadInSwallows(),
         restAfterBothHands(),
         restAfterBothHandsRightFirstWithSkips(),
+        restAfterBothHandsWithoutAGauge(),
         customExercise(),
         halfKiloThresholdLetsGo(),
         lightBandsStopWithoutAPull(),
@@ -1106,7 +1107,7 @@ object RunnerScenarios {
         mode = HandMode.alternateRounds, startingHand = startingHand,
     ).let { p -> p.copy(sets = listOf(p.sets[0], p.sets[1].copy(grip = frontTwo, repsPerSide = 1))) }
 
-    /// Left, a 5 s switch, right, the rest: 5 + 2 + 6 = 13 s of rest for each hand.
+    /// Left, right as soon as it lets go, the rest: 2 + 6 = 8 s of rest for each hand.
     private fun restAfterBothHands() = RunnerTrace("rest-after-both-hands", rounds()).apply {
         start()
         show()
@@ -1126,6 +1127,17 @@ object RunnerScenarios {
         }
     }
 
+    /// The same routine with no gauge to wait for: 5 s to switch hands before the second one.
+    private fun restAfterBothHandsWithoutAGauge() = RunnerTrace(
+        "rest-after-both-hands-without-a-gauge", rounds(), timerOnly = true,
+    ).apply {
+        start()
+        repeat(22) {
+            wait(2.0)
+            show()
+        }
+    }
+
     /// The same, right hand first, through every kind of skip.
     private fun restAfterBothHandsRightFirstWithSkips() = RunnerTrace(
         "rest-after-both-hands-right-first-with-skips",
@@ -1133,7 +1145,7 @@ object RunnerScenarios {
     ).apply {
         start()
         wait(3.2)
-        // Skipped while it runs: the full rest, not the switch.
+        // Skipped while it runs: the full rest, or the left hand would be on at once.
         hold(pulling, 1.0)
         letGo()
         send(RunnerEvent.SkipRep)

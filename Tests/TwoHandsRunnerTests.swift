@@ -83,11 +83,8 @@ final class TwoHandsRunnerTests: XCTestCase {
         ride.pull(seconds: 1.5)
         expect(.releasing(slot: 0), rest: false, hand: .left)
         ride.letGo()
-        expect(.resting(slot: 0), rest: true, hand: .right)
-        XCTAssertTrue(session.snapshot.isHandSwitch)
-        XCTAssertEqual(session.snapshot.scheduledRestSeconds, 5, "Far under the ten-second threshold")
-        ride.wait(5)
         expect(.armed(slot: 1), rest: false, hand: .right)
+        XCTAssertFalse(session.snapshot.isHandSwitch, "It may pull at once")
         ride.pull(seconds: 2.5)
         ride.letGo()
         expect(.resting(slot: 1), rest: true, hand: nil)
@@ -103,10 +100,11 @@ final class TwoHandsRunnerTests: XCTestCase {
     }
 
     func testTheShortSwitchKeepsItsCardWhilePaused() {
-        var ride = ride(leadIn: 0)
-        ride.pull(seconds: 2.5)
-        ride.letGo()
-        XCTAssertEqual(ride.session.snapshot.screenBorderCue(timerOnly: false, measuredSignalIsLive: true), .switching)
+        let ride = ride(leadIn: 0, timerOnly: true)
+        ride.wait(2.5)
+        XCTAssertEqual(ride.session.snapshot.scheduledRestSeconds, 5, "Far under the ten-second threshold")
+        XCTAssertEqual(ride.session.snapshot.highlightedHand, .right)
+        XCTAssertEqual(ride.session.snapshot.screenBorderCue(timerOnly: true, measuredSignalIsLive: false), .switching)
         ride.session.send(.pause)
         XCTAssertTrue(ride.session.snapshot.showsRestFocus)
         XCTAssertTrue(ride.session.snapshot.isHandSwitch)
@@ -127,7 +125,6 @@ final class TwoHandsRunnerTests: XCTestCase {
         for _ in 0..<2 {
             ride.pull(seconds: 2.5)
             ride.letGo()
-            if case .resting(slot: 0) = ride.session.snapshot.phase { ride.wait(5) }
         }
         XCTAssertTrue(ride.session.snapshot.isSetBreak)
         XCTAssertEqual(ride.session.snapshot.leftGrip?.fingers, .frontTwo)
@@ -140,7 +137,6 @@ final class TwoHandsRunnerTests: XCTestCase {
         var ride = ride(leadIn: 0)
         ride.pull(seconds: 2.5)
         ride.letGo()
-        ride.wait(5)
         ride.pull(seconds: 2.5)
         ride.letGo()
         ride.wait(4)
@@ -199,11 +195,10 @@ final class TwoHandsRunnerTests: XCTestCase {
     // MARK: - The Live Activity
 
     func testTheShortSwitchIsItsOwnPhaseOnTheLockScreen() async throws {
-        var ride = ride(leadIn: 0, starts: false)
+        let ride = ride(leadIn: 0, timerOnly: true, starts: false)
         ride.session.begin()
         defer { ride.session.end() }
-        ride.pull(seconds: 2.5)
-        ride.letGo()
+        ride.wait(2.5)
         await ride.session.lastActivityPush?.value
         let gap = try XCTUnwrap(ride.activity.states.last)
         XCTAssertEqual(gap.phase, .switching)
@@ -214,9 +209,7 @@ final class TwoHandsRunnerTests: XCTestCase {
         XCTAssertTrue(gap.phase.runsCountdown)
         XCTAssertTrue(gap.phase.isActive)
 
-        ride.wait(5)
-        ride.pull(seconds: 2.5)
-        ride.letGo()
+        ride.wait(7)
         await ride.session.lastActivityPush?.value
         XCTAssertEqual(ride.activity.states.last?.phase, .resting)
         XCTAssertEqual(ride.activity.states.last?.repPosition, 2)

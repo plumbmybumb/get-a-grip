@@ -10,7 +10,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/// `HandMode.alternateRounds`: one rep is a pull on each hand, a short switch between them,
+/// `HandMode.alternateRounds`: one rep is a pull on each hand, the second as soon as the first has let go,
 /// and the typed rest only after both. The timing, and how recovered each hand reads.
 /// Translated from Tests/RestAfterBothHandsTests.swift.
 class RestAfterBothHandsTests {
@@ -22,7 +22,7 @@ class RestAfterBothHandsTests {
 
     private val grips = listOf(GripSpec(edgeMM = 20), GripSpec(edgeMM = 15, fingers = FingerSet.frontTwo))
 
-    /// 10 s holds and a 20 s rest, so each hand rests 5 + 10 + 20 = 35 s.
+    /// 10 s holds and a 20 s rest, so each hand rests 10 + 20 = 30 s.
     private fun rounds(
         perSide: Int = 3,
         sets: Int = 1,
@@ -47,17 +47,21 @@ class RestAfterBothHandsTests {
         assertEquals(right, session.recovery(Side.right), 1e-6, "right $message")
     }
 
-    private fun gaps(plan: SessionPlan, set: Int, reps: Int) = List(reps) { PlanMath.gapAfter(rep = it, set = set, plan = plan) }
+    private fun gaps(plan: SessionPlan, set: Int, reps: Int, timerOnly: Boolean = false) =
+        List(reps) { PlanMath.gapAfter(rep = it, set = set, plan = plan, timerOnly = timerOnly) }
 
     // MARK: - The gaps
 
     @Test
-    fun aGapIsTheSwitchThenTheRestThenTheWholeBreak() {
+    fun theRestComesOnlyAfterTheSecondHand() {
         val plan = rounds(sets = 2, leadIn = 5)
-        assertEquals(listOf(5, 20, 5, 20, 5, 60), gaps(plan, set = 0, reps = 6))
-        assertEquals(listOf(5, 20, 5, 20, 5, 0), gaps(plan, set = 1, reps = 6))
-        // Only what runs takes the lead-in out of the break.
-        assertEquals(listOf(5, 20, 5, 20, 5, 55, 5, 20, 5, 20, 5, 0), PlanMath.sequence(plan).map { it.restAfter })
+        for ((timerOnly, between) in listOf(false to 0, true to 5)) {
+            val rep = listOf(between, 20, between, 20, between)
+            assertEquals(rep + 60, gaps(plan, set = 0, reps = 6, timerOnly = timerOnly))
+            assertEquals(rep + 0, gaps(plan, set = 1, reps = 6, timerOnly = timerOnly))
+            // Only what runs takes the lead-in out of the break.
+            assertEquals(rep + 55 + rep + 0, PlanMath.sequence(plan, timerOnly = timerOnly).map { it.restAfter })
+        }
         assertEquals(0, PlanMath.gapAfter(rep = 6, set = 0, plan = plan), "no such pull")
         assertEquals(0, PlanMath.gapAfter(rep = 0, set = 2, plan = plan), "no such set")
     }
@@ -65,14 +69,14 @@ class RestAfterBothHandsTests {
     @Test
     fun theSwitchIsNeverLongerThanTheRest() {
         for ((rest, expected) in listOf(0 to listOf(0, 0, 0), 3 to listOf(3, 3, 3), 5 to listOf(5, 5, 5), 6 to listOf(5, 6, 5))) {
-            assertEquals(expected, gaps(rounds(perSide = 2, rest = rest), set = 0, reps = 3))
+            assertEquals(expected, gaps(rounds(perSide = 2, rest = rest), set = 0, reps = 3, timerOnly = true))
         }
     }
 
     @Test
     fun aSetsOwnRestIsTheOneAfterBothHands() {
         val plan = rounds(perSide = 2).let { it.copy(sets = it.sets.map { set -> set.copy(restSeconds = 90) }) }
-        assertEquals(listOf(5, 90, 5), gaps(plan, set = 0, reps = 3))
+        assertEquals(listOf(0, 90, 0), gaps(plan, set = 0, reps = 3))
     }
 
     @Test
@@ -93,17 +97,42 @@ class RestAfterBothHandsTests {
         }
     }
 
-    /// 12 pulls of 10 s, six switches of 5 s and five rests of 20 s.
+    /// 12 pulls of 10 s and five rests of 20 s, and without a gauge six switches of 5 s.
     @Test
-    fun sixPerSideOfTenOnTwentyOffIsTwoHundredAndFiftySeconds() {
+    fun howLongSixPerSideOfTenOnTwentyOffTakes() {
         val plan = rounds(perSide = 6)
-        assertEquals(250, PlanMath.setSeconds(plan.sets[0], plan))
-        assertEquals(250, PlanMath.totalSeconds(plan))
-        assertEquals(250, PlanMath.sequence(plan).sumOf { it.totalSeconds })
+        for ((timerOnly, seconds) in listOf(false to 220, true to 250)) {
+            assertEquals(seconds, PlanMath.setSeconds(plan.sets[0], plan, timerOnly))
+            assertEquals(seconds, PlanMath.totalSeconds(plan, timerOnly))
+            assertEquals(seconds, PlanMath.sequence(plan, timerOnly = timerOnly).sumOf { it.totalSeconds })
+        }
+    }
+
+    /// With a gauge a 10 s rest after 10 s pulls is 20 s for each hand, and on top of that only
+    /// the moment it takes to let go and load the edge, twice.
+    @Test
+    fun withAGaugeTheOtherHandPullsAsSoonAsTheFirstLetsGo() {
+        for (rest in listOf(10, 20)) {
+            val session = SessionDriver(rounds(rest = rest))
+            session.send(RunnerEvent.Start)
+            val ended = mutableMapOf<Side, Double>()
+            for (pull in 0 until 6) {
+                val side = session.runner.currentSlot!!.side
+                val armed = session.now
+                session.pull()
+                ended[side]?.let { assertEquals(10.0 + rest + 2 * handover, armed + taking - it, 1e-9, "pull $pull") }
+                ended[side] = session.now
+                assertTrue(session.runner.phase is RunnerPhase.Releasing || pull == 5, "LET GO first, pull $pull")
+                session.letGo()
+                if (pull % 2 == 0) assertEquals(RunnerPhase.Armed(pull + 1), session.runner.phase)
+                else session.wait(rest.toDouble())
+            }
+            assertTrue(session.runner.isFinished)
+        }
     }
 
     @Test
-    fun eachHandRestsThirtyFiveSeconds() {
+    fun withoutAGaugeEachHandRestsThirtyFiveSeconds() {
         for (first in listOf(Side.left, Side.right)) {
             val session = SessionDriver(rounds(first = first), timerOnly = true)
             session.send(RunnerEvent.Start)
@@ -135,22 +164,37 @@ class RestAfterBothHandsTests {
     // MARK: - The switch, and a skipped first pull
 
     @Test
-    fun theSwitchIsOnlyTheGapBetweenTheTwoHands() {
-        val session = SessionDriver(rounds(perSide = 2, sets = 2))
+    fun theSwitchIsOnlyTheGapBetweenTheTwoHandsWithoutAGauge() {
+        val session = SessionDriver(rounds(perSide = 2, sets = 2), timerOnly = true)
         session.send(RunnerEvent.Start)
         val seen = List(7) {
-            session.pull()
-            assertFalse(session.runner.isHandSwitch, "LET GO is not the switch yet")
-            session.letGo()
+            while (session.runner.phase !is RunnerPhase.Resting) {
+                assertFalse(session.runner.isHandSwitch)
+                session.wait(0.25)
+            }
             val switching = session.runner.isHandSwitch
+            assertEquals(if (it == 3) 60 else if (switching) 5 else 20, session.runner.countdownTotalSeconds)
             session.send(RunnerEvent.Pause)
             assertEquals(switching, session.runner.isHandSwitch, "a pause keeps the card it was on")
             session.send(RunnerEvent.Resume)
-            session.wait(60.0)
-            assertFalse(session.runner.isHandSwitch)
+            while (session.runner.phase is RunnerPhase.Resting) session.wait(0.25)
             switching
         }
         assertEquals(listOf(true, false, true, false, true, false, true), seen)
+    }
+
+    @Test
+    fun withAGaugeThereIsNoSwitch() {
+        val session = SessionDriver(rounds(perSide = 2, sets = 2))
+        session.send(RunnerEvent.Start)
+        for (pull in 0 until 7) {
+            session.pull()
+            assertEquals(RunnerPhase.Releasing(pull), session.runner.phase)
+            session.letGo()
+            assertFalse(session.runner.isHandSwitch)
+            assertEquals(if (pull % 2 == 0) RunnerPhase.Armed(pull + 1) else RunnerPhase.Resting(pull), session.runner.phase)
+            session.wait(60.0)
+        }
     }
 
     @Test
@@ -176,7 +220,7 @@ class RestAfterBothHandsTests {
         for (loseLink in listOf(false, true)) {
             val session = SessionDriver(rounds())
             session.send(RunnerEvent.Start)
-            session.pull(); session.letGo(); session.wait(5.0)
+            session.pull(); session.letGo()
             session.pull()
             assertEquals(RunnerPhase.Releasing(1), session.runner.phase)
             session.send(RunnerEvent.SkipRep)
@@ -192,7 +236,7 @@ class RestAfterBothHandsTests {
     fun aSkippedSecondPullIsFollowedByTheRestAsUsual() {
         val session = SessionDriver(rounds())
         session.send(RunnerEvent.Start)
-        session.pull(); session.letGo(); session.wait(5.0)
+        session.pull(); session.letGo()
         session.send(RunnerEvent.SkipRep)
         assertEquals(RunnerPhase.Resting(1), session.runner.phase)
         assertEquals(20, session.runner.countdownTotalSeconds)
@@ -223,25 +267,20 @@ class RestAfterBothHandsTests {
         assertFill(session, 1.0, 1.0, "let go")
 
         session.letGo()
-        assertFill(session, 0.0, 1.0, "the switch starts")
-        session.wait(2.5)
-        assertFill(session, 2.5 / 35, 1.0)
-        session.wait(2.5)
-        assertFill(session, 5.0 / 35, 1.0, "right armed")
+        assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+        assertFill(session, 0.0, 1.0, "right armed")
 
         session.pull()
-        assertFill(session, (15 + taking) / 35, 1.0, "right at let go")
+        assertFill(session, (10 + taking) / 30, 1.0, "right at let go")
         session.letGo()
-        assertFill(session, (15 + handover) / 35, 0.0, "the rest starts")
+        assertFill(session, (10 + handover) / 30, 0.0, "the rest starts")
         session.wait(10.0)
-        assertFill(session, (25 + handover) / 35, 10.0 / 35)
+        assertFill(session, (20 + handover) / 30, 10.0 / 30)
         session.wait(10.0)
-        assertFill(session, 1.0, 20.0 / 35, "left armed")
+        assertFill(session, 1.0, 20.0 / 30, "left armed")
 
         session.pull(); session.letGo()
-        assertFill(session, 0.0, (30 + handover) / 35, "the second switch")
-        session.wait(5.0)
-        assertFill(session, 5.0 / 35, 1.0)
+        assertFill(session, 0.0, 1.0, "right armed again")
     }
 
     /// However long somebody takes to load the right hand, the left one is resting.
@@ -249,16 +288,16 @@ class RestAfterBothHandsTests {
     fun theUnloadedHandGoesOnRestingWhileTheOtherIsAwaited() {
         val session = SessionDriver(rounds())
         session.send(RunnerEvent.Start)
-        session.pull(); session.letGo(); session.wait(5.0)
+        session.pull(); session.letGo()
         assertEquals(RunnerPhase.Armed(1), session.runner.phase)
         session.wait(12.0)
-        assertFill(session, 17.0 / 35, 1.0)
+        assertFill(session, 12.0 / 30, 1.0)
         session.send(RunnerEvent.Pause)
         session.wait(9.0)
-        assertFill(session, 17.0 / 35, 1.0, "only Pause stops it")
+        assertFill(session, 12.0 / 30, 1.0, "only Pause stops it")
         session.send(RunnerEvent.Resume)
         session.wait(3.0)
-        assertFill(session, 20.0 / 35, 1.0)
+        assertFill(session, 15.0 / 30, 1.0)
         session.wait(60.0)
         assertFill(session, 1.0, 1.0, "rested enough, however late the pull")
 
@@ -269,27 +308,27 @@ class RestAfterBothHandsTests {
         assertFill(session, 1.0, 0.0)
         session.wait(20.0)
         session.pull(); session.letGo()
-        assertFill(session, 0.0, (30 + handover) / 35, "and the next round starts over")
+        assertFill(session, 0.0, 1.0, "and the next round starts over")
     }
 
     @Test
     fun itAlsoRestsWhileTheOtherSlipsHoldsOnOrLosesTheGauge() {
         val session = SessionDriver(rounds())
         session.send(RunnerEvent.Start)
-        session.pull(); session.letGo(); session.wait(5.0)
+        session.pull(); session.letGo()
         session.hold(20.0, 2.0)
         val before = session.recovery(Side.left)
         session.sample(0.2)
         session.wait(3.0)
-        assertEquals(before + 3.0 / 35, session.recovery(Side.left), 1e-6, "slipped")
+        assertEquals(before + 3.0 / 30, session.recovery(Side.left), 1e-6, "slipped")
         session.send(RunnerEvent.ConnectionLost)
         session.wait(2.0)
-        assertEquals(before + 5.0 / 35, session.recovery(Side.left), 1e-6, "no gauge")
+        assertEquals(before + 5.0 / 30, session.recovery(Side.left), 1e-6, "no gauge")
         session.send(RunnerEvent.ConnectionRestored)
         session.pull()
         val atLetGo = session.recovery(Side.left)
         session.hold(20.0, 4.0)
-        assertEquals(atLetGo + 4.0 / 35, session.recovery(Side.left), 1e-6, "still on the edge at LET GO")
+        assertEquals(atLetGo + 4.0 / 30, session.recovery(Side.left), 1e-6, "still on the edge at LET GO")
         assertEquals(1.0, session.recovery(Side.right))
     }
 
@@ -297,27 +336,27 @@ class RestAfterBothHandsTests {
     fun theOtherHandsHoldCountsBySecondsHeld() {
         val session = SessionDriver(rounds())
         session.send(RunnerEvent.Start)
-        session.pull(); session.letGo(); session.wait(5.0)
+        session.pull(); session.letGo()
         while (session.runner.heldSeconds < 4) session.sample(20.0)
         val held = session.runner.heldSeconds
-        assertFill(session, (5 + taking + held) / 35, 1.0)
+        assertFill(session, (taking + held) / 30, 1.0)
         session.send(RunnerEvent.Pause)
         session.wait(9.0)
-        assertFill(session, (5 + taking + held) / 35, 1.0, "paused")
+        assertFill(session, (taking + held) / 30, 1.0, "paused")
     }
 
     @Test
     fun aPausedRestReadsAgainstThePause() {
         val session = SessionDriver(rounds())
         session.send(RunnerEvent.Start)
-        session.pull(); session.letGo(); session.wait(5.0)
+        session.pull(); session.letGo()
         session.pull(); session.letGo(); session.wait(4.0)
         session.send(RunnerEvent.Pause)
         session.wait(60.0)
-        assertFill(session, (19 + handover) / 35, 4.0 / 35)
+        assertFill(session, (14 + handover) / 30, 4.0 / 30)
         session.send(RunnerEvent.Resume)
         session.wait(1.0)
-        assertFill(session, (20 + handover) / 35, 5.0 / 35)
+        assertFill(session, (15 + handover) / 30, 5.0 / 30)
     }
 
     @Test
@@ -326,7 +365,6 @@ class RestAfterBothHandsTests {
         session.send(RunnerEvent.Start)
         session.pull(); session.letGo()
         assertFill(session, 0.0, 1.0)
-        session.wait(5.0)
         session.hold(20.0, 5.0)
         assertFill(session, 0.0, 1.0, "it stays empty")
         session.pull()
@@ -335,35 +373,35 @@ class RestAfterBothHandsTests {
         assertEquals(grips[0], session.runner.handGrip(Side.left), "and keeps the grip it held")
     }
 
-    /// 60 s with a 5 s lead-in counts as 60: left 5 + 10 + 60, right 60 + 10 + 5.
+    /// 60 s with a 5 s lead-in counts as 60: left 10 + 60, right 60 + 10.
     @Test
     fun aSetBreakCountsOnceWithItsLeadIn() {
         val session = SessionDriver(rounds(perSide = 1, sets = 2, leadIn = 5))
         session.send(RunnerEvent.Start); session.wait(5.0)
-        session.pull(); session.letGo(); session.wait(5.0)
         session.pull(); session.letGo()
-        assertFill(session, (15 + handover) / 75, 0.0, "the break starts")
+        session.pull(); session.letGo()
+        assertFill(session, (10 + handover) / 70, 0.0, "the break starts")
         session.wait(55.0)
         assertEquals(RunnerPhase.LeadIn(2), session.runner.phase)
-        assertFill(session, (70 + handover) / 75, 55.0 / 75, "into its lead-in without a jump")
+        assertFill(session, (65 + handover) / 70, 55.0 / 70, "into its lead-in without a jump")
         session.wait(5.0)
-        assertFill(session, 1.0, 60.0 / 75)
+        assertFill(session, 1.0, 60.0 / 70)
     }
 
-    /// Left skipped before its second pull: from its first pull to its third are 5 + 10 + 20,
+    /// Left skipped before its second pull: from its first pull to its third are 10 + 20,
     /// the FULL rest of 20 after the skip, 10 + 20. Its own skipped hold is not rest.
     @Test
     fun aPullSkippedBeforeItStartedDoesNotEmptyTheHand() {
         val session = SessionDriver(rounds())
         session.send(RunnerEvent.Start)
-        session.pull(); session.letGo(); session.wait(5.0)
+        session.pull(); session.letGo()
         session.pull(); session.letGo(); session.wait(20.0)
-        assertFill(session, 1.0, 20.0 / 35)
+        assertFill(session, 1.0, 20.0 / 30)
         session.send(RunnerEvent.SkipRep)
         assertEquals(RunnerPhase.Resting(2), session.runner.phase)
-        assertFill(session, (35 + handover) / 85, 30.0 / 50, "a skip may move the level")
+        assertFill(session, (30 + handover) / 80, 30.0 / 50, "a skip may move the level")
         session.wait(20.0)
-        assertFill(session, (55 + handover) / 85, 1.0)
+        assertFill(session, (50 + handover) / 80, 1.0)
     }
 
     @Test
@@ -383,10 +421,11 @@ class RestAfterBothHandsTests {
     fun aHandStillGrippingWhenItsCountdownStartsIsResting() {
         val session = SessionDriver(rounds().copy(waitForReleaseBeforeRest = false))
         session.send(RunnerEvent.Start)
+        session.pull(); session.letGo()
         session.pull()
-        assertEquals(RunnerPhase.Resting(0), session.runner.phase)
+        assertEquals(RunnerPhase.Resting(1), session.runner.phase)
         session.sample(20.0)
-        assertFill(session, 0.03125 / 35, 1.0)
+        assertFill(session, (10 + handover) / 30, 0.03125 / 30)
     }
 
     /// Skip set runs through every pull it skips, and the hand rests across all of it.
@@ -407,7 +446,7 @@ class RestAfterBothHandsTests {
     fun afterASkipAtLetGoTheFillAndTheGripStayWithTheHandOnTheEdge() {
         val session = SessionDriver(rounds(perSide = 1, sets = 2))
         session.send(RunnerEvent.Start)
-        session.pull(); session.letGo(); session.wait(5.0)
+        session.pull(); session.letGo()
         session.pull()
         session.send(RunnerEvent.SkipRep)
         assertEquals(RunnerPhase.Releasing(2), session.runner.phase, "the left hand's pull was skipped")
@@ -469,7 +508,6 @@ class RestAfterBothHandsTests {
         assertEquals(listOf(grips[0], grips[0]), hands(), "left is holding it")
         session.letGo()
         assertEquals(listOf(grips[1], grips[0]), hands(), "left's next pull is in the second set")
-        session.wait(5.0)
         session.pull()
         assertEquals(listOf(grips[1], grips[0]), hands(), "right is still holding it")
         session.letGo()

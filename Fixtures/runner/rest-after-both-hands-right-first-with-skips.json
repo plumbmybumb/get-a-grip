@@ -336,7 +336,7 @@
         "breakLeadIn": false,
         "fraction": 1,
         "handSwitch": false,
-        "left": 0.6666666666666667,
+        "left": 0.8,
         "leftGrip": "15|IM|halfCrimp",
         "phase": "leadIn:4",
         "rep": "1\/1",
@@ -452,7 +452,7 @@
     {"cues":[],"event":{"batchStart":true,"kg":20,"micros":6160000,"type":"sample"},"t":21.759999999999913},
     {"cues":[],"event":{"batchStart":true,"kg":20,"micros":6200000,"type":"sample"},"t":21.799999999999912},
     {
-      "cues": [{"seconds":5,"type":"restTick"}],
+      "cues": [{"side":"left","type":"armed"}],
       "event": {"batchStart":true,"kg":0.2,"micros":6240000,"type":"sample"},
       "t": 21.83999999999991
     },
@@ -464,16 +464,16 @@
       "event": {"batchStart":true,"kg":0.2,"micros":6400000,"type":"sample"},
       "shows": {
         "breakLeadIn": false,
-        "fraction": 0.9680000000000006,
-        "handSwitch": true,
-        "left": 0.8599999999999997,
+        "fraction": null,
+        "handSwitch": false,
+        "left": 1,
         "leftGrip": "15|IM|halfCrimp",
-        "phase": "resting:4",
+        "phase": "armed:5",
         "rep": "1\/1",
         "right": 0,
         "rightGrip": "15|IM|halfCrimp",
-        "seconds": 5,
-        "total": 5
+        "seconds": null,
+        "total": null
       },
       "t": 21.999999999999908
     },

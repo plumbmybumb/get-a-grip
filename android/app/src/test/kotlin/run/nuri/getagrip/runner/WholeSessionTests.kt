@@ -478,7 +478,7 @@ class WholeSessionTests {
             val climber = Climber(plan, timerOnly = true)
             climber.run()
             checkEveryBeat(climber)
-            checkWhatIsKept(climber, seconds = PlanMath.totalSeconds(plan).toDouble())
+            checkWhatIsKept(climber, seconds = PlanMath.totalSeconds(plan, timerOnly = true).toDouble())
         }
     }
 
@@ -502,7 +502,9 @@ class WholeSessionTests {
         return out
     }
 
-    @Test fun tenOnTwentyOffSixPerSideTakes250SecondsASetAndEachHandRests35() {
+    /// 220 s a set and 30 s of rest for each hand, and 250 and 35 without a gauge, where 5 s to
+    /// change hands stand in for a pull that waits for its load.
+    @Test fun tenOnTwentyOffSixPerSideTakesWhatItSays() {
         for (timerOnly in listOf(true, false)) {
             val climber = Climber(morning(), timerOnly = timerOnly)
             climber.run()
@@ -512,13 +514,14 @@ class WholeSessionTests {
             assertEquals(24, pulls.size)
             // A hand on a gauge takes a beat to be believed, and lets go on the next one.
             val slack = if (timerOnly) 0.11 else 0.35
+            val switch = if (timerOnly) 5 else 0
             for (set in 1..2) {
                 val own = pulls.filter { it.set == set }
-                close(250.0, own.last().end - own.first().start, if (timerOnly) 2.5 else 4.0, "set $set")
+                close(220.0 + 6 * switch, own.last().end - own.first().start, if (timerOnly) 2.5 else 4.0, "set $set")
                 for (side in listOf(Side.left, Side.right)) {
                     val hand = own.filter { it.side == side }
                     assertEquals(6, hand.size)
-                    hand.zipWithNext { one, next -> close(35.0, next.start - one.end, slack * 3, "$side rests") }
+                    hand.zipWithNext { one, next -> close(30.0 + switch, next.start - one.end, slack * 3, "$side rests") }
                 }
             }
             close(60.0, pulls[12].start - pulls[11].end, slack, "the break")
@@ -532,18 +535,18 @@ class WholeSessionTests {
                 assertEquals("Set ${beat.snapshot.setNumber} of 2 · Rep ${rep.number} of 6", beat.card.content.subText)
             }
             assertEquals((1..2).flatMap { set -> (1..6).flatMap { listOf("$set $it/6 left", "$set $it/6 right") } }, seen)
-            assertEquals(5 + 250 + 60 + 250, PlanMath.totalSeconds(climber.plan))
+            assertEquals(5 + 220 + 60 + 220 + 12 * switch, PlanMath.totalSeconds(climber.plan, timerOnly))
             if (timerOnly) close(565.0, climber.time, 5.0, "the session")
 
             // The file's own clock: what was asked between two pulls, and what went by.
             val rows = csv(log(climber), AnalysisExport.CSVDetail.pulls).filter { it["record"] == "pull" }
-            assertEquals(listOf(60, 0).flatMap { last -> List(6) { listOf(5, 20) }.flatten().dropLast(1) + last }.map { "$it" },
+            assertEquals(listOf(60, 0).flatMap { last -> List(6) { listOf(switch, 20) }.flatten().dropLast(1) + last }.map { "$it" },
                 rows.map { it["planned_rest_s"] })
             assertEquals(List(24) { if (it % 12 == 0) "5" else "0" }, rows.map { it["planned_lead_in_s"] })
             rows.forEachIndexed { index, row ->
                 close(pulls[index].start, row.getValue("started_elapsed_s").toDouble(), 0.16, "pull ${index + 1}")
                 close(pulls[index].end, row.getValue("ended_elapsed_s").toDouble(), 0.16, "pull ${index + 1}")
-                if (index > 0) close(if (index == 12) 60.0 else if (index % 2 == 1) 5.0 else 20.0,
+                if (index > 0) close(if (index == 12) 60.0 else if (index % 2 == 1) switch.toDouble() else 20.0,
                     row.getValue("gap_before_s").toDouble(), slack + 0.1, "before pull ${index + 1}")
             }
 
@@ -564,12 +567,13 @@ class WholeSessionTests {
                     else -> null
                 }?.takeIf { it in 1..3 }
             }
-            for (pull in listOf(12, 1, 2, 3)) assertEquals(listOf(3, 2, 1), beeps(pulls[pull - 1].end, pulls[pull].start), "before pull ${pull + 1}")
+            for (pull in if (timerOnly) listOf(12, 1, 2, 3) else listOf(12, 2, 4)) assertEquals(listOf(3, 2, 1), beeps(pulls[pull - 1].end, pulls[pull].start), "before pull ${pull + 1}")
         }
     }
 
     /// Any routine at all, on whole seconds: what its card, the builder's title, the overview and
-    /// a phone it is shared with say it takes is when it ends.
+    /// a phone it is shared with say it takes is when it ends, but for the seconds a session
+    /// without a gauge adds to change hands.
     @Test fun everyRoutineTakesTheTimeItSaysItTakes() {
         val random = Random(20_261_222)
         repeat(400) {
@@ -595,14 +599,17 @@ class WholeSessionTests {
             val draft = RoutineDraft.blank().copy(plan = plan)
             val shared = RoutineShare.draft(assertNotNull(RoutineShare.url(draft)))
             val card = RoutineSummary.previewing(draft)
-            assertEquals(second, card.estimatedSeconds, "$plan")
-            assertEquals(second, RoutineSummary.previewing(shared).estimatedSeconds)
-            assertEquals(second, SessionTemplateEntity.from(draft, sortIndex = 0).estimatedSeconds)
-            assertEquals(card.totalReps, runner.results.size)
-            assertTrue(card.metaLine.endsWith(PlanMath.approxMinutes(second)), card.metaLine)
-            // Set by set, as a row and the overview say it, with the breaks between them.
+            assertEquals(second, PlanMath.totalSeconds(plan, timerOnly = true), "$plan")
             val live = plan.executable
-            assertEquals(second, live.sets.sumOf { PlanMath.setSeconds(it, live) } + (live.sets.size - 1) * PlanMath.breakRest(live))
+            val said = second - if (plan.handMode != HandMode.alternateRounds) 0
+                else live.sets.sumOf { it.repsPerSide * minOf(5, PlanMath.rest(it, live)) }
+            assertEquals(said, card.estimatedSeconds, "$plan")
+            assertEquals(said, RoutineSummary.previewing(shared).estimatedSeconds)
+            assertEquals(said, SessionTemplateEntity.from(draft, sortIndex = 0).estimatedSeconds)
+            assertEquals(card.totalReps, runner.results.size)
+            assertTrue(card.metaLine.endsWith(PlanMath.approxMinutes(said)), card.metaLine)
+            // Set by set, as a row and the overview say it, with the breaks between them.
+            assertEquals(said, live.sets.sumOf { PlanMath.setSeconds(it, live) } + (live.sets.size - 1) * PlanMath.breakRest(live))
         }
     }
 
@@ -639,8 +646,8 @@ class WholeSessionTests {
         "ready" to { it.phase == RunnerPhase.LeadIn(0) },
         "armed" to { it.phase == RunnerPhase.Armed(2) },
         "working" to { it.phase == RunnerPhase.Working(2) && it.secondsShown == 2 },
-        "let go before a switch" to { it.phase == RunnerPhase.Releasing(2) },
-        "switch" to { it.isHandSwitch && it.phase == RunnerPhase.Resting(2) },
+        "let go before the other hand" to { it.phase == RunnerPhase.Releasing(2) },
+        "the other hand's turn" to { it.phase == RunnerPhase.Armed(3) },
         "let go before a rest" to { it.phase == RunnerPhase.Releasing(3) },
         "rest" to { it.phase == RunnerPhase.Resting(3) && it.secondsShown == 4 },
         "last let go of the set" to { it.phase == RunnerPhase.Releasing(5) },
@@ -685,7 +692,6 @@ class WholeSessionTests {
                 { it.clock.wall -= 3_600 }, { it.clock.wall += 3_600 }),
         )
         for (mode in listOf(HandMode.alternateRounds, HandMode.alternateEachRep)) for ((place, reached) in places) {
-            if (mode != HandMode.alternateRounds && place == "switch") continue
             for ((trouble, steps) in troubles) {
                 val at = "$trouble at $place, $mode"
                 val climber = weighed(routine(mode, leadIn = 5))
@@ -703,7 +709,6 @@ class WholeSessionTests {
 
     @Test fun aSkippedPullASkippedSetAndAnEarlyEndKeepExactlyWhatWasDone() {
         for (mode in listOf(HandMode.alternateRounds, HandMode.alternateEachRep)) for ((place, reached) in places) {
-            if (mode != HandMode.alternateRounds && place == "switch") continue
             for (event in listOf(RunnerEvent.SkipRep, RunnerEvent.SkipSet, RunnerEvent.Abort)) {
                 val at = "$event at $place, $mode"
                 val climber = weighed(routine(mode, leadIn = 5))

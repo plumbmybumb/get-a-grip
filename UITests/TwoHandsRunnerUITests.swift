@@ -22,14 +22,14 @@ final class TwoHandsRunnerUITests: XCTestCase {
     /// The large resting hands fit the pulling card's own height: nothing below them moves
     /// from one moment of a set to the next.
     func testNothingBelowTheHandsMovesBetweenMoments() {
-        checkNothingMoves(["armed", "pulling", "letGo", "switching", "rest", "setBreak", "ready", "pausedRest"],
+        checkNothingMoves(["armed", "pulling", "letGo", "otherHand", "rest", "setBreak", "ready", "pausedRest"],
                           ids: ["runner.panel", "runner.counters", "runner.graph", "runner.dock"])
     }
 
     /// The largest text that still draws the screen on one page. Without the counters: the
     /// phase word gets a line of its own there, which their frame counts only when it is drawn.
     func testNothingBelowTheHandsMovesAtTheLargestOrdinaryText() {
-        checkNothingMoves(["armed", "pulling", "switching", "rest", "setBreak", "pausedRest"],
+        checkNothingMoves(["armed", "pulling", "otherHand", "rest", "setBreak", "pausedRest"],
                           ids: ["runner.panel", "runner.graph", "runner.dock"],
                           textSize: "UICTContentSizeCategoryXXXL")
     }
@@ -39,7 +39,7 @@ final class TwoHandsRunnerUITests: XCTestCase {
         var expected: [String: CGRect] = [:]
         for moment in moments {
             let app = launch(moment, textSize: textSize)
-            let resting = ["switching", "rest", "setBreak", "ready", "pausedRest"].contains(moment)
+            let resting = ["rest", "setBreak", "ready", "pausedRest"].contains(moment)
             XCTAssertEqual(element("runner.restFocus", in: app).waitForExistence(timeout: resting ? 5 : 1), resting, moment)
             XCTAssertEqual(element("runner.prompt", in: app).exists, !resting, moment)
             for id in ids {
@@ -58,19 +58,29 @@ final class TwoHandsRunnerUITests: XCTestCase {
     }
 
     func testEachMomentSaysItsWordTheNextHandAndTheRep() {
-        for (moment, word) in [("leadIn", "GET READY"), ("switching", "SWITCH"), ("rest", "REST"),
+        for (moment, word) in [("leadIn", "GET READY"), ("rest", "REST"),
                                ("setBreak", "SET BREAK"), ("ready", "GET READY"), ("pausedRest", "PAUSED")] {
             let app = launch(moment)
             let phase = element("runner.restFocus.phase", in: app)
             XCTAssertTrue(phase.waitForExistence(timeout: 5), moment)
             XCTAssertEqual(phase.label, word, moment)
             let hand = element("runner.restFocus.hand", in: app)
-            XCTAssertEqual(hand.label, moment == "switching" ? "Right hand next" : "Left hand next", moment)
+            XCTAssertEqual(hand.label, "Left hand next", moment)
             XCTAssertFalse(hand.label.contains("%"), "A fill is never spoken")
             let counters = element("runner.counters", in: app).label
             XCTAssertTrue(counters.contains("rep ") && counters.contains(" of 6"), counters)
             app.terminate()
         }
+    }
+
+    /// With a gauge there is no countdown between the hands: the other one is asked for at once.
+    func testTheOtherHandIsAskedForAsSoonAsTheFirstLetsGo() {
+        let app = launch("otherHand")
+        defer { app.terminate() }
+        let prompt = element("runner.prompt", in: app)
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        XCTAssertTrue(prompt.label.contains("RIGHT"), prompt.label)
+        XCTAssertTrue(element("runner.counters", in: app).label.contains("rep 3 of 6"))
     }
 
     /// Until the gauge answers, SET and REP both stand on the first pull, in figures and in words.
@@ -88,7 +98,7 @@ final class TwoHandsRunnerUITests: XCTestCase {
     /// taller than the ordinary runner's, which is the one that has to leave the dock its room.
     func testOnAPhoneOnItsSideThePanelIsNoTallerThanTheOrdinaryOne() {
         let ordinary = sidewaysPanel("pulling", extra: ["-previewRunnerPlainHands"])
-        for moment in ["pulling", "slipped", "switching", "rest", "setBreak"] {
+        for moment in ["pulling", "slipped", "otherHand", "rest", "setBreak"] {
             let panel = sidewaysPanel(moment)
             XCTAssertLessThanOrEqual(panel.height, ordinary.height, moment)
             XCTAssertEqual(panel.minY, ordinary.minY, accuracy: 1, moment)
@@ -137,7 +147,7 @@ final class TwoHandsRunnerUITests: XCTestCase {
     }
 
     func testTheLargestTextScrollsAndKeepsItsWordsWhole() {
-        for (moment, language) in [("switching", "en"), ("rest", "fr"), ("pulling", "fr")] {
+        for (moment, language) in [("setBreak", "en"), ("rest", "fr"), ("pulling", "fr")] {
             let app = launch(moment, language: language,
                              textSize: "UICTContentSizeCategoryAccessibilityXXXL")
             if moment != "pulling" {

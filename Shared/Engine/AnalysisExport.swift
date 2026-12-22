@@ -823,6 +823,7 @@ extension AnalysisExport {
             let table = tables[session.id] ?? MaxTable()
             let cfTable = cfTables[session.id] ?? CriticalForceTable()
             let slots = session.plan.map { PlanMath.sequence(for: $0) } ?? []
+            let timerOnly = session.timing == .timerOnly
             let executable = session.plan?.executable
             var previousEnd: Double?
             var pullRows: [[String: String]] = []
@@ -880,7 +881,8 @@ extension AnalysisExport {
                 if let slot = slots.first(where: { $0.setIndex == rep.setIndex && $0.repIndex == rep.repIndex && $0.side == rep.side && $0.grip == rep.grip }) {
                     // The break as the routine states it: the lead-in inside it has its own column.
                     fields["planned_rest_s"] = executable.map {
-                        String(PlanMath.gapAfter(rep: rep.repIndex, set: rep.setIndex, plan: $0))
+                        String(PlanMath.gapAfter(rep: rep.repIndex, set: rep.setIndex, plan: $0,
+                                                 timerOnly: timerOnly))
                     }
                     fields["planned_lead_in_s"] = String(slot.leadInBefore)
                 }

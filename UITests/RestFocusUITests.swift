@@ -142,7 +142,8 @@ final class RestFocusUITests: XCTestCase {
         let graph = element("runner.graph", in: app)
         waitFor(graph, NSPredicate { subject, _ in
             guard let element = subject as? XCUIElement else { return false }
-            return element.frame.minY < graphFrame.minY - 4
+            let frame = element.frame
+            return frame.minY < graphFrame.minY - 4 && abs(frame.maxY - graphFrame.maxY) < 2
         }, timeout: 3)
         let restored = graph.frame
         XCTAssertLessThan(restored.minY, graphFrame.minY - 4,

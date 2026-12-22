@@ -25,8 +25,10 @@ enum RunnerCuePreviewPhase {
 /// Live Activity), `-previewRunnerPlainHands` (the ordinary alternating screen, to compare)
 /// or `-previewRunnerRestProgressing` (the clock keeps running).
 enum RoundsPreviewMoment: String {
-    case connecting, leadIn, armed, pulling, slipped, letGo, switching, rest, setBreak, ready
+    case connecting, leadIn, armed, pulling, slipped, letGo, otherHand, rest, setBreak, ready
     case pausedRest, pausedPull, linkLost
+    /// Only with `-previewRunnerTimer`: with a gauge the other hand is armed at once.
+    case switching
 
     static var requested: Self? {
         let args = ProcessInfo.processInfo.arguments
@@ -298,7 +300,7 @@ private final class RunnerCuePreviewState {
             for index in 0..<count {
                 pull(13.2, seconds: 10.2)
                 letGo()
-                wait(index.isMultiple(of: 2) ? 5 : 20)
+                wait(index.isMultiple(of: 2) ? (timerOnly ? 5 : 0) : 20)
             }
         }
 
@@ -311,6 +313,7 @@ private final class RunnerCuePreviewState {
         case .pulling, .linkLost: pulls(4); pull(13.2, seconds: 6)
         case .slipped, .pausedPull: pulls(4); pull(13.2, seconds: 6); letGo()
         case .letGo: pulls(4); pull(13.2, seconds: 10.3)
+        case .otherHand: pulls(4); pull(13.2, seconds: 10.2); letGo()
         case .switching: pulls(4); pull(13.2, seconds: 10.2); letGo(); wait(2)
         case .rest, .pausedRest: pulls(5); pull(13.2, seconds: 10.2); letGo(); wait(8)
         case .setBreak: pulls(11); pull(13.2, seconds: 10.2); letGo(); wait(24)

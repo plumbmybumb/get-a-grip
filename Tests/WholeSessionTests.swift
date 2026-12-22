@@ -506,7 +506,7 @@ final class WholeSessionTests: XCTestCase {
                 let climber = Climber(plan, timerOnly: true)
                 climber.run()
                 await checkEveryBeat(climber)
-                try checkWhatIsKept(climber, seconds: Double(PlanMath.totalSeconds(plan)))
+                try checkWhatIsKept(climber, seconds: Double(PlanMath.totalSeconds(plan, timerOnly: true)))
             }
         }
     }
@@ -542,8 +542,11 @@ final class WholeSessionTests: XCTestCase {
         return out.map { (set: $0.0, side: $0.1, start: $0.2, end: $0.3) }
     }
 
-    func testTenOnTwentyOffSixPerSideTakes250SecondsASetAndEachHandRests35() async throws {
+    /// 220 s a set and 30 s of rest for each hand, and 250 and 35 without a gauge, where 5 s to
+    /// change hands stand in for a pull that waits for its load.
+    func testTenOnTwentyOffSixPerSideTakesWhatItSays() async throws {
         for timerOnly in [true, false] {
+            let between = timerOnly ? 5 : 0
             let climber = Climber(morning(), timerOnly: timerOnly)
             climber.run()
             await checkEveryBeat(climber)
@@ -554,12 +557,12 @@ final class WholeSessionTests: XCTestCase {
             let slack = timerOnly ? 0.11 : 0.35
             for set in 1...2 {
                 let own = pulls.filter { $0.set == set }
-                XCTAssertEqual(own.last!.end - own[0].start, 250, accuracy: timerOnly ? 0.5 : 4)
+                XCTAssertEqual(own.last!.end - own[0].start, Double(220 + 6 * between), accuracy: timerOnly ? 0.5 : 4)
                 for side in [Side.left, .right] {
                     let hand = own.filter { $0.side == side }
                     XCTAssertEqual(hand.count, 6)
                     for (one, next) in zip(hand, hand.dropFirst()) {
-                        XCTAssertEqual(next.start - one.end, 35, accuracy: slack * 3)
+                        XCTAssertEqual(next.start - one.end, Double(30 + between), accuracy: slack * 3)
                     }
                 }
             }
@@ -574,20 +577,20 @@ final class WholeSessionTests: XCTestCase {
             }
             XCTAssertEqual(seen, (1...2).flatMap { set in
                 (1...6).flatMap { ["\(set) \($0)/6 left", "\(set) \($0)/6 right"] } })
-            XCTAssertEqual(PlanMath.totalSeconds(climber.plan), 5 + 250 + 60 + 250)
+            XCTAssertEqual(PlanMath.totalSeconds(climber.plan, timerOnly: timerOnly), 5 + 220 + 60 + 220 + 12 * between)
             if timerOnly { XCTAssertEqual(climber.time, 565, accuracy: 0.6) }
 
             // The file's own clock: what was asked between two pulls, and what went by.
             let world = try World()
             let rows = try world.csv(world.save(climber), .pulls).filter { $0["record"] == "pull" }
             XCTAssertEqual(rows.map { $0["planned_rest_s"] },
-                           [60, 0].flatMap { last in Array(repeating: [5, 20], count: 6).flatMap { $0 }.dropLast() + [last] }.map(String.init))
+                           [60, 0].flatMap { last in Array(repeating: [between, 20], count: 6).flatMap { $0 }.dropLast() + [last] }.map(String.init))
             XCTAssertEqual(rows.map { $0["planned_lead_in_s"] }, (0..<24).map { $0 % 12 == 0 ? "5" : "0" })
             for (index, row) in rows.enumerated() {
                 XCTAssertEqual(Double(row["started_elapsed_s"] ?? "") ?? -1, pulls[index].start, accuracy: 1, "\(index)")
                 XCTAssertEqual(Double(row["ended_elapsed_s"] ?? "") ?? -1, pulls[index].end, accuracy: 1, "\(index)")
                 guard index > 0 else { continue }
-                XCTAssertEqual(Double(row["gap_before_s"] ?? "") ?? -1, index == 12 ? 60 : index % 2 == 1 ? 5 : 20,
+                XCTAssertEqual(Double(row["gap_before_s"] ?? "") ?? -1, index == 12 ? 60 : index % 2 == 1 ? Double(between) : 20,
                                accuracy: slack + 0.1, "before pull \(index + 1)")
             }
 
@@ -611,8 +614,8 @@ final class WholeSessionTests: XCTestCase {
                     }
                 }
             XCTAssertEqual(beeps, [3, 2, 1])
-            // And before an ordinary pull they are still there.
-            for pull in [1, 2, 3] {
+            // And before an ordinary pull they are still there, where something counts down to it.
+            for pull in timerOnly ? [1, 2, 3] : [2, 4] {
                 let between = climber.cueTimes.filter { $0.time > pulls[pull - 1].end - 0.01 && $0.time < pulls[pull].start }
                     .compactMap { entry -> Int? in
                         if case .restTick(let left) = entry.cue, (1...3).contains(left) { left } else { nil }
@@ -623,7 +626,8 @@ final class WholeSessionTests: XCTestCase {
     }
 
     /// Any routine at all, on whole seconds: what its card, the builder's title, the overview and
-    /// a phone it is shared with say it takes is when it ends.
+    /// a phone it is shared with say it takes is when it ends, but for the seconds a session
+    /// without a gauge adds to change hands.
     func testEveryRoutineTakesTheTimeItSaysItTakes() throws {
         let store = try World().store
         var random = MaxChartDaysTests.Seeded(state: 20_261_222)
@@ -653,16 +657,19 @@ final class WholeSessionTests: XCTestCase {
             draft.plan = plan
             let shared = try RoutineShare.draft(from: XCTUnwrap(RoutineShare.url(for: draft)))
             let card = store.summary(for: SessionTemplate(draft: draft, sortIndex: 0))
-            XCTAssertEqual(card.estimatedSeconds, second, "\(plan)")
-            XCTAssertEqual(RoutineSummary(previewing: draft).estimatedSeconds, second)
-            XCTAssertEqual(RoutineSummary(previewing: shared).estimatedSeconds, second)
-            XCTAssertEqual(card.totalReps, runner.results.count)
-            XCTAssertTrue(card.metaLine.hasSuffix(PlanMath.approxMinutes(second)), card.metaLine)
-            XCTAssertTrue(PlanMath.subtitleLine(plan).hasPrefix(PlanMath.approxMinutes(second)))
-            // Set by set, as a row says it, with the breaks between them.
             let live = plan.executable
+            XCTAssertEqual(PlanMath.totalSeconds(plan, timerOnly: true), second, "\(plan)")
+            let said = second - (plan.handMode != .alternateRounds ? 0
+                : live.sets.reduce(0) { $0 + $1.repsPerSide * min(5, PlanMath.rest($1, in: live)) })
+            XCTAssertEqual(card.estimatedSeconds, said, "\(plan)")
+            XCTAssertEqual(RoutineSummary(previewing: draft).estimatedSeconds, said)
+            XCTAssertEqual(RoutineSummary(previewing: shared).estimatedSeconds, said)
+            XCTAssertEqual(card.totalReps, runner.results.count)
+            XCTAssertTrue(card.metaLine.hasSuffix(PlanMath.approxMinutes(said)), card.metaLine)
+            XCTAssertTrue(PlanMath.subtitleLine(plan).hasPrefix(PlanMath.approxMinutes(said)))
+            // Set by set, as a row says it, with the breaks between them.
             XCTAssertEqual(live.sets.reduce(0) { $0 + PlanMath.setSeconds($1, in: live) }
-                           + (live.sets.count - 1) * PlanMath.breakRest(live), second)
+                           + (live.sets.count - 1) * PlanMath.breakRest(live), said)
         }
     }
 
@@ -701,8 +708,8 @@ final class WholeSessionTests: XCTestCase {
         ("ready", { $0.phase == .leadIn(slot: 0) }),
         ("armed", { if case .armed(let slot) = $0.phase { slot == 2 } else { false } }),
         ("working", { if case .working(let slot) = $0.phase { slot == 2 && $0.secondsShown == 2 } else { false } }),
-        ("let go before a switch", { $0.phase == .releasing(slot: 2) }),
-        ("switch", { $0.isHandSwitch && $0.phase == .resting(slot: 2) }),
+        ("let go before the other hand", { $0.phase == .releasing(slot: 2) }),
+        ("the other hand's turn", { $0.phase == .armed(slot: 3) }),
         ("let go before a rest", { $0.phase == .releasing(slot: 3) }),
         ("rest", { $0.phase == .resting(slot: 3) && $0.secondsShown == 4 }),
         ("last let go of the set", { $0.phase == .releasing(slot: 5) }),
@@ -750,7 +757,7 @@ final class WholeSessionTests: XCTestCase {
             ("pause, zeroed, resume", [{ $0.act(.pause) }, { $0.zero() }, { $0.act(.resume) }]),
         ]
         for mode in [HandMode.alternateRounds, .alternateEachRep] {
-            for place in Self.places where mode == .alternateRounds || place.name != "switch" {
+            for place in Self.places {
                 for trouble in troubles {
                     let at = "\(trouble.name) at \(place.name), \(mode)"
                     let climber = weighed(routine(mode, leadIn: 5))
@@ -769,7 +776,7 @@ final class WholeSessionTests: XCTestCase {
 
     func testASkippedPullASkippedSetAndAnEarlyEndKeepExactlyWhatWasDone() async throws {
         for mode in [HandMode.alternateRounds, .alternateEachRep] {
-            for place in Self.places where mode == .alternateRounds || place.name != "switch" {
+            for place in Self.places {
                 for event in [RunnerEvent.skipRep, .skipSet, .abort] {
                     let at = "\(event) at \(place.name), \(mode)"
                     let climber = weighed(routine(mode, leadIn: 5))

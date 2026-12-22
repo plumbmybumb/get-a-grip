@@ -1024,6 +1024,7 @@ object AnalysisExport {
             val table = tables[session.id] ?: MaxTable()
             val cfTable = cfTables[session.id] ?: CriticalForceTable()
             val slots = session.plan?.let { PlanMath.sequence(it) }.orEmpty()
+            val timerOnly = session.timing == Timing.timerOnly
             val executable = session.plan?.executable
             var previousEnd: Double? = null
             val pullRows = mutableListOf<Map<String, String>>()
@@ -1075,7 +1076,7 @@ object AnalysisExport {
                 slots.firstOrNull { it.setIndex == rep.setIndex && it.repIndex == rep.repIndex && it.side == rep.side && it.grip == rep.grip }?.let {
                     // The break as the routine states it: the lead-in inside it has its own column.
                     fields["planned_rest_s"] = executable?.let { plan ->
-                        PlanMath.gapAfter(rep.repIndex, rep.setIndex, plan).toString()
+                        PlanMath.gapAfter(rep.repIndex, rep.setIndex, plan, timerOnly).toString()
                     }.orEmpty()
                     fields["planned_lead_in_s"] = it.leadInBefore.toString()
                 }

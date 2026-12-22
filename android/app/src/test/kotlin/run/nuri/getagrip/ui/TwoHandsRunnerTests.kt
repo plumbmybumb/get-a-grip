@@ -247,8 +247,8 @@ class TwoHandsRunnerTests {
             compose.runOnIdle { h.pullOut(); h.advance(0.1, 8.9) }
             moment("05-let-go", "LET GO", rep = "1/2")
             compose.runOnIdle { h.advance(2.1, 0.0) }
-            moment("06-switch", "SWITCH", "Right hand next", "1/2")
-            compose.runOnIdle { h.advance(3.5, 0.0); h.pullOut(); h.advance(6.1, 0.0) }
+            moment("06-other-hand", tr("%s — PULL", tr("RIGHT")), rep = "1/2")
+            compose.runOnIdle { h.pullOut(); h.advance(6.1, 0.0) }
             moment("07-rest", "REST", "Left hand next", "2/2")
             compose.runOnIdle { h.session.send(RunnerEvent.Pause) }
             moment("08-paused", "PAUSED", "Left hand next", "2/2")
@@ -318,12 +318,10 @@ class TwoHandsRunnerTests {
             h.pullOut()
             assertEquals(amber to grey, tints(), "let go")
             h.advance(1.0, 0.0)
-            assertEquals(grey to amber, tints(), "the switch belongs to the next hand")
+            assertEquals(grey to amber, tints(), "the other hand's turn at once")
             h.session.send(RunnerEvent.Pause)
-            assertEquals(grey to amber, tints(), "paused in the switch")
+            assertEquals(grey to amber, tints(), "paused before it")
             h.session.send(RunnerEvent.Resume)
-            h.advance(4.5, 0.0)
-            assertEquals(grey to amber, tints())
             h.pullOut()
             h.advance(1.0, 0.0)
             assertEquals(grey to grey, tints(), "rest")
@@ -375,22 +373,31 @@ class TwoHandsRunnerTests {
             .filter { (x, y) -> image.getPixel(x, y) == fill }
     }
 
-    @Test fun theTimeBarTakesAmberForTheSwitchAndAStoppedHold() {
+    /// The bar's colour near its left end, once it has settled.
+    private fun bar(): Int {
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        val image = compose.onNodeWithTag("runner.timeBar").captureToImage().asAndroidBitmap()
+        return image.getPixel(image.height, image.height / 2)
+    }
+
+    @Test fun theTimeBarTakesAmberForTheSwitch() {
+        TwoHandsSession(timerOnly = true).use { h ->
+            show(h)
+            compose.runOnIdle { h.tick(16.0) }
+            assertTrue(h.session.snapshot.isHandSwitch, "${h.session.snapshot.phase}")
+            assertEquals(LightPalette.armed.toArgb(), bar())
+        }
+    }
+
+    @Test fun theTimeBarTakesAmberForAStoppedHold() {
         TwoHandsSession().use { h ->
             show(h)
-            fun bar(): Int {
-                compose.waitForIdle()
-                compose.mainClock.advanceTimeBy(1_000)
-                val image = compose.onNodeWithTag("runner.timeBar").captureToImage().asAndroidBitmap()
-                return image.getPixel(image.height, image.height / 2)
-            }
             compose.runOnIdle { h.advance(5.5, 0.0); h.advance(5.0, 13.0) }
             assertEquals(LightPalette.bleu.toArgb(), bar())
             compose.runOnIdle { h.advance(1.0, 0.0) }
             assertEquals(LightPalette.armed.toArgb(), bar())
-            compose.runOnIdle { h.pullOut(); h.advance(1.0, 0.0) }
-            assertEquals(LightPalette.armed.toArgb(), bar())
-            compose.runOnIdle { h.advance(4.5, 0.0); h.pullOut(); h.advance(1.0, 0.0) }
+            compose.runOnIdle { h.pullOut(); h.advance(1.0, 0.0); h.pullOut(); h.advance(1.0, 0.0) }
             assertEquals(LightPalette.calm.toArgb(), bar())
         }
     }

@@ -239,7 +239,7 @@ files, of which 144 are CSV:
 
 ## `runner/`
 
-56 scenarios, one rule each.
+57 scenarios, one rule each.
 
 - `<scenario>.json` — `{name, plan, maxes:[{grip:key, side, kg}], timerOnly, steps:[{t, event,
   cues, shows?}], final:{phase, completedRepCount, results:[canonical RepSummary…]}}` (`plan` a

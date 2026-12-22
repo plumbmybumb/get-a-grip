@@ -259,7 +259,7 @@ class SessionRunner(
     /// become kilograms per rep, per hand, so a max recorded next month cannot rewrite
     /// what this morning prescribed. Empty by default for callers testing timing only.
     /// `criticalForces` is frozen the same way.
-    val slots: List<RepSlot> = PlanMath.sequence(this.plan, maxes, criticalForces)
+    val slots: List<RepSlot> = PlanMath.sequence(this.plan, maxes, criticalForces, timerOnly)
 
     private val engageKg: Double = this.plan.thresholdKg
     private val releaseKg: Double = releaseLine(this.plan.thresholdKg)
@@ -611,9 +611,8 @@ class SessionRunner(
     /// The rest that runs after a slot: its gap, or nothing after Skip set.
     private fun restOwed(afterIndex: Int): Int = if (restIsWaived) 0 else gap(afterIndex)
 
-    /// The gap after a slot as this session runs it. A skipped first pull has no switch to
-    /// make, so the FULL rest follows it: otherwise the other hand, which has just pulled,
-    /// would be on again after five seconds.
+    /// The gap after a slot as this session runs it. The FULL rest follows a skipped first
+    /// pull: otherwise the other hand, which has just pulled, would be on again at once.
     private fun gap(afterIndex: Int): Int {
         val slot = slots[afterIndex]
         val wasSkipped = _results.getOrNull(afterIndex)?.outcome == RepOutcome.skipped
@@ -1204,8 +1203,9 @@ class SessionRunner(
 
     // MARK: - Rest after both hands (`HandMode.alternateRounds`)
 
-    /// Whether the running gap is the short switch between the two hands of one rep. A
-    /// skipped first pull has the full rest instead (`gap`), so it is not a switch.
+    /// Whether the running gap is the short switch between the two hands of one rep, which
+    /// only a session without a gauge has (`PlanMath.handSwitchSeconds`). A skipped first pull
+    /// has the full rest instead (`gap`), so it is not a switch.
     val isHandSwitch: Boolean
         get() {
             val resting = unpaused as? RunnerPhase.Resting ?: return false

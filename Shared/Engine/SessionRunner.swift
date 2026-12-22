@@ -324,7 +324,8 @@ struct SessionRunner: Sendable {
          maxCreditedSampleGapSeconds: Double? = nil, engagesOnFirstReading: Bool = false) {
         let executable = plan.executable
         self.plan = executable
-        let slots = PlanMath.sequence(for: executable, maxes: maxes, criticalForces: criticalForces)
+        let slots = PlanMath.sequence(for: executable, maxes: maxes, criticalForces: criticalForces,
+                                      timerOnly: timerOnly)
         self.slots = slots
         self.setCount = executable.sets.count
         self.engageKg = executable.thresholdKg
@@ -574,9 +575,8 @@ struct SessionRunner: Sendable {
         restIsWaived ? 0 : gap(after: index)
     }
 
-    /// The gap after a slot as this session runs it. A skipped first pull has no switch to
-    /// make, so the FULL rest follows it: otherwise the other hand, which has just pulled,
-    /// would be on again after five seconds.
+    /// The gap after a slot as this session runs it. The FULL rest follows a skipped first
+    /// pull: otherwise the other hand, which has just pulled, would be on again at once.
     private func gap(after index: Int) -> Int {
         let slot = slots[index]
         guard isSwitchingHands(after: slot), index < results.count,
@@ -1142,8 +1142,9 @@ struct SessionRunner: Sendable {
 
     // MARK: - Rest after both hands (`HandMode.alternateRounds`)
 
-    /// Whether the running gap is the short switch between the two hands of one rep. A
-    /// skipped first pull has the full rest instead (`gap(after:)`), so it is not a switch.
+    /// Whether the running gap is the short switch between the two hands of one rep, which
+    /// only a session without a gauge has (`PlanMath.handSwitchSeconds`). A skipped first pull
+    /// has the full rest instead (`gap(after:)`), so it is not a switch.
     var isHandSwitch: Bool {
         guard case .resting(let index) = unpaused else { return false }
         return isSwitchingHands(after: slots[index]) && results[index].outcome != .skipped

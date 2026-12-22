@@ -7,8 +7,9 @@ ship together: the shared cases are in `Fixtures/`, and a routine made on one op
 
 **What changed, both platforms unless noted.**
 
-- **Rest after both hands** (GitHub issue 8). `HandMode.alternateRounds`: one hand, a fixed 5 s to
-  switch, the other hand, then the whole rest. Chosen from the title of "Rest between pulls";
+- **Rest after both hands** (GitHub issue 8). `HandMode.alternateRounds`: one hand, the other
+  as soon as the first has let go, then the whole rest. A 10 s rest after 10 s pulls is 20 s for
+  each hand. Without a gauge the next pull starts by itself, so 5 s to switch hands come first. Chosen from the title of "Rest between pulls";
   existing routines are never converted. The runner draws both hands: the one that pulled empties
   and refills while it rests, and both show the coming grip during a rest. Waiting to start the
   next pull counts as rest for the hand that is off, so its refill never stops; Pause stops it.

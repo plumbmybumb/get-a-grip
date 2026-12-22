@@ -144,7 +144,7 @@ final class TrainingCSVTests: XCTestCase {
             return records(pullCSV(input([s])), type: "pull").map { $0["planned_rest_s"] }
         }
         XCTAssertEqual(planned(.alternateEachRep), ["20", "20", "20", "60", "20", "20", "20", "0"])
-        XCTAssertEqual(planned(.alternateRounds), ["5", "20", "5", "60", "5", "20", "5", "0"])
+        XCTAssertEqual(planned(.alternateRounds), ["0", "20", "0", "60", "0", "20", "0", "0"])
     }
 
     func testSummaryDoesNotMergePrescriptionsThatRoundToTheSameDisplayValue() {

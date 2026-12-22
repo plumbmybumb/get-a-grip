@@ -190,8 +190,10 @@ object PlanMath {
 
     // MARK: - Rests
 
-    /// The switch between the two hands of one rep under `alternateRounds`: long enough to
-    /// change hands, never longer than the rest itself.
+    /// The switch between the two hands of one rep under `alternateRounds` when there is no gauge:
+    /// the next pull starts by itself, so the hands need a moment, never longer than the rest.
+    /// With a gauge there is no switch. The other hand's clock waits for its load, so it may
+    /// pull as soon as the first one has let go.
     const val handSwitchSeconds = 5
 
     /// The rest after one pull, exactly as the routine states it. `rep` and `set` count the
@@ -200,21 +202,21 @@ object PlanMath {
     /// The last pull of a set is followed by the WHOLE set break, and the last pull of the
     /// session by nothing. `RepSlot.restAfter` is what is left of a break once the next
     /// set's lead-in is counted inside it (`breakRest`).
-    fun gapAfter(rep: Int, set: Int, plan: SessionPlan): Int {
+    fun gapAfter(rep: Int, set: Int, plan: SessionPlan, timerOnly: Boolean = false): Int {
         val live = plan.executable
         val setPlan = live.sets.getOrNull(set) ?: return 0
         val reps = repCount(setPlan, live.handMode)
         if (rep !in 0 until reps) return 0
-        if (rep != reps - 1) return restWithin(setPlan, afterRep = rep, plan = live)
+        if (rep != reps - 1) return restWithin(setPlan, afterRep = rep, plan = live, timerOnly = timerOnly)
         return if (set == live.sets.size - 1) 0 else live.setBreakSeconds
     }
 
     /// The rest between two pulls of one set. Under `alternateRounds` a rep is one pull on
     /// each hand and its rest comes after the second, so the first is followed by the switch.
-    private fun restWithin(set: SetPlan, afterRep: Int, plan: SessionPlan): Int {
+    private fun restWithin(set: SetPlan, afterRep: Int, plan: SessionPlan, timerOnly: Boolean): Int {
         val full = rest(set, plan)
         if (plan.handMode != HandMode.alternateRounds || afterRep % 2 != 0) return full
-        return minOf(handSwitchSeconds, full)
+        return if (timerOnly) minOf(handSwitchSeconds, full) else 0
     }
 
     // MARK: - The sequence
@@ -229,6 +231,7 @@ object PlanMath {
         plan: SessionPlan,
         maxes: MaxTable = MaxTable(),
         criticalForces: CriticalForceTable = CriticalForceTable(),
+        timerOnly: Boolean = false,
     ): List<RepSlot> {
         val live = plan.executable
         val slots = mutableListOf<RepSlot>()
@@ -260,7 +263,7 @@ object PlanMath {
                         targetBand = set.targetBand
                             ?: targetBand(set, live, repSide, maxes, criticalForces),
                         restAfter = if (isLast) (if (isLastSet) 0 else breakRest(live))
-                        else restWithin(set, afterRep = repIndex, plan = live),
+                        else restWithin(set, afterRep = repIndex, plan = live, timerOnly = timerOnly),
                         isFirstOfSet = isFirst,
                         isLastOfSet = isLast,
                     )
@@ -280,18 +283,18 @@ object PlanMath {
     /// One set, EXCLUDING its trailing break: `leadIn + reps·hold + the rests between them`.
     /// The break belongs to the gap between two sets, not to either of them, which is
     /// what makes the last set's row clock honest.
-    fun setSeconds(set: SetPlan, plan: SessionPlan): Int {
+    fun setSeconds(set: SetPlan, plan: SessionPlan, timerOnly: Boolean = false): Int {
         val reps = repCount(set, plan.handMode)
         if (reps <= 0) return 0
         return plan.leadInSeconds + reps * hold(set, plan) +
-            (0 until reps - 1).sumOf { restWithin(set, afterRep = it, plan = plan) }
+            (0 until reps - 1).sumOf { restWithin(set, afterRep = it, plan = plan, timerOnly = timerOnly) }
     }
 
     /// Fold the same resolved set timing used by `sequence`, without allocating every
     /// pull just to show a builder total. Zero-pull sets contribute no lead-in or break.
-    fun totalSeconds(plan: SessionPlan): Int {
+    fun totalSeconds(plan: SessionPlan, timerOnly: Boolean = false): Int {
         val live = plan.executable
-        return live.sets.sumOf { setSeconds(it, live) } + maxOf(0, live.sets.size - 1) * breakRest(live)
+        return live.sets.sumOf { setSeconds(it, live, timerOnly) } + maxOf(0, live.sets.size - 1) * breakRest(live)
     }
 
     /// Time under tension across the whole session (both sides together).
