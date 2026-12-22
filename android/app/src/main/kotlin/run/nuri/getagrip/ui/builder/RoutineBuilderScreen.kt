@@ -88,6 +88,7 @@ import run.nuri.getagrip.engine.TargetBasis
 import run.nuri.getagrip.store.LocalSettingsStore
 import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.store.TemplateStore
+import run.nuri.getagrip.ui.LocalExtraName
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.components.SecondaryButton
 import run.nuri.getagrip.ui.l10n.tr
@@ -496,6 +497,7 @@ fun RoutineBuilderHost(
                                     EveryDaySection(
                                         EveryDayValues.of(draft),
                                         notificationsRefused = settings.deniedNotifications,
+                                        offersReminders = LocalExtraName.current == null,
                                         update = update,
                                     )
                                     FineTuningSection(FineTuningValues.of(draft.plan), update = update)

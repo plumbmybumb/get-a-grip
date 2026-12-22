@@ -43,6 +43,7 @@ class ReviewRequestState {
 fun rememberReviewRequest(runnerOpen: Boolean): ReviewRequestState {
     val templates = LocalTemplateStore.current
     val settings = LocalSettingsStore.current
+    val extra = LocalExtraName.current != null
     val state = remember { ReviewRequestState() }
     var baseline by remember { mutableIntStateOf(templates.sessionsSavedThisLaunch) }
     LaunchedEffect(runnerOpen) {
@@ -53,6 +54,8 @@ fun rememberReviewRequest(runnerOpen: Boolean): ReviewRequestState {
         }
         if (saved <= baseline) return@LaunchedEffect
         baseline = saved
+        // Only ever asked of you: somebody trying the app on your phone rates nothing.
+        if (extra) return@LaunchedEffect
         if (!ReviewRequestPolicy.shouldAsk(templates.hangSessionCount(), settings.reviewRequested)) {
             return@LaunchedEffect
         }

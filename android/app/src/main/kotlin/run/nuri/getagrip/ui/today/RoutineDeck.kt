@@ -58,6 +58,7 @@ import run.nuri.getagrip.data.SessionTemplateEntity
 import run.nuri.getagrip.engine.FingerSet
 import run.nuri.getagrip.engine.RoutineSummary
 import run.nuri.getagrip.store.TemplateStore
+import run.nuri.getagrip.ui.LocalExtraName
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.FingerGlyph
 import run.nuri.getagrip.ui.components.PrimaryButton
@@ -335,7 +336,8 @@ fun EmptyRoutineCard(
                 fontWeight = FontWeight.SemiBold,
                 color = palette.inkPrimary,
             )
-            Text(
+            // Left out for an extra person, who has no reminders to set.
+            if (LocalExtraName.current == null) Text(
                 tr("Name it, add your grips and timing, and set reminders."),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,

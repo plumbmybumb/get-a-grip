@@ -45,6 +45,7 @@ import run.nuri.getagrip.engine.RPE
 import run.nuri.getagrip.engine.SessionKind
 import run.nuri.getagrip.store.LocalHistoryFeed
 import run.nuri.getagrip.store.LocalTemplateStore
+import run.nuri.getagrip.ui.LocalExtraName
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.Chip
 import run.nuri.getagrip.ui.components.ChipGrid
@@ -230,7 +231,8 @@ fun SessionLogSheet(onClose: () -> Unit) {
                     draft = draft.copy(fingerStrain = it?.let(FingerStrain::fromRaw))
                 }
 
-                Text(
+                // A climb's line is about its reminders, and an extra person has none.
+                if (LocalExtraName.current == null || draft.kind?.isClimb != true) Text(
                     draft.consequence,
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.inkSecondary,
