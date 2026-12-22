@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -197,6 +198,47 @@ class RestAfterBothHandsBuilderTests {
         compose.waitForIdle()
         row("Rest between pulls").assertExists()
         compose.onNodeWithContentDescription("Left, right, left, right", substring = true).assertExists()
+    }
+
+    /// The arrows say the title opens, so they are there exactly where it does, and take the tap.
+    @Test @Config(qualifiers = "w412dp-h820dp-xhdpi") fun theTitleShowsThatItOpens() {
+        store.stashDraft(RoutineDraft.starter)
+        show(BuilderMode.AddAnother)
+        val open = titleInk("Rest between pulls")
+        compose.onNodeWithText("One at a time").performClick()
+        val plain = titleInk("Rest between pulls")
+        assertTrue(open.right > plain.right + 24, "$open beside $plain")
+        compose.onNodeWithText("Both").performClick()
+        assertEquals(plain, titleInk("Rest between pulls"))
+        capture("both")
+
+        compose.onNodeWithText("Alternate").performClick()
+        capture("wide")
+        row("Rest between pulls").performTouchInput { click(Offset(open.right - 4f, open.center.y)) }
+        compose.onNode(hasText("Rest after both hands") and hasClickAction()).assertExists()
+    }
+
+    @Test @Config(qualifiers = "fr-w360dp-h740dp-xhdpi")
+    fun theArrowsStandAfterTheLastWordOfATitleOfTwoLines() {
+        store.stashDraft(rounds())
+        show(BuilderMode.AddAnother, fontScale = 1.3f)
+        val both = titleInk(tr("Rest after both hands"))
+        // Two lines: the arrows are on the second one, and what they belong to is before them.
+        assertTrue(both.height > 60, "$both")
+        val last = titleInk(tr("Rest after both hands"), below = both.center.y)
+        assertTrue(last.width > 32 * 1.3f * 2, "a word stands before the arrows: $last")
+        capture("french-larger")
+    }
+
+    /// Where the title's ink is, in the row's own pixels.
+    private fun titleInk(title: String, below: Float = 0f): Rect {
+        compose.waitForIdle()
+        val image = row(title).captureToImage().asAndroidBitmap()
+        val ground = image.getPixel(0, 0)
+        val ink = (0 until image.width / 2).flatMap { x -> (below.toInt() until image.height).map { x to it } }
+            .filter { (x, y) -> image.getPixel(x, y) != ground }
+        return Rect(ink.minOf { it.first }.toFloat(), ink.minOf { it.second }.toFloat(),
+            ink.maxOf { it.first } + 1f, ink.maxOf { it.second } + 1f)
     }
 
     @Test fun aSetsCustomTimingSaysTheSameWithNoChoice() {
