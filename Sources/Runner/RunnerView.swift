@@ -69,6 +69,13 @@ struct RunnerView: View {
     }
     private static let sidewaysGlyphScale: CGFloat = 0.7
     private static let sidewaysIdentitySpacing: CGFloat = 8
+    /// Where a routine that rests after both hands draws them — see `TwoHandsPlacement`.
+    /// Accessibility sizes keep them on a row of their own: beside a word that large they
+    /// would squeeze it to one letter a line.
+    private var twoHandsPlacement: TwoHandsPlacement {
+        if sidewaysPanel { return .besideWord }
+        return islandHandShown && !typeSize.isAccessibilitySize ? .underIsland : .top
+    }
     @State private var gripEmphasis = false
     @State private var gripBorderOpacity = 0.0
     @State private var emphasizedGripID: String?
@@ -83,7 +90,7 @@ struct RunnerView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 76
     @ScaledMetric(relativeTo: .title3) private var unitSize: CGFloat = 22
     @ScaledMetric(relativeTo: .largeTitle) private var dialDiameter: CGFloat = 240
-    /// The timer-only SET / PULL figures — read from the floor, between pulls.
+    /// The timer-only SET / REP figures — read from the floor, between pulls.
     @ScaledMetric(relativeTo: .largeTitle) private var figureSize: CGFloat = 44
     /// The prompt's and the grip name's base sizes — scaled up with the rest of the
     /// identity block in the wide layout, where the room is real.
@@ -743,7 +750,7 @@ struct RunnerView: View {
     private func measuredTop(_ session: RunnerSession, scale: CGFloat = 1) -> some View {
         let focused = showsRestFocus(session)
         return Group {
-            if !(focused && typeSize.isAccessibilitySize) {
+            if !(focused && typeSize.isAccessibilitySize) || session.snapshot.showsTwoHands {
                 measuredTopContents(session, scale: scale, focused: focused)
             } else {
                 // Accessibility sizes reflow the rest into the summary alone. The routine
@@ -768,10 +775,12 @@ struct RunnerView: View {
     /// resting — see `RunnerTimeBar`. Then the whole routine as pills. Same rows in every
     /// phase, so the pills and labels never move between pull and rest.
     private func routineLine(_ session: RunnerSession) -> some View {
-        let phase = session.snapshot.phase
+        let snapshot = session.snapshot
         return VStack(spacing: Self.timeBarToPills) {
-            RunnerTimeBar(session: session, mode: RunnerTimeBar.Mode(phase),
-                          identity: phase.slotIndex ?? -1)
+            RunnerTimeBar(session: session, mode: RunnerTimeBar.Mode(snapshot.phase),
+                          identity: snapshot.countdownID ?? -1,
+                          needsYou: snapshot.isHandSwitch
+                              || (snapshot.showsTwoHands && isWorking(session) && isStalled(session)))
             RoutinePills(model: routineModel(session), currentTint: tint(session))
         }
         // The panel stack's 12 pt either side is replaced by the rhythm above.
@@ -798,24 +807,79 @@ struct RunnerView: View {
             // `.hidden()`, not opacity plus `accessibilityHidden`: that pair left the
             // live weight and the pull prompt in the accessibility tree under the rest
             // summary. Hidden keeps the geometry and removes both.
-            Group {
-                if focused {
-                    identityBlock(session, scale: scale).hidden()
-                } else {
-                    identityBlock(session, scale: scale)
+            if let hands = TwoHands(session: session, tint: tint(session)) {
+                twoHandsBlock(session, hands: hands, scale: scale, focused: focused)
+            } else {
+                Group {
+                    if focused {
+                        identityBlock(session, scale: scale).hidden()
+                    } else {
+                        identityBlock(session, scale: scale)
+                    }
                 }
-            }
-            .overlay {
-                if focused {
-                    RunnerRestFocusSummary(snapshot: session.snapshot, showsGlyph: !islandHandShown,
-                                           scale: scale, showsCounts: false)
-                        .transition(.opacity)
+                .overlay {
+                    if focused {
+                        RunnerRestFocusSummary(snapshot: session.snapshot, showsGlyph: !islandHandShown,
+                                               scale: scale, showsCounts: false)
+                            .transition(.opacity)
+                    }
                 }
+                .animation(Motion.state(reduceMotion), value: focused)
             }
-            .animation(Motion.state(reduceMotion), value: focused)
             routineLine(session)
             // The summary's badge already says REST; the row keeps its height.
             counters(session, showsPhaseWord: !focused)
+        }
+    }
+
+    /// The same block for a routine that rests after both hands: a pair of hands instead of
+    /// one glyph, and the rest summary for every gap and count-in. The summary covers the
+    /// pulling half exactly, as above; at accessibility sizes the panel scrolls and each half
+    /// takes the height it needs.
+    @ViewBuilder
+    private func twoHandsBlock(_ session: RunnerSession, hands: TwoHands, scale: CGFloat,
+                               focused: Bool) -> some View {
+        let placement = twoHandsPlacement
+        let grows = typeSize.isAccessibilitySize
+        let spacing = (placement == .besideWord ? Self.sidewaysIdentitySpacing : 12) * scale
+        let pulling = VStack(spacing: spacing) {
+            gripLineText(session, scale: scale)
+            if placement == .top {
+                prompt(session, scale: scale)
+            } else {
+                HStack(spacing: 10 * scale) {
+                    hands.hand(.left, size: .small, scale: scale)
+                    prompt(session, scale: scale)
+                    hands.hand(.right, size: .small, scale: scale)
+                }
+            }
+            hero(session, scale: scale)
+        }
+        // Its own height: a panel taller than the third of the screen it is first offered
+        // would otherwise shrink the word to fit.
+        .fixedSize(horizontal: false, vertical: true)
+        let rest = TwoHandsRestSummary(hands: hands, snapshot: session.snapshot,
+                                       word: promptText(session),
+                                       wordSize: promptSize * scale * (placement == .top && !grows ? 1.2 : 1),
+                                       placement: placement, scale: scale)
+        VStack(spacing: 6 * scale) {
+            if placement == .top {
+                hands.pair(size: .top, scale: grows ? 1.3 : scale)
+                    .frame(minHeight: 44 * scale)
+            }
+            Group {
+                if !focused {
+                    pulling
+                } else if grows {
+                    rest
+                } else {
+                    pulling.hidden()
+                }
+            }
+            .overlay(alignment: placement == .top ? .top : .center) {
+                if focused, !grows { rest.transition(.opacity) }
+            }
+            .animation(Motion.state(reduceMotion), value: focused)
         }
     }
 
@@ -832,13 +896,14 @@ struct RunnerView: View {
         }
     }
 
-    /// Set and pull as NUMERALS you can read with the phone on the floor (tester,
+    /// Set and rep as NUMERALS you can read with the phone on the floor (tester,
     /// 2026-09-30: "very hard to see and keep track of set progress"). The 14 pt small-caps
     /// sentences became a small label beside a `.title` number — the row grows by about 16 pt,
     /// taken from the trace's headroom, which is mostly empty above the line.
     ///
-    /// The middle slot is the rest countdown during a rest, as before. PULL keeps its
-    /// session-wide meaning ("Pull 17 of 36").
+    /// The middle slot is the rest countdown during a rest, as before. REP counts inside the
+    /// set, out of the "per side" number the routine was built with; the pills above it are
+    /// the whole session.
     private func counters(_ session: RunnerSession, showsPhaseWord: Bool = true) -> some View {
         let middle = counterMiddle(session, showsPhaseWord: showsPhaseWord)
         return ViewThatFits(in: .horizontal) {
@@ -847,14 +912,14 @@ struct RunnerView: View {
                 Spacer(minLength: 0)
                 middle
                 Spacer(minLength: 0)
-                countBlock(label: String(localized: "Pull"), value: pullValue(session), alignment: .trailing)
+                countBlock(label: String(localized: "REP"), value: repValue(session), alignment: .trailing)
             }
             VStack(spacing: 6) {
                 middle
                 HStack(alignment: .bottom, spacing: 8) {
                     countBlock(label: String(localized: "Set"), value: setValue(session), alignment: .leading, labelAfter: true)
                     Spacer(minLength: 0)
-                    countBlock(label: String(localized: "Pull"), value: pullValue(session), alignment: .trailing)
+                    countBlock(label: String(localized: "REP"), value: repValue(session), alignment: .trailing)
                 }
             }
         }
@@ -902,8 +967,9 @@ struct RunnerView: View {
         return "\(set)/\(session.snapshot.setCount)"
     }
 
-    private func pullValue(_ session: RunnerSession) -> String {
-        "\(session.snapshot.pullPosition)/\(session.snapshot.plannedRepCount)"
+    private func repValue(_ session: RunnerSession) -> String {
+        guard let rep = session.snapshot.repInSet else { return "–" }
+        return "\(rep.number)/\(rep.count)"
     }
 
 
@@ -934,18 +1000,20 @@ struct RunnerView: View {
         return String(localized: "Set \(set) of \(session.snapshot.setCount)")
     }
 
-    /// Which pull you are ON, not how many you have completed — see
-    /// `RunnerSnapshot.pullPosition`. It matches the "Set 6 of 6" beside it.
-    private func pullLine(_ session: RunnerSession) -> String {
-        String(localized: "Pull \(session.snapshot.pullPosition) of \(session.snapshot.plannedRepCount)")
+    /// The rep you are ON, not how many you have completed. It matches the "Set 6 of 6"
+    /// beside it.
+    private func repLine(_ session: RunnerSession) -> String {
+        guard let rep = session.snapshot.repInSet else { return "" }
+        return String(localized: "Rep \(rep.number) of \(rep.count)")
     }
 
     /// The name row alone — used by the island layout, where the picture has moved to
     /// the top of the screen and drawing it twice would be silly.
     @ViewBuilder
-    private func gripLineText(_ session: RunnerSession, timerOnly: Bool = false) -> some View {
+    private func gripLineText(_ session: RunnerSession, timerOnly: Bool = false,
+                              scale: CGFloat = 1) -> some View {
         if session.snapshot.grip != nil {
-            nameRow(session, timerOnly: timerOnly).frame(maxWidth: .infinity)
+            nameRow(session, timerOnly: timerOnly, scale: scale).frame(maxWidth: .infinity)
         }
     }
 
@@ -1028,8 +1096,14 @@ struct RunnerView: View {
                     // Reserve the rest badge's height in every phase, or its padding
                     // moves the graph a few points when REST becomes PULL.
                     restBadge(session).hidden().accessibilityHidden(true)
-                    HStack(spacing: 8) {
-                        if isResting(session) {
+                    // Beside its target at accessibility sizes, the grip lost its last word. The
+                    // two-hands panel scrolls there, so each takes a line of its own.
+                    let stacks = session.snapshot.showsTwoHands && typeSize.isAccessibilitySize
+                    let row = stacks ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
+                    row {
+                        // Both hands have a rest card of their own over this row, which stays the
+                        // pulling one: a badge nobody sees would wrap the target at larger text.
+                        if isResting(session), !session.snapshot.showsTwoHands {
                             restBadge(session)
                         }
                         Text(gripDisplayName(session, grip: grip))
@@ -1184,13 +1258,16 @@ struct RunnerView: View {
                                timerOnly: timerOnly,
                                isDropped: session.snapshot.isDropped,
                                isOverTarget: session.snapshot.isOverTarget,
-                               isSetBreak: session.snapshot.isSetBreak)
+                               isSetBreak: session.snapshot.isSetBreak,
+                               isHandSwitch: session.snapshot.isHandSwitch)
     }
 
 
     /// Blue while the clock runs, amber while it waits on you, red when something needs
     /// attention, steel while resting. Read before any word is.
     private func tint(_ session: RunnerSession) -> Color {
+        // The two-hands screen opens on its rest layout, with nothing to be lost yet.
+        if session.snapshot.showsTwoHands, session.snapshot.phase == .idle { return StatusTint.calm }
         // A gauge-free session is never "disconnected" — painting REST in alarm red for
         // a device nobody asked for would be an alarm about the app's own choice.
         if !timerOnly, !device.state.isConnected || session.snapshot.linkIsDown {
@@ -1200,7 +1277,9 @@ struct RunnerView: View {
         case .working: return isStalled(session) ? StatusTint.armed : StatusTint.engaged
         // Amber, the app's "waiting on you" colour — which is exactly what this is.
         case .armed, .releasing, .paused: return StatusTint.armed
-        case .resting, .leadIn, .idle, .finished: return StatusTint.calm
+        // The other hand is up in a few seconds, so the short gap asks for it.
+        case .resting: return session.snapshot.isHandSwitch ? StatusTint.armed : StatusTint.calm
+        case .leadIn, .idle, .finished: return StatusTint.calm
         }
     }
 
@@ -1239,6 +1318,7 @@ struct RunnerView: View {
     private func countdownCaption(_ session: RunnerSession) -> String? {
         guard session.snapshot.nextRestHand != nil else { return nil }
         if session.snapshot.phase.isPaused { return nil }
+        if session.snapshot.isHandSwitch { return String(localized: "SWITCH") }
         return session.snapshot.isSetBreak ? String(localized: "SET BREAK") : String(localized: "REST")
     }
 
@@ -1346,6 +1426,56 @@ struct RunnerView: View {
 
     @ViewBuilder
     private func timerOnlyIdentity(_ session: RunnerSession, scale: CGFloat = 1) -> some View {
+        if let hands = TwoHands(session: session, tint: tint(session)) {
+            timerTwoHands(session, hands: hands, scale: scale)
+        } else {
+            timerGrip(session, scale: scale)
+        }
+    }
+
+    /// Both hands either side of the grip they pull with, in every phase, over the ring.
+    @ViewBuilder
+    private func timerTwoHands(_ session: RunnerSession, hands: TwoHands, scale: CGFloat) -> some View {
+        let snapshot = session.snapshot
+        let name = VStack(spacing: 3) {
+            if let grip = snapshot.grip {
+                Text(gripDisplayName(session, grip: grip))
+                    .font(.system(size: nameSize * scale, weight: .medium))
+                    .foregroundStyle(snapshot.newGripID != nil ? GlassTint.armed.text : Ink.secondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(0.7)
+            }
+            // Laid out in every phase once any set has a target, so the ring cannot move.
+            if let reserved = sessionTargetBands(session).first {
+                Text(weightUnit.bandText(snapshot.targetBand ?? reserved))
+                    .font(.system(.footnote, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Ink.secondary)
+                    .opacity(snapshot.targetBand == nil ? 0 : 1)
+            }
+        }
+        .multilineTextAlignment(.center)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 10) {
+                    hands.pair(size: .top, scale: 1.3)
+                    name
+                }
+            } else {
+                HStack(spacing: 8) {
+                    hands.hand(.left, size: .timer, scale: scale)
+                    name.frame(maxWidth: .infinity)
+                    hands.hand(.right, size: .timer, scale: scale)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(snapshot.grip.map { spokenGrip(session, grip: $0) + String(localized: ", timing only") } ?? "")
+        .accessibilityIdentifier("runner.timerHands")
+    }
+
+    @ViewBuilder
+    private func timerGrip(_ session: RunnerSession, scale: CGFloat) -> some View {
         // The island already owns the glyph on supported phones. Drawing it again in the
         // identity block would make the hand read as two instructions, not one.
         if islandHandShown {
@@ -1357,7 +1487,7 @@ struct RunnerView: View {
 
     /// **Where you are, sized for the room the missing graph left** (Nuri, 2026-09-28).
     /// The connected runner's own vocabulary — the whole routine as pills, then SET and
-    /// PULL — scaled up: thicker pills and figures you can read from the floor. No time
+    /// REP — scaled up: thicker pills and figures you can read from the floor. No time
     /// bar: the dial above already is one.
     private func timerProgress(_ session: RunnerSession) -> some View {
         let snapshot = session.snapshot
@@ -1368,12 +1498,14 @@ struct RunnerView: View {
                 positionFigure(String(localized: "Set"), value: snapshot.setNumber ?? snapshot.setCount,
                                of: snapshot.setCount, alignment: .leading)
                 Spacer(minLength: 0)
-                positionFigure(String(localized: "Pull"), value: snapshot.pullPosition,
-                               of: snapshot.plannedRepCount, alignment: .trailing)
+                if let rep = snapshot.repInSet {
+                    positionFigure(String(localized: "REP"), value: rep.number, of: rep.count,
+                                   alignment: .trailing)
+                }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(setLine(session)), \(pullLine(session))\(routineLeftSpoken(session))")
+        .accessibilityLabel("\(setLine(session)), \(repLine(session))\(routineLeftSpoken(session))")
         .accessibilityIdentifier("runner.counters")
     }
 
@@ -1425,17 +1557,28 @@ struct RunnerView: View {
                         .lineLimit(1)
                 }
                     .foregroundStyle(Ink.primary)
-                CapsLabel(promptText(session), tint: tint(session))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-                if let nextHand = session.snapshot.nextRestHandPrompt {
+                if session.snapshot.showsTwoHands {
+                    // SWITCH is a few seconds long, so the word has to carry further here.
+                    Text(promptText(session))
+                        .font(.system(.headline, weight: .heavy))
+                        .foregroundStyle(tint(session))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                } else {
+                    CapsLabel(promptText(session), tint: tint(session))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                }
+                if let nextHand = dialNextHand(session) {
                     Text(nextHand)
                         .font(.headline.weight(.semibold))
                         .foregroundStyle(Ink.secondary)
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.75)
-                        .padding(.horizontal, 24)
+                        // Two lines at the large sizes: on one it runs into the ring.
+                        .padding(.horizontal, session.snapshot.showsTwoHands
+                                 && typeSize.isAccessibilitySize ? 56 : 24)
                 }
             }
         }
@@ -1455,6 +1598,13 @@ struct RunnerView: View {
         .accessibilityLabel(spokenDialState(session))
     }
 
+    /// The two-hands screen names the next hand whenever it is not that hand's pull yet, the
+    /// count-in included; the others name it at rest.
+    private func dialNextHand(_ session: RunnerSession) -> String? {
+        guard session.snapshot.showsTwoHands else { return session.snapshot.nextRestHandPrompt }
+        return session.snapshot.showsRestFocus ? session.snapshot.nextHandSentence : nil
+    }
+
     private func isTimerWorking(_ session: RunnerSession) -> Bool {
         switch session.snapshot.phase {
         case .working: true
@@ -1466,7 +1616,7 @@ struct RunnerView: View {
 
     private func spokenDialState(_ session: RunnerSession) -> String {
         let countdown = String(localized: "\(promptText(session)), \(session.snapshot.secondsShown) seconds remaining")
-        guard let nextHand = session.snapshot.nextRestHandPrompt else { return countdown }
+        guard let nextHand = dialNextHand(session) else { return countdown }
         return "\(countdown), \(nextHand)"
     }
 
@@ -1648,14 +1798,13 @@ struct RunnerView: View {
     }
 
     private func spokenState(_ session: RunnerSession) -> String {
-        guard let grip = session.snapshot.grip, let set = session.snapshot.setNumber else {
+        guard let grip = session.snapshot.grip, let set = session.snapshot.setNumber,
+              let rep = session.snapshot.repInSet else {
             return String(localized: "Session finished")
         }
-        // `pullPosition`, not `completed + 1`: this label was the one readout with no
-        // clamp, so VoiceOver alone could say "pull 37 of 36".
         return String(localized: """
             Set \(set) of \(session.snapshot.setCount), \
-            pull \(session.snapshot.pullPosition) of \(session.snapshot.plannedRepCount), \
+            rep \(rep.number) of \(rep.count), \
             \(session.snapshot.side?.name ?? "") hand, \(grip.spoken)
             """)
     }

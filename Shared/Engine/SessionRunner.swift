@@ -1117,14 +1117,16 @@ struct SessionRunner: Sendable {
         return slots.last { $0.side == side }?.grip
     }
 
-    /// Whether a hand's pull is running, slipped or at LET GO. After Skip pull at LET GO the
+    /// The hand whose pull is running, slipped or at LET GO. After Skip pull at LET GO the
     /// phase has moved on to the skipped pull, but the hand has not: hence `edgeSlot`.
-    private func isOnEdge(_ side: Side) -> Bool {
+    var handOnEdge: Side? {
         switch unpaused {
-        case .working, .releasing: edgeSlot.map { slots[$0].side == side } ?? false
-        default: false
+        case .working, .releasing: edgeSlot.map { slots[$0].side }
+        default: nil
         }
     }
+
+    private func isOnEdge(_ side: Side) -> Bool { handOnEdge == side }
 
     /// The first pull of a hand that is not recorded yet. `results` is in slot order.
     private func nextPull(of side: Side) -> Int? {

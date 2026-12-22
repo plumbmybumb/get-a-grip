@@ -133,6 +133,10 @@ final class RunnerSession {
     /// The rest's countdown and the timer-only ring. Keep this 10 Hz fraction off the
     /// screen snapshot too.
     private(set) var phaseRemainingFraction: Double?
+    /// How recovered each hand is, 0…1, in a routine that rests after both hands. Kept off
+    /// the snapshot like `repProgress`: only `TwoHandsView`'s hands observe them.
+    private(set) var leftRecovery: Double = 1
+    private(set) var rightRecovery: Double = 1
     private(set) var startedAt = Date.now
     private(set) var finishedAt: Date?
     /// Monotonic seconds the countdowns are measured against. NOT observable: the
@@ -685,6 +689,8 @@ final class RunnerSession {
         // countdown ticks (10 Hz), and only leaf views observe it.
         let remaining = runner.phaseRemainingFraction(at: now)
         if remaining != phaseRemainingFraction { phaseRemainingFraction = remaining }
+        if let left = runner.handRecovery(.left, at: now), left != leftRecovery { leftRecovery = left }
+        if let right = runner.handRecovery(.right, at: now), right != rightRecovery { rightRecovery = right }
         let next = RunnerSnapshot(
             phase: runner.phase,
             isDropped: runner.isDropped,
@@ -699,14 +705,19 @@ final class RunnerSession {
             setCount: runner.setCount,
             completedRepCount: runner.completedRepCount,
             plannedRepCount: runner.plannedRepCount,
+            repInSet: runner.repInSet,
             grip: slot?.grip,
             side: slot?.side,
             targetBand: slot?.targetBand,
             gripChangesNext: runner.nextGripDiffers,
             newGripID: runner.newGripID, upcomingGrip: runner.upcomingGrip,
             isSetBreak: runner.isSetBreak,
+            isBreakLeadIn: runner.isBreakLeadIn,
+            isHandSwitch: runner.isHandSwitch,
+            leftGrip: runner.handGrip(.left), rightGrip: runner.handGrip(.right),
+            handOnEdge: runner.handOnEdge,
             scheduledRestSeconds: RestFocusPresentation.scheduledRestSeconds(
-                phase: runner.phase, slots: runner.slots),
+                phase: runner.phase, countdownTotal: runner.countdownTotalSeconds),
             // WHOLE seconds: more precision only buys invalidations.
             secondsShown: secondsShown
         )
@@ -744,6 +755,7 @@ final class RunnerSession {
         var phase: SessionActivity.Phase
         var setNumber: Int
         var repPosition: Int
+        var repTotal: Int?
         var weightUnit: WeightUnit
         var clockStopped: Bool
     }
@@ -753,7 +765,8 @@ final class RunnerSession {
                           side: snapshot.side ?? .both,
                           phase: activityPhase,
                           setNumber: snapshot.setNumber ?? 1,
-                          repPosition: snapshot.pullPosition,
+                          repPosition: snapshot.repInSet?.number ?? snapshot.pullPosition,
+                          repTotal: snapshot.repInSet?.count,
                           weightUnit: weightUnit,
                           clockStopped: snapshot.holdClockIsStopped)
     }
@@ -771,7 +784,8 @@ final class RunnerSession {
             side: snapshot.side ?? .both,
             phase: phase,
             setNumber: snapshot.setNumber ?? 1,
-            repPosition: snapshot.pullPosition,
+            repPosition: snapshot.repInSet?.number ?? snapshot.pullPosition,
+            repTotal: snapshot.repInSet?.count,
             targetLoKg: snapshot.targetBand?.lowerBound,
             targetHiKg: snapshot.targetBand?.upperBound,
             // An ABSOLUTE deadline, recomputed from the same countdown the screen shows.
@@ -793,7 +807,7 @@ final class RunnerSession {
         case .armed:                      return .armed
         case .working:                    return .pulling
         case .releasing:                  return .releasing
-        case .resting:                    return .resting
+        case .resting:                    return snapshot.isHandSwitch ? .switching : .resting
         case .finished:                   return .resting
         case .paused:                     return .paused
         }
@@ -844,6 +858,9 @@ struct RunnerSnapshot: Equatable {
     var setCount = 0
     var completedRepCount = 0
     var plannedRepCount = 0
+    /// "REP 3/6", out of the "per side" number typed in the builder: the pull you are on, or
+    /// the next one during a rest. nil once finished.
+    var repInSet: RepInSet?
 
     var grip: GripSpec?
     var side: Side?
@@ -859,19 +876,30 @@ struct RunnerSnapshot: Equatable {
     /// True while the rest currently running is a SET BREAK rather than a between-pulls
     /// rest. Describes the rest, not the rep ahead — see `SessionRunner.isSetBreak`.
     var isSetBreak = false
+    /// True while a lead-in the set break absorbed is running: one countdown with the break
+    /// before it, so the time bar keeps the break's layer (`countdownID`).
+    var isBreakLeadIn = false
 
-    /// Original duration of the rest currently running, not the ticking remainder.
-    /// Read from the completed slot that owns this rest, while `grip` and `side`
-    /// describe the upcoming slot. nil outside rest, including the release gate.
+    /// The short gap between the two hands of one rep, also while paused.
+    var isHandSwitch = false
+    /// The grip each hand holds or takes next. Both nil unless the routine rests after both
+    /// hands, which is what turns the two-hands screen on — see `showsTwoHands`.
+    var leftGrip: GripSpec?
+    var rightGrip: GripSpec?
+    /// The hand that has not let go yet. Not `side` after a skip at LET GO, which has already
+    /// moved on to the pull it skipped.
+    var handOnEdge: Side?
+
+    /// Original duration of the rest currently running, not the ticking remainder: a set
+    /// break includes the lead-in it absorbed. nil outside rest, the release gate included.
     var scheduledRestSeconds: Int? = nil
 
     /// Whole seconds on whichever clock is running.
     var secondsShown = 0
 
-    /// **Which pull you are ON, not how many you have completed.**
-    ///
-    /// ONE definition for five readouts — counter row, rest focus, watch, Live Activity
-    /// and VoiceOver — which must never disagree with each other or with "Set 6 of 6".
+    /// **Which pull of the SESSION you are on, not how many you have completed.** The
+    /// screens count reps in the set instead (`repInSet`); this is the Live Activity's
+    /// fallback when there is no set to count in.
     ///
     /// Clamped at both ends, both real bugs: recorded reps include SKIPPED ones, so
     /// `completed + 1` claimed "pull 37 of 36"; and "Pull 0 of 12" says a session has

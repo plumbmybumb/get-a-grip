@@ -58,9 +58,9 @@ final class RestFocusUITests: XCTestCase {
         let countdown = element("runner.restFocus.countdown", in: app)
         XCTAssertEqual(countdown.label, "900")
         XCTAssertTrue(element("runner.restFocus.phase", in: app).label.contains("SET BREAK"))
-        // Set and pull live in the panel's counters row, one spoken element.
+        // Set and rep live in the panel's counters row, one spoken element.
         let counters = element("runner.counters", in: app)
-        XCTAssertTrue(counters.label.contains("pull 201 of 10,000"), counters.label)
+        XCTAssertTrue(counters.label.contains("rep 1 of 100,"), counters.label)
         assertRestSummaryAboveGraph(in: app)
         XCTAssertFalse(counters.frame.intersects(countdown.frame),
                        "The set and pull counters must remain clear of the three-digit countdown on compact phones")

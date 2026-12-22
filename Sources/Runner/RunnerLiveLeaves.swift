@@ -82,6 +82,8 @@ struct LiveTargetChip: View {
         Text(String(localized: "\(weightUnit.number(band.lowerBound))–\(weightUnit.number(band.upperBound)) \(weightUnit.symbol)"))
             .font(.system(.footnote, weight: .semibold))
             .monospacedDigit()
+            // A fraction of a point short in the row, it drew "12.5–14.0…" and lost its unit.
+            .minimumScaleFactor(0.9)
             .foregroundStyle(live ? Color.white : Ink.secondary)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)

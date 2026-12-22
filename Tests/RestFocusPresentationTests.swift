@@ -63,7 +63,7 @@ final class RestFocusPresentationTests: XCTestCase {
             let snapshot = RunnerSnapshot(
                 phase: runner.phase, grip: runner.displaySlot?.grip, side: runner.displaySlot?.side,
                 scheduledRestSeconds: RestFocusPresentation.scheduledRestSeconds(
-                    phase: runner.phase, slots: runner.slots),
+                    phase: runner.phase, countdownTotal: runner.countdownTotalSeconds),
                 secondsShown: runner.secondsRemaining(at: time) ?? 0)
             XCTAssertEqual(snapshot.phase, .resting(slot: 0))
             XCTAssertEqual(snapshot.grip, nextGrip)
@@ -76,7 +76,7 @@ final class RestFocusPresentationTests: XCTestCase {
 
         _ = runner.handle(.tick, at: 11)
         XCTAssertEqual(runner.phase, .armed(slot: 1))
-        XCTAssertNil(RestFocusPresentation.scheduledRestSeconds(phase: runner.phase, slots: runner.slots))
+        XCTAssertNil(RestFocusPresentation.scheduledRestSeconds(phase: runner.phase, countdownTotal: runner.countdownTotalSeconds))
     }
 
     func testDisconnectDuringPausedReleasePublishesTheUpcomingRestAndReconnectKeepsIt() {
@@ -181,21 +181,21 @@ final class RestFocusPresentationTests: XCTestCase {
             let snapshot = RunnerSnapshot(
                 phase: runner.phase,
                 scheduledRestSeconds: RestFocusPresentation.scheduledRestSeconds(
-                    phase: runner.phase, slots: runner.slots),
+                    phase: runner.phase, countdownTotal: runner.countdownTotalSeconds),
                 secondsShown: runner.secondsRemaining(at: time) ?? 0)
             XCTAssertTrue(snapshot.showsRestFocus, "Layout must remain stable at time \(time)")
         }
         let awaitingFinalTick = RunnerSnapshot(
             phase: runner.phase,
             scheduledRestSeconds: RestFocusPresentation.scheduledRestSeconds(
-                phase: runner.phase, slots: runner.slots),
+                phase: runner.phase, countdownTotal: runner.countdownTotalSeconds),
             secondsShown: runner.secondsRemaining(at: 11) ?? 0)
         XCTAssertEqual(awaitingFinalTick.secondsShown, 0)
         XCTAssertTrue(awaitingFinalTick.showsRestFocus,
                       "A zero readout alone cannot dismiss rest before the engine advances")
         _ = runner.handle(.tick, at: 11)
         XCTAssertEqual(runner.phase, .working(slot: 1))
-        XCTAssertNil(RestFocusPresentation.scheduledRestSeconds(phase: runner.phase, slots: runner.slots))
+        XCTAssertNil(RestFocusPresentation.scheduledRestSeconds(phase: runner.phase, countdownTotal: runner.countdownTotalSeconds))
     }
 
     func testOnlyRestCanUseTheExpandedLayoutEvenWithALingeringDuration() {
@@ -207,6 +207,6 @@ final class RestFocusPresentationTests: XCTestCase {
         }
         let unknownDuration = RunnerSnapshot(phase: .resting(slot: 0))
         XCTAssertFalse(unknownDuration.showsRestFocus)
-        XCTAssertNil(RestFocusPresentation.scheduledRestSeconds(phase: .resting(slot: 0), slots: []))
+        XCTAssertNil(RestFocusPresentation.scheduledRestSeconds(phase: .resting(slot: 0), countdownTotal: nil))
     }
 }

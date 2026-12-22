@@ -257,7 +257,7 @@ struct SetRowView: View, Equatable {
                     TimingStepper(kind: .hold, value: holdBinding.wrappedValue,
                                   onChange: { holdBinding.wrappedValue = $0 })
                         .equatable()
-                    TimingStepper(kind: .rest, value: restBinding.wrappedValue,
+                    TimingStepper(kind: .rest(title: defaults.handMode.restTitle), value: restBinding.wrappedValue,
                                   onChange: { restBinding.wrappedValue = $0 })
                         .equatable()
                 }

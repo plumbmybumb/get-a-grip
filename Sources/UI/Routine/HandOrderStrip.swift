@@ -40,12 +40,21 @@ struct HandOrderStrip: View {
     private var strip: some View {
         // Resolved ONCE: `sequence` rebuilds its probe on every read.
         let sides = sequence
-        return HStack(spacing: capsuleWidth * 0.55) {
-            ForEach(sides.indices, id: \.self) { index in
-                capsule(sides[index])
+        let group = Self.groupSize(mode)
+        return HStack(spacing: capsuleWidth * (group == 1 ? 0.55 : 1.4)) {
+            ForEach(Array(stride(from: 0, to: sides.count, by: group)), id: \.self) { start in
+                HStack(spacing: capsuleWidth * 0.25) {
+                    ForEach(start..<min(start + group, sides.count), id: \.self) { index in
+                        capsule(sides[index])
+                    }
+                }
             }
         }
     }
+
+    /// Pulls drawn close together because no rest comes between them: both hands of one rep
+    /// when the routine rests after both.
+    static func groupSize(_ mode: HandMode) -> Int { mode == .alternateRounds ? 2 : 1 }
 
     @ViewBuilder
     private func capsule(_ side: Side) -> some View {

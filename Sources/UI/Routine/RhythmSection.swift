@@ -37,9 +37,10 @@ struct RhythmSection: View, Equatable {
                                   onChange: { new in access.mutate { $0.plan.holdSeconds = new } })
                         .equatable()
                     rowDivider
-                    TimingStepper(kind: .rest,
+                    TimingStepper(kind: .rest(title: defaults.handMode.restTitle),
                                   value: defaults.restSeconds,
-                                  onChange: { new in access.mutate { $0.plan.restSeconds = new } })
+                                  onChange: { new in access.mutate { $0.plan.restSeconds = new } },
+                                  titleMenu: restMenu)
                         .equatable()
                     rowDivider
                     TimingStepper(kind: .setBreak,
@@ -71,6 +72,17 @@ struct RhythmSection: View, Equatable {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
             }
+        }
+    }
+
+    /// Alternating hands can rest after every pull or after both hands. The rest row's own
+    /// name says which, so the name is where it is chosen.
+    var restMenu: TitleMenu? {
+        let modes: [HandMode] = [.alternateEachRep, .alternateRounds]
+        guard modes.contains(defaults.handMode) else { return nil }
+        return TitleMenu(choices: modes.map(\.restTitle)) { title in
+            guard let mode = modes.first(where: { $0.restTitle == title }) else { return }
+            access.mutate { $0.plan.handMode = mode }
         }
     }
 
@@ -123,16 +135,19 @@ struct RhythmSection: View, Equatable {
 /// a dynamic property, so all three Rhythm rows re-ran whenever any one changed: one step of
 /// the set break cost 29 bodies (measured 2026-10-01). Now only the row that moved re-runs.
 struct TimingStepper: View, Equatable {
-    enum Kind {
-        case hold, rest, setBreak
+    enum Kind: Equatable {
+        /// The rest row's title follows the hands (`HandMode.restTitle`), so it is an input:
+        /// a title the row looked up for itself would stay stale when only the hands changed.
+        case hold, rest(title: String), setBreak
     }
 
     let kind: Kind
     let value: Int
     let onChange: (Int) -> Void
+    var titleMenu: TitleMenu? = nil
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.kind == b.kind && a.value == b.value
+        a.kind == b.kind && a.value == b.value && (a.titleMenu == nil) == (b.titleMenu == nil)
     }
 
     /// Every detent the shipping protocols use (3 s C4 holds, 5/7/10/12 s repeaters,
@@ -150,11 +165,11 @@ struct TimingStepper: View, Equatable {
                         value: value, range: 1...60, limit: SetPlan.holdRange,
                         control: .ladderStepper([1] + Self.secondsLadder),
                         spokenUnit: String(localized: "seconds"))
-        case .rest:
-            IntValueRow(title: String(localized: "Rest between pulls"), unit: String(localized: "s"),
+        case .rest(let title):
+            IntValueRow(title: title, unit: String(localized: "s"),
                         value: value, range: 0...60, limit: SetPlan.restRange,
                         control: .ladderStepper([0] + Self.secondsLadder),
-                        spokenUnit: String(localized: "seconds"))
+                        spokenUnit: String(localized: "seconds"), titleMenu: titleMenu)
         case .setBreak:
             IntValueRow(title: String(localized: "Break between sets"), unit: String(localized: "s"),
                         value: value, range: 0...240, limit: SessionPlan.setBreakRange,
@@ -165,6 +180,12 @@ struct TimingStepper: View, Equatable {
 }
 
 extension HandMode {
+    /// Which rest the typed number is.
+    var restTitle: String {
+        self == .alternateRounds ? String(localized: "Rest after both hands")
+            : String(localized: "Rest between pulls")
+    }
+
     /// The segmented control's short form: the section is labelled HANDS, so the noun goes.
     var segmentName: String {
         switch self {
