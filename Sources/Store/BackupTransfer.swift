@@ -88,6 +88,8 @@ enum BackupTransfer {
         /// New here, or a routine that was newer than ours.
         var added = BackupCounts()
         var alreadyHere = 0
+        /// Routines new here whose reminders were on in the file.
+        var silenced = 0
     }
 
     /// By id: what is here stays, except a routine the file has a newer version of. One save
@@ -132,6 +134,7 @@ enum BackupTransfer {
         // After the ones that are here, in the order they had where they came from.
         let next = (routines.values.joined().map(\.sortIndex).max() ?? -1) + 1
         newRoutines.sort { ($0.sortIndex, $0.createdAt, $0.id.uuidString) < ($1.sortIndex, $1.createdAt, $1.id.uuidString) }
+        outcome.silenced = newRoutines.count(where: \.remindersEnabled)
         for (index, row) in newRoutines.enumerated() {
             context.insert(SessionTemplate(row, sortIndex: next + index))
         }

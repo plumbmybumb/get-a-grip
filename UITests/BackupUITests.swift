@@ -20,7 +20,10 @@ final class BackupUITests: XCTestCase {
         XCTAssertEqual(confirm(in: app).label, "Import into Alex")
         XCTAssertTrue(app.buttons["Cancel"].exists)
         confirm(in: app).tap()
-        XCTAssertTrue(app.staticTexts["Already here: 0"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10))
+        XCTAssertEqual(counts(in: app), "Routines: 2 · Workouts: 2 · Maxes: 2 · Tests: 1")
+        XCTAssertFalse(alreadyHere(in: app).exists, "nothing was")
+        XCTAssertFalse(app.staticTexts["Reminders are off for the new routines."].exists, "Alex has none")
         XCTAssertFalse(app.buttons["Cancel"].exists)
         app.buttons["Done"].tap()
 
@@ -42,7 +45,8 @@ final class BackupUITests: XCTestCase {
         app.buttons["Cancel"].tap()
         open(in: app)
         confirm(in: app).tap()
-        XCTAssertTrue(app.staticTexts["Already here: 0"].waitForExistence(timeout: 10), "nothing from the first time")
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10))
+        XCTAssertFalse(alreadyHere(in: app).exists, "nothing from the first time")
         app.terminate()
 
         let other = launch(["-seedProfile", "Alex", "-showProfile", "-importBackup", #filePath])
@@ -60,6 +64,7 @@ final class BackupUITests: XCTestCase {
         let app = launch(["-storageMode", "cloud", "-importBackup", Self.sample.path])
         defer { app.terminate() }
         open(in: app)
+        XCTAssertEqual(confirm(in: app).label, "Import", "there is nobody else it could be for")
         confirm(in: app).tap()
         let waiting = app.descendants(matching: .any)["Waiting for iCloud…"].firstMatch
         XCTAssertTrue(waiting.waitForExistence(timeout: 5))
@@ -89,10 +94,13 @@ final class BackupUITests: XCTestCase {
         defer { again.terminate() }
         open(in: again)
         confirm(in: again, after: 60).tap()
-        let nothing = again.staticTexts["Already here: 0"]
-        let everything = again.staticTexts["Already here: 1500"]
-        let either = NSPredicate { _, _ in nothing.exists || everything.exists }
-        waitFor(again, either, timeout: 60)
+        XCTAssertTrue(again.buttons["Done"].waitForExistence(timeout: 60))
+        if alreadyHere(in: again).exists {
+            XCTAssertEqual(alreadyHere(in: again).label, "Already here: 1,500")
+            XCTAssertEqual(counts(in: again), "Routines: 0 · Workouts: 0 · Maxes: 0 · Tests: 0")
+        } else {
+            XCTAssertEqual(counts(in: again), "Routines: 0 · Workouts: 1,500 · Maxes: 0 · Tests: 0")
+        }
     }
 
     // MARK: - Steps
@@ -125,6 +133,10 @@ final class BackupUITests: XCTestCase {
     }
 
     private func counts(in app: XCUIApplication) -> String { app.staticTexts["backup.counts"].label }
+
+    private func alreadyHere(in app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Already here")).firstMatch
+    }
 
     /// The sample's first workout `count` times over.
     private func big(_ count: Int) throws -> URL {

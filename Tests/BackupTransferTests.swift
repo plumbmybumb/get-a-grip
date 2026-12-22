@@ -140,7 +140,8 @@ final class BackupTransferTests: XCTestCase {
         let file = try file(BackupSample.rows, header: BackupHeader(exportedAt: .now, profileName: "Zoé", bodyMassKg: 68.45))
 
         let first = try await bring(file, into: to)
-        XCTAssertEqual(first, .init(added: BackupCounts(routines: 2, workouts: 2, maxes: 2, criticalForces: 1), alreadyHere: 0))
+        XCTAssertEqual(first, .init(added: BackupCounts(routines: 2, workouts: 2, maxes: 2, criticalForces: 1), alreadyHere: 0,
+                                    silenced: 1))
         // Both sides, with the one difference there is meant to be.
         for routine in try from.container.mainContext.fetch(FetchDescriptor<SessionTemplate>()) { routine.remindersEnabled = false }
         try from.container.mainContext.save()
@@ -254,6 +255,38 @@ final class BackupTransferTests: XCTestCase {
         XCTAssertEqual(routines.map(\.name).dropFirst(), ["R3", "R2", "R1", "R0"])
         XCTAssertEqual(routines.map(\.sortIndex), [0, 1, 2, 3, 4])
         XCTAssertTrue(routines.dropFirst().allSatisfy { !$0.remindersEnabled && !$0.reminders.isEmpty })
+    }
+
+    /// Said once, for the routines that would have rung where they came from. One that is only
+    /// brought up to date keeps the switch it has here.
+    func testOnlyNewRoutinesThatHadRemindersAreSaidToBeSilent() async throws {
+        func said(_ rows: [BackupRow], into profile: Profile) async throws -> Bool {
+            let backup = BackupImport(try file(rows), into: profile, named: nil)
+            try await waitUntil { backup.step == .ready }
+            XCTAssertFalse(backup.hasSilencedReminders, "not before it is done")
+            backup.confirm()
+            try await waitUntil { if case .done = backup.step { true } else { false } }
+            return backup.hasSilencedReminders
+        }
+        let profile = try you()
+        var quiet = BackupSample.routine
+        quiet.id = BackupSample.id(200)
+        quiet.remindersEnabled = false
+        let nothingRang = try await said([.routine(quiet), .workout(BackupSample.session)], into: profile)
+        XCTAssertFalse(nothingRang)
+        // The same routine again, newer, and on by now where it came from.
+        var newer = quiet
+        newer.remindersEnabled = true
+        newer.updatedAt = quiet.updatedAt.addingTimeInterval(60)
+        let updated = try await said([.routine(newer)], into: profile)
+        XCTAssertFalse(updated, "it was here already")
+        let new = try await said([.routine(newer), .routine(BackupSample.routine)], into: profile)
+        XCTAssertTrue(new)
+        let again = try await said([.routine(BackupSample.routine)], into: profile)
+        XCTAssertFalse(again)
+        // Nobody else has reminders to turn back on.
+        let theirs = try await said([.routine(BackupSample.routine)], into: try somebody())
+        XCTAssertFalse(theirs)
     }
 
     func testAnImportIntoSomebodyElseReachesNobodyElse() async throws {
