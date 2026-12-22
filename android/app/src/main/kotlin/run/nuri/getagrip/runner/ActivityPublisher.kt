@@ -51,11 +51,13 @@ enum class SessionActivityPhase {
     armed,
     pulling,
     releasing,
+    /// The short gap in which one hand hands over to the other: amber, with a clock.
+    switching,
     resting,
     paused;
 
     val runsCountdown: Boolean
-        get() = this == leadIn || this == pulling || this == resting
+        get() = this == leadIn || this == pulling || this == switching || this == resting
 }
 
 /// Exactly what the card draws, and nothing that moves continuously.
@@ -64,7 +66,9 @@ data class SessionActivityState(
     val side: Side,
     val phase: SessionActivityPhase,
     val setNumber: Int,
+    /// The rep in its set when `repTotal` is known, the pull in the whole session when not.
     val repPosition: Int,
+    val repTotal: Int? = null,
     val targetLoKg: Double? = null,
     val targetHiKg: Double? = null,
     /// Wall-clock deadline the card counts down to. Null while armed (it waits on you, no

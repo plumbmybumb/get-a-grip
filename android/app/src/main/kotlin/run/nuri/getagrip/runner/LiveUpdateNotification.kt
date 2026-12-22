@@ -24,7 +24,7 @@ import run.nuri.getagrip.engine.Side
 /// `LiveUpdateNotification` is then mechanical `NotificationCompat` assembly.
 ///
 /// It mirrors the lock-screen card: the phase WORD is the title, the grip line the body,
-/// and "Set 2 of 6 · Pull 7 of 36" the header sub-text. The target band rides with the
+/// and "Set 2 of 6 · Rep 3 of 6" the header sub-text. The target band rides with the
 /// grip: it is the one load figure a state-pushed surface can state honestly (see
 /// `SessionActivityState`), on the line it applies to.
 data class LiveUpdateContent(
@@ -35,7 +35,7 @@ data class LiveUpdateContent(
     /// The grip, with the rep's target band when it has one.
     val text: String,
     /// Where you are in the session. **"Set 1 of 1" is dropped**: a constant dressed as a
-    /// counter, taking the pull count's room.
+    /// counter, taking the rep count's room.
     val subText: String,
     /// API 36's promoted-ongoing status-bar chip: the phase word, the one thing worth
     /// reading at that size.
@@ -65,13 +65,14 @@ data class LiveUpdateContent(
             SessionActivityPhase.armed -> L10n.tr("Pull now")
             SessionActivityPhase.pulling -> L10n.tr("Holding")
             SessionActivityPhase.releasing -> L10n.tr("Let go")
+            SessionActivityPhase.switching -> L10n.tr("Switch hands")
             SessionActivityPhase.resting -> L10n.tr("Rest")
             SessionActivityPhase.paused -> L10n.tr("Paused")
         }
 
         fun cardTint(phase: SessionActivityPhase): Int = when (phase) {
             SessionActivityPhase.leadIn, SessionActivityPhase.releasing, SessionActivityPhase.resting -> TINT_CALM
-            SessionActivityPhase.armed -> TINT_ARMED
+            SessionActivityPhase.armed, SessionActivityPhase.switching -> TINT_ARMED
             SessionActivityPhase.pulling -> TINT_PULLING
             SessionActivityPhase.paused -> TINT_PAUSED
         }
@@ -103,7 +104,8 @@ data class LiveUpdateContent(
                 cardTintArgb = cardTint(state.phase),
                 chronometerEndsAtMillis = endsAt,
                 isActive = state.phase == SessionActivityPhase.pulling ||
-                    state.phase == SessionActivityPhase.armed,
+                    state.phase == SessionActivityPhase.armed ||
+                    state.phase == SessionActivityPhase.switching,
             )
         }
 
@@ -127,9 +129,11 @@ data class LiveUpdateContent(
             plannedReps: Int,
             setCount: Int,
         ): String {
-            val pulls = L10n.tr("Pull %d of %d", state.repPosition, plannedReps)
-            if (setCount <= 1) return pulls
-            return L10n.tr("Set %d of %d · %s", state.setNumber, setCount, pulls)
+            val total = state.repTotal
+            val position = if (total != null) L10n.tr("Rep %d of %d", state.repPosition, total)
+                else L10n.tr("Pull %d of %d", state.repPosition, plannedReps)
+            if (setCount <= 1) return position
+            return L10n.tr("Set %d of %d · %s", state.setNumber, setCount, position)
         }
     }
 }
