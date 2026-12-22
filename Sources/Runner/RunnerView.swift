@@ -684,14 +684,15 @@ struct RunnerView: View {
             .runnerLayoutProbe("graph")
     }
 
-    /// On the phone the trace is this region's background, stretched sideways to the
-    /// screen edges but never under the panel or dock — see `backgroundTrace`. The wide
+    /// In the stacked column the trace is this region's background, stretched sideways to the
+    /// screen edges (measured: an iPad's column stops well short of them) but never under
+    /// the panel or dock — see `backgroundTrace`. The wide
     /// layout's trace is the whole screen's background instead.
     @ViewBuilder
     private func regionTrace(_ session: RunnerSession, wide: Bool) -> some View {
         if !timerOnly, !wide {
             liveTrace(session, plot: ForceTraceView.PlotInsets(top: 12, bottom: 6, trailing: 8))
-                .padding(.horizontal, -Metrics.hPadding)
+                .padding(.horizontal, -max(Metrics.hPadding, traceGeometry.regionLeadingInCanvas))
         }
     }
 
