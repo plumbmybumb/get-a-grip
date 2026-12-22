@@ -10,7 +10,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -18,6 +22,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
@@ -42,8 +47,9 @@ import run.nuri.getagrip.engine.*
 import run.nuri.getagrip.inertScope
 import run.nuri.getagrip.store.*
 import run.nuri.getagrip.ui.builder.BuilderMode
-import run.nuri.getagrip.ui.builder.RoutineTargetKind
 import run.nuri.getagrip.ui.builder.RoutineBuilderHost
+import run.nuri.getagrip.ui.builder.RoutineTargetKind
+import run.nuri.getagrip.ui.builder.RoutineTargetRow
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.LocalGripPalette
@@ -51,6 +57,7 @@ import run.nuri.getagrip.ui.units.WeightUnit
 import run.nuri.getagrip.ui.units.WeightUnits
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -419,6 +426,117 @@ class BuilderTargetChoicesTests {
         assertEquals(0.4..0.6, saved.sets[1].targetPercentBand)
     }
 
+    @Test fun changingTheRoutinesTargetLeavesASetsOwn() {
+        val own = SetPlan(grip = grip, targetLoKg = 8.0, targetHiKg = 9.5)
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip), own), targetLoPercent = 0.2, targetHiPercent = 0.3))
+        openRoutineTarget()
+        chip("40–60 %").performScrollTo().performClick()
+        choose(RoutineTargetKind.Weight)
+        compose.onNodeWithContentDescription("Increase To").performScrollTo().performClick()
+        val saved = save()
+        assertEquals(listOf(10.0..15.5, 8.0..9.5), saved.sets.map { it.targetBand })
+    }
+
+    /// With none of its own, the routine is choosing one for every set.
+    @Test fun theRoutinesFirstTargetIsEverySets() {
+        val sets = listOf(SetPlan(grip = grip), SetPlan(grip = grip, targetLoKg = 8.0, targetHiKg = 9.5))
+        show(SessionPlan(sets = sets))
+        routineTarget("Per set").assertExists()
+        openRoutineTarget()
+        choose(RoutineTargetKind.PercentOfMax)
+        val saved = save()
+        assertTrue(saved.sets.none { it.hasTarget })
+        assertEquals(listOf(0.2..0.3, 0.2..0.3), saved.sets.map { it.targetPercentBand })
+    }
+
+    /// There is a max on file, so a set on its own would start as a percentage.
+    @Test fun aSetsCustomTargetStartsFromTheRoutinesKilograms() {
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip), SetPlan(grip = grip)), targetLoKg = 42.0, targetHiKg = 47.5))
+        openFirstSet()
+        openTarget()
+        chip("Custom").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("target.unit.Kilograms").performScrollTo().assertIsSelected()
+        amount("Lower bound", "42.0 kg").performScrollTo()
+        amount("Upper bound", "47.5 kg").performScrollTo()
+        capture("set-custom-from-routine-kilograms")
+        type("Upper bound", "50")
+        assertEquals(listOf(42.0..50.0, 42.0..47.5), save().sets.map { it.targetBand })
+    }
+
+    // MARK: - From and To, held and rescued
+
+    /// Every repeat of a held press starts from the one before it, not from the first touch.
+    @Test fun holdingAStepperKeepsStepping() {
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip)), targetLoKg = 10.0, targetHiKg = 15.0))
+        openRoutineTarget()
+        hold("Increase From", 3_000)
+        val pushed = store.draftBand { targetBand }
+        assertTrue(pushed.start > 15.0, "$pushed")
+        assertEquals(pushed.start, pushed.endInclusive, "From takes To along")
+        hold("Decrease To", 3_000)
+        val back = store.draftBand { targetBand }
+        assertTrue(back.endInclusive < pushed.start - 5, "$back")
+
+        choose(RoutineTargetKind.PercentOfMax)
+        chip("Custom").performScrollTo().performClick()
+        compose.waitForIdle()
+        hold("Increase To", 2_000)
+        val percentage = store.draftBand { targetPercentBand }
+        assertTrue(percentage.endInclusive > 0.4, "$percentage")
+        hold("Decrease From", 3_000)
+        assertEquals(0.01..percentage.endInclusive, store.draftBand { targetPercentBand }, "down to the last percent")
+    }
+
+    /// Down for `millis`, and nothing more once the finger is up.
+    private fun hold(button: String, millis: Long) {
+        val node = compose.onNodeWithContentDescription(button).performScrollTo()
+        node.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(millis)
+        node.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+    }
+
+    /// What the draft on screen holds, by way of the rescue it is written to.
+    private fun TemplateStore.draftBand(
+        band: SessionPlan.() -> ClosedFloatingPointRange<Double>?,
+    ): ClosedFloatingPointRange<Double> = restoreDraft()!!.plan.band()!!
+
+    @Test fun aRescuedPercentageNoPresetHoldsIsCustom() {
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip)), targetLoPercent = 0.17, targetHiPercent = 0.22))
+        openRoutineTarget()
+        assertCustom("17 %", "22 %")
+        capture("routine-kind-percent-rescued")
+    }
+
+    /// However it comes by one, and while it is already open.
+    @Test fun aPercentageNoPresetHoldsIsCustomWheneverItArrives() {
+        var band by mutableStateOf(0.2..0.3)
+        compose.setContent {
+            GetAGripTheme {
+                RoutineTargetRow(kind = RoutineTargetKind.PercentOfMax, lo = band.start, hi = band.endInclusive,
+                    loKg = null, hiKg = null) { band = it }
+            }
+        }
+        routineTarget("20–30 %").performClick()
+        chip("20–30 %").assertIsSelected()
+        chip("Custom").assertIsNotSelected()
+        compose.onNodeWithText("From").assertDoesNotExist()
+        band = 0.17..0.22
+        compose.waitForIdle()
+        assertCustom("17 %", "22 %")
+        chip("40–60 %").performClick()
+        chip("Custom").assertIsNotSelected()
+    }
+
+    private fun assertCustom(from: String, to: String) {
+        chip("Custom").assertIsSelected()
+        for (label in listOf("15–25 %", "20–30 %", "40–60 %", "80–100 %")) chip(label).assertIsNotSelected()
+        amount("From", from).assertExists()
+        amount("To", to).assertExists()
+    }
+
     /// The target is asked on the first page, before there is a set to put it on.
     @Test fun aRescuedDraftKeepsATargetChosenBeforeAnySet() {
         show(SessionPlan(targetLoKg = 12.0, targetHiKg = 14.0))
@@ -456,6 +574,27 @@ class BuilderTargetChoicesTests {
 
     @Config(sdk = [35], qualifiers = "fr-w360dp-h640dp-xhdpi")
     @Test fun theRoutinesTargetIsWholeInFrenchAtTheLargestText() = assertEveryWordIsWhole(2f)
+
+    @Config(sdk = [35], qualifiers = "w360dp-h740dp-xhdpi")
+    @Test fun aHundredKilogramsIsWholeAtTheLargestText() {
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip)), targetLoKg = 100.0, targetHiKg = 120.0), fontScale = 2f)
+        openRoutineTarget()
+        amount("From", "100.0 kg").assertExists()
+        compose.assertWordsFit("routine.target")
+        // The words and the glyph buttons, each on ground of its own and inside the row.
+        val row = compose.onNodeWithTag("routine.target").fetchSemanticsNode().boundsInRoot
+        val parts = compose.onAllNodes(hasAnyAncestor(hasTestTag("routine.target")) and
+            (SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) or hasContentDescription("Increase", substring = true) or
+                hasContentDescription("Decrease", substring = true)), useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.config.toString() to Rect(it.positionInRoot, it.size.toSize()) }
+        assertTrue(parts.size >= 14, "${parts.size}")
+        for ((index, part) in parts.withIndex()) {
+            assertTrue(part.second.left >= row.left && part.second.right <= row.right, "outside: $part")
+            for (other in parts.drop(index + 1)) assertFalse(part.second.overlaps(other.second), "$part over $other")
+        }
+        amount("To", "120.0 kg").performScrollTo()
+        capture("routine-kind-kilograms-largest")
+    }
 
     /// None, the max, the weight, and the longest words last on a row of their own.
     @Test fun theCriticalForceStandsLastAndOnOneLine() {

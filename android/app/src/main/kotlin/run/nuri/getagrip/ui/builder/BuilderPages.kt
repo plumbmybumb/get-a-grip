@@ -149,7 +149,7 @@ internal fun RoutineTargetRow(
     onKilogramsChange: (ClosedFloatingPointRange<Double>) -> Unit = {},
     /// The row grew: bring it up the page, or its choices open behind the Next button.
     onReveal: suspend () -> Unit = {},
-    /// Writes the routine band and clears every set's own target: one band for all.
+    /// Writes the routine's percentage; the kilograms give way to it.
     onChange: (ClosedFloatingPointRange<Double>) -> Unit,
 ) {
     val palette = LocalGripPalette.current

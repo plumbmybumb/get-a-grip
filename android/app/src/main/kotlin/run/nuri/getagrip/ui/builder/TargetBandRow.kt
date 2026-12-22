@@ -102,6 +102,8 @@ fun TargetBandRow(
     /// The routine has a target, which a set without its own follows. "None" would then say the
     /// set runs without one.
     followsRoutine: Boolean = false,
+    /// The routine's kilograms, where that is what it has: Custom starts from them.
+    routineKilograms: ClosedFloatingPointRange<Double>? = null,
     onChange: (SetPlan) -> Unit,
 ) {
     val palette = LocalGripPalette.current
@@ -431,6 +433,9 @@ fun TargetBandRow(
                                 showsCustomFields = true
                                 if (hasTarget) {
                                     unit = storedUnit
+                                } else if (routineKilograms != null) {
+                                    unit = Unit_.Kilograms
+                                    applyKg(routineKilograms.start, routineKilograms.endInclusive)
                                 } else {
                                     // **Kilograms when a percentage could not work**: "20 % of your max" with no max
                                     // resolves to nothing at run time.

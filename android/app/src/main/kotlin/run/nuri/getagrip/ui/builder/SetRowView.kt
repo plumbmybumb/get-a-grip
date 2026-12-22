@@ -279,7 +279,7 @@ fun SetRowView(
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         TargetBandRow(set, maxes, sessionPlan.handMode, criticalForces = criticalForces,
-                            followsRoutine = sessionPlan.targetBand != null || sessionPlan.targetPercentBand != null,
+                            followsRoutine = sessionPlan.hasRoutineTarget, routineKilograms = sessionPlan.targetBand,
                             onChange = onSetChange)
                         // With no band of its own the set follows the routine's, said under the row that
                         // could override it.
@@ -499,7 +499,7 @@ internal fun spokenOverride(set: SetPlan, context: SetRowContext, percentBandsVa
     // Only timing that DIFFERS from the routine, as the closed row shows it.
     set.holdSeconds?.takeIf { it != context.holdSeconds }?.let { parts.add(trQuantity("%d second hold", it)) }
     set.restSeconds?.takeIf { it != context.restSeconds }?.let { parts.add(trQuantity("%d second rest", it)) }
-    val kg = set.targetBand
+    val kg = PlanMath.targetKilograms(set, context.plan)
     val percent = set.targetPercentBand
     val anyPercent = PlanMath.targetPercent(set, context.plan)
     if (kg != null) {

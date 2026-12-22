@@ -17,6 +17,9 @@ import run.nuri.getagrip.engine.TargetBasis
 import run.nuri.getagrip.ui.units.WeightUnit
 import run.nuri.getagrip.ui.units.WeightUnits
 
+/// The whole routine has a target, which a set without its own follows.
+internal val SessionPlan.hasRoutineTarget: Boolean get() = targetBand != null || targetPercentBand != null
+
 /// The builder's non-drawing decisions, lifted out so each is JVM-testable. Each rule was paid
 /// for once on iOS and is easy to break: a stash outliving a Cancel returns as a ghost; a
 /// disabled Save with its reason a screen away is a dead control.
@@ -53,7 +56,7 @@ object BuilderDraft {
     /// and `RoutineDraft.normalized` demotes it again on Save.
     fun promotingUniformBand(draft: RoutineDraft): RoutineDraft {
         val sets = draft.plan.sets
-        if (draft.plan.targetPercentBand != null || draft.plan.targetBand != null) return draft
+        if (draft.plan.hasRoutineTarget) return draft
         val first = sets.firstOrNull() ?: return draft
         val kilograms = first.targetBand
         if (kilograms != null) {
@@ -85,8 +88,7 @@ object BuilderDraft {
     /// shares folded up to the Rhythm page.
     fun opening(draft: RoutineDraft): RoutineDraft = promotingUniformBand(editable(draft))
 
-    /// The Rhythm page's band, written: the routine takes it and every set's own target gives
-    /// way — one band for all sets.
+    /// The Rhythm page's band, written — null is None.
     fun withRoutineBand(draft: RoutineDraft, band: ClosedFloatingPointRange<Double>?): RoutineDraft =
         draft.copy(plan = draft.plan.copy(
             targetLoKg = null,
@@ -95,10 +97,10 @@ object BuilderDraft {
             targetHiPercent = band?.endInclusive,
             targetMaxSeconds = if (band == null) null else draft.plan.targetMaxSeconds,
             targetBasisRaw = if (band == null) null else draft.plan.targetBasisRaw,
-            sets = draft.plan.sets.map(::withoutTarget),
+            sets = setsUnder(draft.plan, cleared = band == null),
         ))
 
-    /// The same in kilograms: one typed load for all sets, which has no length and no basis.
+    /// The same in kilograms: one typed load, which has no length and no basis.
     fun withRoutineKilograms(draft: RoutineDraft, band: ClosedFloatingPointRange<Double>): RoutineDraft =
         draft.copy(plan = draft.plan.copy(
             targetLoKg = band.start,
@@ -107,8 +109,13 @@ object BuilderDraft {
             targetHiPercent = null,
             targetMaxSeconds = null,
             targetBasisRaw = null,
-            sets = draft.plan.sets.map(::withoutTarget),
+            sets = setsUnder(draft.plan),
         ))
+
+    /// The sets' own targets give way when the routine first takes one, or none at all.
+    /// Changing the routine's later leaves them: a set's own target outranks it.
+    private fun setsUnder(plan: SessionPlan, cleared: Boolean = false): List<SetPlan> =
+        if (cleared || !plan.hasRoutineTarget) plan.sets.map(::withoutTarget) else plan.sets
 
     private fun withoutTarget(set: SetPlan): SetPlan = set.copy(targetLoPercent = null, targetHiPercent = null,
         targetLoKg = null, targetHiKg = null, targetMaxSeconds = null, targetBasisRaw = null)

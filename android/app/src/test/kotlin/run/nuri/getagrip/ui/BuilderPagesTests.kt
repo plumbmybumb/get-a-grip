@@ -22,6 +22,7 @@ import run.nuri.getagrip.ui.builder.RoutineTargetKind
 import run.nuri.getagrip.ui.builder.SetRowContext
 import run.nuri.getagrip.ui.builder.inheritedTargetText
 import run.nuri.getagrip.ui.builder.loadText
+import run.nuri.getagrip.ui.builder.spokenOverride
 import run.nuri.getagrip.ui.builder.timingOverrideText
 import run.nuri.getagrip.ui.components.LadderMath
 import run.nuri.getagrip.ui.units.WeightUnit
@@ -193,12 +194,57 @@ class BuilderPagesTests {
         assertTrue(banded.plan.sets.none { it.hasTarget || it.hasPercentTarget })
         val cleared = BuilderDraft.withRoutineBand(banded, null)
         assertNull(cleared.plan.targetPercentBand)
-        val weight = BuilderDraft.withRoutineKilograms(
-            banded.copy(plan = banded.plan.copy(targetMaxSeconds = 10, targetBasisRaw = "max", sets = draft.plan.sets)),
-            10.0..15.0)
-        assertEquals(SessionPlan(name = draft.plan.name, sets = banded.plan.sets, targetLoKg = 10.0, targetHiKg = 15.0),
-            weight.plan)
+        assertEquals(draft.copy(plan = draft.plan.copy(sets = banded.plan.sets, targetLoKg = 10.0, targetHiKg = 15.0)),
+            BuilderDraft.withRoutineKilograms(draft, 10.0..15.0))
+    }
+
+    /// A set's own target outranks the routine's, so changing the routine's leaves it, whatever
+    /// the change is. Only None takes them all.
+    @Test fun changingTheRoutinesTargetKeepsASetsOwn() {
+        val sets = listOf(SetPlan(), SetPlan(targetLoKg = 5.0, targetHiKg = 6.0),
+            SetPlan(targetLoPercent = 0.8, targetHiPercent = 0.9, targetMaxSeconds = 10),
+            SetPlan(targetLoPercent = 0.7, targetHiPercent = 0.8, targetBasisRaw = "criticalForce"))
+        val percentage = targeted(SessionPlan(sets = sets, targetLoPercent = 0.2, targetHiPercent = 0.3, targetMaxSeconds = 7))
+        val weight = targeted(SessionPlan(sets = sets, targetLoKg = 10.0, targetHiKg = 15.0))
+        for (draft in listOf(percentage, weight)) {
+            for (changed in listOf(
+                BuilderDraft.withRoutineBand(draft, 0.4..0.6),
+                BuilderDraft.withRoutineKilograms(draft, 10.5..15.0),
+                BuilderDraft.withRoutineTargetKind(draft, RoutineTargetKind.PercentOfMax),
+                BuilderDraft.withRoutineTargetKind(draft, RoutineTargetKind.PercentOfCriticalForce),
+                BuilderDraft.withRoutineTargetKind(draft, RoutineTargetKind.Weight),
+            )) {
+                assertEquals(sets, changed.plan.sets)
+                assertEquals(1, listOfNotNull(changed.plan.targetBand, changed.plan.targetPercentBand).size)
+                // Saved, only the set that follows the routine takes the routine's.
+                val saved = changed.normalized.plan.sets
+                assertEquals(sets.drop(1), saved.drop(1))
+                assertEquals(changed.plan.targetBand, saved[0].targetBand)
+                assertEquals(changed.plan.targetPercentBand, saved[0].targetPercentBand)
+            }
+            val none = BuilderDraft.withRoutineTargetKind(draft, RoutineTargetKind.None).plan
+            assertEquals(sets.map { SetPlan(id = it.id, grip = it.grip) }, none.sets)
+            assertEquals(RoutineTargetKind.None, BuilderDraft.routineTargetKind(none))
+        }
+        // One kind for another leaves nothing of the first behind.
+        val kilograms = BuilderDraft.withRoutineKilograms(percentage, 10.0..15.0).plan
+        assertEquals(weight.plan, kilograms)
         assertNull(BuilderDraft.withRoutineBand(weight, 0.2..0.3).plan.targetBand)
+    }
+
+    /// The closed row shows the routine's kilograms, so it says them as it says a set's own.
+    @Test fun aSetSpeaksTheKilogramsItFollows() {
+        val plan = SessionPlan(targetLoKg = 10.0, targetHiKg = 15.0)
+        fun spoken(set: SetPlan, plan: SessionPlan = SessionPlan(), vary: Boolean = false) =
+            spokenOverride(set, SetRowContext.of(plan), percentBandsVary = vary)
+        val own = spoken(SetPlan(targetLoKg = 10.0, targetHiKg = 15.0))
+        assertEquals(", target 10.0 to 15.0 kilograms", own)
+        assertEquals(own, spoken(SetPlan(), plan))
+        // Its own still comes first, in either kind.
+        assertEquals(own, spoken(SetPlan(targetLoKg = 10.0, targetHiKg = 15.0), plan.copy(targetLoKg = 20.0, targetHiKg = 30.0)))
+        assertEquals(", target 40 to 60 percent of your max",
+            spoken(SetPlan(targetLoPercent = 0.4, targetHiPercent = 0.6), plan, vary = true))
+        assertEquals("", spoken(SetPlan()))
     }
 
     @Test fun customTimingSeedsFromTheRoutineAndOffFollowsItAgain() {

@@ -133,7 +133,7 @@ data class FineTuningValues(
     companion object {
         fun of(plan: SessionPlan): FineTuningValues =
             FineTuningValues(plan.thresholdKg, plan.targetBandGate, plan.leadInSeconds,
-                hasTarget = plan.targetBand != null || plan.targetPercentBand != null ||
+                hasTarget = plan.hasRoutineTarget ||
                     plan.sets.any { it.hasTarget || it.hasPercentTarget })
     }
 }
