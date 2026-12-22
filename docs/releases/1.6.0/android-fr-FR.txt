@@ -1,7 +1,8 @@
 • Repos par main : chaque main a son propre repos. Touche Repos entre tirages dans une routine.
-• Profils : entraîne d'autres personnes, chacune avec son historique.
-• Tes propres exercices : poignets, biceps… Touche Autre exercice… en choisissant une prise.
-• Gauche et droite côte à côte après une séance et dans le graphique des max.
+• Profils : d'autres personnes, chacune avec son historique.
+• Tes propres exercices : poignets, biceps (Autre exercice… parmi les prises).
+• Une cible en kg ou lb pour toute la routine.
+• Gauche et droite côte à côte, en séance et dans les max.
 • Sauvegarde : passe sur un autre appareil, iPhone compris.
 • La pause entre séries inclut le décompte.
 • Répétitions par série, vibrations désactivables.

@@ -1,7 +1,8 @@
 • Rest per hand: each hand rests on its own timer. In a routine, tap Rest between pulls.
 • Profiles: train and test other people, each with their own history.
 • Your own exercises: wrists, biceps, anything. Tap Other exercise… when you pick a grip.
-• Left and right side by side after a session and in the max chart.
+• One kg or lb target for a whole routine.
+• Left and right side by side in sessions and the max chart.
 • Backup: move your training to another device, iPhone too.
-• Set breaks now include the get-ready countdown.
-• Reps counted per set, and a vibration switch.
+• Set breaks include the get-ready countdown.
+• Reps per set, and a vibration switch.

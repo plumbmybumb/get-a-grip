@@ -1,6 +1,7 @@
 • Repos par main : chaque main a son propre repos, qui continue pendant que l'autre tire. Dans une routine qui alterne les mains, touche Repos entre tirages.
 • Profils : entraîne et teste d'autres personnes sur le même téléphone. Chacun a ses routines, son historique et ses max. Touche l'icône de profil dans Aujourd'hui.
 • Tes propres exercices : poignets, biceps, tout ce qui s'accroche au capteur, chacun avec son max et ses charges cibles. Touche Autre exercice… en choisissant une prise.
+• Charge cible en kg ou lb : une seule pour toute la routine, sur sa première page.
 • Gauche et droite côte à côte, après une séance et dans le graphique des max. Glisse le long du graphique pour lire une date.
 • Sauvegarde : passe ton entraînement sur un autre téléphone ou une tablette, iPhone ou Android. Réglages › Tes données.
 • La pause entre séries inclut maintenant le décompte : 60 s font vraiment 60 s, avec un seul décompte au lieu de deux.
