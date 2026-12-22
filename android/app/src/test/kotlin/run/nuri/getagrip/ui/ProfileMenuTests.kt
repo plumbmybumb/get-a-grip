@@ -45,6 +45,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -61,6 +62,8 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 import run.nuri.getagrip.FakeClock
 import run.nuri.getagrip.GetAGripApplication
 import run.nuri.getagrip.MainActivity
@@ -94,6 +97,7 @@ import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -233,6 +237,17 @@ class ProfileMenuTests {
             compose.mainClock.advanceTimeBy(100)
         }
 
+        fun canType(): Boolean = compose.runOnUiThread {
+            nodes().any { SemanticsProperties.EditableText in it.config && it.config.getOrNull(SemanticsProperties.Focused) == true }
+        }
+
+        /// What a phone does the moment a dialog is in front.
+        fun getTheFocus() = compose.runOnUiThread {
+            ReflectionHelpers.callInstanceMethod<Unit>(
+                ReflectionHelpers.callInstanceMethod<Any>(window(), "getViewRootImpl"), "windowFocusChanged",
+                ClassParameter.from(Boolean::class.javaPrimitiveType!!, true))
+        }
+
         fun tapSave() = compose.runOnUiThread { assertNotNull(save().config[SemanticsActions.OnClick].action)() }
     }
 
@@ -358,6 +373,15 @@ class ProfileMenuTests {
         openMenu()
         row("Nour").assertIsSelected()
         row("Delete").assertDoesNotExist()
+    }
+
+    @Test fun aNameCanBeTypedAtOnce() {
+        launch()
+        nameDialog("Add a profile").run {
+            assertFalse(canType())
+            getTheFocus()
+            runUntil { canType() }
+        }
     }
 
     @Test fun deletingFromTheMenuCanBeSteppedBackFrom() {
@@ -642,6 +666,31 @@ class ProfileMenuTests {
         assertEquals(alex, application.profiles.active.id)
         compose.onNodeWithContentDescription("Export for analysis").assertExists()
         somethingElseHasTheFocus(false)
+        settleOn(ProfileID.own)
+    }
+
+    /// Between a sheet that is gone and the builder it opens there is a read, with nothing up.
+    @Test fun aReminderDoesNotLoseARoutineOnItsWayToTheBuilder() {
+        alexWasTraining()
+        val url = assertNotNull(RoutineShare.url(RoutineDraft.blank("Shared").copy(
+            plan = SessionPlan(name = "Shared", sets = listOf(SetPlan(repsPerSide = 5))))))
+        launch(Intent(Intent.ACTION_VIEW, Uri.parse(url), application, MainActivity::class.java)) {
+            count("Shared routine") > 0
+        }
+        somethingElseHasTheFocus(true)
+        tapAReminder()
+        val disk = CompletableDeferred<Unit>()
+        application.storeScope.launch { application.profiles.active.gateway.write { disk.await() } }
+        compose.onNodeWithTag("import.edit").performSemanticsAction(SemanticsActions.OnClick)
+        somethingElseHasTheFocus(false)
+        assertNull(presentation().building)
+        assertEquals(alex, application.profiles.active.id)
+
+        disk.complete(Unit)
+        settle { presentation().building != null }
+        assertEquals("Shared", assertIs<BuilderMode.Importing>(presentation().building).draft.plan.name)
+        assertEquals(alex, application.profiles.active.id)
+        compose.runOnIdle { presentation().building = null }
         settleOn(ProfileID.own)
     }
 

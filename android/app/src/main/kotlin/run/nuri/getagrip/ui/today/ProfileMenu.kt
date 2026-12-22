@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
@@ -192,11 +193,14 @@ private fun ProfileNameDialog(
         }
     }
 
-    LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(title) },
         text = {
+            // Asked in here, once this window has the focus: from outside, the field is not
+            // there yet, and before it, no keyboard comes up.
+            val window = LocalWindowInfo.current
+            LaunchedEffect(window.isWindowFocused) { if (window.isWindowFocused) focus.requestFocus() }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
