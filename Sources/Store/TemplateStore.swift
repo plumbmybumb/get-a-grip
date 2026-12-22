@@ -543,7 +543,8 @@ final class TemplateStore {
         }
     }
 
-    /// Newest-EDITED routine first: "recent" means "recently in a routine".
+    /// Newest-EDITED routine first: "recent" means "recently in a routine". Empty without one,
+    /// and then the rows that offer these are not drawn.
     private static func recentGrips(in routines: [SessionTemplate]) -> [GripSpec] {
         var grips: [GripSpec] = []
         var seen: Set<String> = []
@@ -554,22 +555,8 @@ final class TemplateStore {
                 if grips.count >= recentGripLimit { break outer }
             }
         }
-        // With no history the RECENT rail would be empty on the screen where it helps
-        // most — a blank routine. The seed palette is the common no-hang vocabulary, so
-        // the rail is a shortcut from the first tap.
-        return grips.isEmpty ? seedGrips : grips
+        return grips
     }
-
-    /// Ordered widest-and-fullest first: the grips a beginner should reach for before
-    /// the two-finger and full-crimp ones further down.
-    private static let seedGrips: [GripSpec] = [
-        GripSpec(edgeMM: 20, fingers: .four, position: .halfCrimp),
-        GripSpec(edgeMM: 20, fingers: .frontThree, position: .halfCrimp),
-        GripSpec(edgeMM: 20, fingers: .four, position: .openHand),
-        GripSpec(edgeMM: 20, fingers: .frontTwo, position: .openHand),
-        GripSpec(edgeMM: 20, fingers: .middleTwo, position: .openHand),
-        GripSpec(edgeMM: 20, fingers: .four, position: .fullCrimp),
-    ]
 
     /// Newest per GRIP **AND HAND** — see `MaxRecord.maxKey`.
     private static func newestPerGrip(_ records: [MaxRecord]) -> [String: MaxRecord] {

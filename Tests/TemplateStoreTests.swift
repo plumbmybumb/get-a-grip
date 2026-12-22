@@ -1158,16 +1158,11 @@ final class TemplateStoreTests: XCTestCase {
         XCTAssertEqual(Set(w.store.recentGrips.map(\.key)).count, 6)
     }
 
-    /// The RECENT rail must never be blank on a first build — an empty rail on the
-    /// very first set row is a dead end where the fastest path should be.
-    func testRecentGripsFallBackToASeedPaletteWhenThereIsNoHistory() throws {
+    /// "From your routines" offers only what a routine holds: nothing before the first one.
+    func testThereAreNoRecentGripsWithoutARoutine() throws {
         let w = try makeWorld()
         XCTAssertEqual(routines(w).count, 0)
-
-        let seeded = w.store.recentGrips
-        XCTAssertFalse(seeded.isEmpty)
-        XCTAssertLessThanOrEqual(seeded.count, 6)
-        XCTAssertEqual(Set(seeded.map(\.key)).count, seeded.count)
+        XCTAssertTrue(w.store.recentGrips.isEmpty)
     }
 
     // MARK: - Maxes
