@@ -94,7 +94,11 @@ final class WhatsNewUITests: XCTestCase {
         waitForNews(in: app)
         device.orientation = .landscapeLeft
         sleep(2)
-        attachScreenshot(app, name: "whats-new-sideways")
+        // The whole screen: a turned app's own picture comes back cropped.
+        let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screen.name = "whats-new-sideways"
+        screen.lifetime = .keepAlways
+        add(screen)
         XCTAssertTrue(title(in: app).exists)
         XCTAssertTrue(button(in: app).isHittable)
         button(in: app).tap()
