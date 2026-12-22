@@ -59,8 +59,12 @@ struct RunnerView: View {
     @State private var hasIsland = false
     /// The hand hangs off the island only while the island is at the TOP of the screen:
     /// on its side (compact height) the cutout is beside the content, and the panel
-    /// draws the grip's own glyph instead.
-    private var islandHandShown: Bool { hasIsland && verticalSizeClass != .compact }
+    /// draws the grip's own glyph instead. A routine that rests after both hands draws both
+    /// of them in the panel, where a third one overhead only repeated the grip (Nuri,
+    /// 2026-12-22), so there the panel moves up into its place.
+    private var islandHandShown: Bool {
+        hasIsland && verticalSizeClass != .compact && session?.snapshot.showsTwoHands != true
+    }
     /// The panel on a phone on its side (compact height, below the accessibility sizes,
     /// which keep the scrolling stack): the grip glyph beside its name and the identity
     /// block a little tighter, so panel and dock FIT the ~420 pt height without scrolling.
@@ -70,12 +74,7 @@ struct RunnerView: View {
     private static let sidewaysGlyphScale: CGFloat = 0.7
     private static let sidewaysIdentitySpacing: CGFloat = 8
     /// Where a routine that rests after both hands draws them — see `TwoHandsPlacement`.
-    /// Accessibility sizes keep them on a row of their own: beside a word that large they
-    /// would squeeze it to one letter a line.
-    private var twoHandsPlacement: TwoHandsPlacement {
-        if sidewaysPanel { return .besideWord }
-        return islandHandShown && !typeSize.isAccessibilitySize ? .underIsland : .top
-    }
+    private var twoHandsPlacement: TwoHandsPlacement { sidewaysPanel ? .besideWord : .top }
     @State private var gripEmphasis = false
     @State private var gripBorderOpacity = 0.0
     @State private var emphasizedGripID: String?

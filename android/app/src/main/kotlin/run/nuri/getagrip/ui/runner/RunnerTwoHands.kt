@@ -5,12 +5,15 @@ package run.nuri.getagrip.ui.runner
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
@@ -48,12 +51,12 @@ import run.nuri.getagrip.engine.FingerSet
 import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.Side
-import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.runner.RestFocusPresentation
 import run.nuri.getagrip.runner.RunnerSession
 import run.nuri.getagrip.runner.RunnerSnapshot
 import run.nuri.getagrip.ui.components.PalmGeometry
 import run.nuri.getagrip.ui.components.PullHandle
+import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.GripPalette
 import run.nuri.getagrip.ui.theme.LocalGripPalette
 import run.nuri.getagrip.ui.theme.armedText
@@ -63,17 +66,17 @@ import run.nuri.getagrip.ui.units.WeightUnits
 // lets go and refills as it rests, so which one is ready is seen before anything is read. The
 // word says what to do, and no number is spent on a hand.
 //
-// Pulling: a small hand either side of the word. Every gap and every count-in: two large ones
-// under it. No gauge, or a phone on its side: the small pair, always. The hand under the camera
-// stays what it is in every other routine — one hand, and it never fills.
+// The pair stands at the panel's top, in one place all session, and no hand hangs under the
+// camera. No gauge, or a phone on its side: a small hand either side of the words.
 
 /// `PalmHand`'s own finger, at the sizes this screen draws it.
-private val LARGE_FINGER = PalmGeometry.BAR_WIDTH.dp
-private val SMALL_FINGER = LARGE_FINGER * 0.5f
-private val DIAL_FINGER = LARGE_FINGER * 0.64f
+private val PALM_FINGER = PalmGeometry.BAR_WIDTH.dp
+private val TOP_FINGER = PALM_FINGER * 0.9f
+private val SMALL_FINGER = PALM_FINGER * 0.5f
+private val DIAL_FINGER = PALM_FINGER * 0.64f
 
-/// Two half-widths of this put the large pair as far apart as they read as one drawing.
-private val LARGE_PAIR_MAX_WIDTH = 328.dp
+/// Two half-widths of this put the pair as far apart as they read as one drawing.
+private val PAIR_MAX_WIDTH = 328.dp
 
 /// A phone on its side, or a window too short for its text: a rest card of its own would leave
 /// the countdown no room under it. There the pulling card stays in every phase, with the seconds
@@ -92,7 +95,19 @@ internal fun isShortWindow(): Boolean {
 @Composable
 private fun linesFor(word: String): Int = if (LocalDensity.current.fontScale >= 1.5f && ' ' in word) 2 else 1
 
-/// The pulling card's word between the two hands.
+/// Both hands at the top of the panel, in every phase. Their names stand under them at rest,
+/// and carry the sentence a screen reader hears.
+@Composable
+internal fun TwoHandsPair(session: RunnerSession, snapshot: RunnerSnapshot, tint: Color) {
+    Row(Modifier.widthIn(max = PAIR_MAX_WIDTH).fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)
+        .testTag("runner.twoHands.top").clearAndSetSemantics {}) {
+        for (side in listOf(Side.left, Side.right)) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            LiveHand(session, snapshot, side, tint, TOP_FINGER)
+        }
+    }
+}
+
+/// Short of height: the pulling card's word between the two hands.
 @Composable
 internal fun TwoHandsWord(session: RunnerSession, snapshot: RunnerSnapshot, tint: Color, isConnected: Boolean) {
     Row(
@@ -145,15 +160,13 @@ internal fun TwoHandsGripRow(session: RunnerSession, snapshot: RunnerSnapshot, t
     }
 }
 
-/// The rest card: the word, the two hands with whose turn it is, then the grip about to be
+/// The rest card, under the two hands: whose turn it is, the word, then the grip about to be
 /// pulled and its target.
 ///
 /// `RestFocusHeaderFrame` gives it exactly the pulling card's height, so nothing under it moves.
-/// The words take what they need and the hands take the rest, up to their full size. At large
-/// text it stands alone and scrolls: the routine's pills and counts come back inside it.
+/// At large text it stands alone and scrolls: the routine's pills and counts come back inside it.
 @Composable
 internal fun TwoHandsRestCard(
-    session: RunnerSession,
     snapshot: RunnerSnapshot,
     tint: Color,
     isConnected: Boolean,
@@ -165,23 +178,22 @@ internal fun TwoHandsRestCard(
         Modifier.fillMaxWidth().then(if (largeText) Modifier else Modifier.fillMaxSize())
             .testTag("runner.twoHandsRest"),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Top),
     ) {
+        val next = nextHandText(snapshot)
+        Row(
+            Modifier.widthIn(max = PAIR_MAX_WIDTH).fillMaxWidth().testTag("runner.twoHands.next")
+                .clearAndSetSemantics { if (next != null) contentDescription = next },
+        ) {
+            HandName(Side.left, snapshot, Modifier.weight(1f))
+            HandName(Side.right, snapshot, Modifier.weight(1f))
+        }
+        if (!largeText) Spacer(Modifier.height(4.dp))
         val word = promptText(snapshot, timerOnly = false, isConnected = isConnected)
         // The hands' own sentence carries the hand, so the word is spoken alone. One line at any
         // size: the countdown under the card needs the room of a second.
         Prompt(snapshot, tint, timerOnly = false, isConnected = isConnected, minFontSize = 12.sp,
             reservesTwoLines = false, spoken = word)
-        val next = nextHandText(snapshot)
-        Row(
-            Modifier.widthIn(max = LARGE_PAIR_MAX_WIDTH).fillMaxWidth()
-                .then(if (largeText) Modifier else Modifier.weight(1f, fill = false))
-                .testTag("runner.twoHands.large")
-                .clearAndSetSemantics { if (next != null) contentDescription = next },
-        ) {
-            LabelledHand(session, snapshot, Side.left, tint, Modifier.weight(1f))
-            LabelledHand(session, snapshot, Side.right, tint, Modifier.weight(1f))
-        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             snapshot.grip?.let { grip ->
                 val changes = snapshot.gripChangesNext || snapshot.newGripID != null
@@ -208,24 +220,18 @@ internal fun TwoHandsRestCard(
 }
 
 @Composable
-private fun LabelledHand(session: RunnerSession, snapshot: RunnerSnapshot, side: Side, tint: Color, modifier: Modifier) {
+private fun HandName(side: Side, snapshot: RunnerSnapshot, modifier: Modifier) {
     val palette = LocalGripPalette.current
-    val largeText = LocalDensity.current.fontScale >= 1.5f
     val isNext = side == snapshot.side
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        LiveHand(session, snapshot, side, tint, LARGE_FINGER,
-            if (largeText) Modifier else Modifier.weight(1f, fill = false))
-        BasicText(
-            handLabel(side, isNext),
-            style = MaterialTheme.typography.titleSmall.copy(textAlign = TextAlign.Center,
-                fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium,
-                color = if (isNext) palette.inkPrimary else palette.inkSecondary),
-            // One line, so both hands stand at the same height.
-            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 15.sp),
-            maxLines = 1,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    BasicText(
+        handLabel(side, isNext),
+        style = MaterialTheme.typography.titleSmall.copy(textAlign = TextAlign.Center,
+            fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium,
+            color = if (isNext) palette.inkPrimary else palette.inkSecondary),
+        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 15.sp),
+        maxLines = 1,
+        modifier = modifier,
+    )
 }
 
 internal fun handLabel(side: Side, isNext: Boolean): String = L10n.tr(when {
@@ -251,8 +257,8 @@ private fun LiveHand(
         side = side,
         tint = handTint(snapshot, side, tint, LocalGripPalette.current),
         finger = finger,
-        // Both make room for a thumb when either has one, or the two hands would not line up.
-        reservesThumb = left.fingers.hasThumb || right.fingers.hasThumb,
+        // Room for a thumb all session once any set pinches, so nothing moves when the grip changes.
+        reservesThumb = remember(session) { session.plan.sets.any { it.grip.fingers.hasThumb } },
         modifier = modifier,
     ) { if (side == Side.left) session.leftRecovery else session.rightRecovery }
 }

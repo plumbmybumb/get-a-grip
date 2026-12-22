@@ -129,6 +129,7 @@ import run.nuri.getagrip.ui.components.phaseWash
 import run.nuri.getagrip.ui.components.rememberStageGeometry
 import run.nuri.getagrip.ui.components.ForceTraceView
 import run.nuri.getagrip.ui.components.HoldToEndButton
+import run.nuri.getagrip.ui.components.cameraClearance
 import run.nuri.getagrip.ui.components.cameraHandOffset
 import run.nuri.getagrip.ui.components.PalmGeometry
 import run.nuri.getagrip.ui.components.PalmHand
@@ -220,23 +221,30 @@ fun RunnerHost(
             // Place the fingers below a typical centred camera, without drawing a notch.
             // The root reaches the physical top edge; PalmGeometry reserves the camera gap.
             val snapshot = session.snapshot
-            val grip = snapshot.grip
-            if (grip != null) {
-                PalmHand(
-                    grip = grip,
-                    newGripID = snapshot.newGripID,
-                    holdsGripCueForRest = snapshot.gripChangesNext,
-                    side = snapshot.side ?: Side.both,
-                    // Dimmed while resting: this is what's COMING, not "pull this now".
-                    isActive = !isResting(snapshot),
-                    restFocus = !timerOnly && snapshot.showsRestFocus,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-            }
+            CameraHand(snapshot, timerOnly, Modifier.align(Alignment.TopCenter))
             RunnerScreenBorder(runnerBorderCue(snapshot, timerOnly,
                 device.state.isConnected && device.isStreaming && device.isSignalFresh), Modifier.matchParentSize())
         }
     }
+}
+
+/// The hand under the camera. A routine that rests after both hands draws both of them in the
+/// panel, where a third one overhead only repeated the grip (Nuri, 2026-12-22), so there the
+/// panel moves up into its place.
+@Composable
+internal fun CameraHand(snapshot: RunnerSnapshot, timerOnly: Boolean, modifier: Modifier = Modifier) {
+    val grip = snapshot.grip ?: return
+    if (snapshot.showsBothHands) return
+    PalmHand(
+        grip = grip,
+        newGripID = snapshot.newGripID,
+        holdsGripCueForRest = snapshot.gripChangesNext,
+        side = snapshot.side ?: Side.both,
+        // Dimmed while resting: this is what's COMING, not "pull this now".
+        isActive = !isResting(snapshot),
+        restFocus = !timerOnly && snapshot.showsRestFocus,
+        modifier = modifier,
+    )
 }
 
 /// Portrait, behind the cutout, no status bar — all three restored when the session ends.
@@ -375,7 +383,8 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
                 // The longest finger grows 9.5dp during its cue. Fourteen dp clears that
                 // expansion; the remaining space belongs to the graph, not an empty header.
                 .padding(
-                    top = PalmGeometry.TOTAL_HEIGHT.dp + cameraHandOffset() + if (timerOnly) 22.dp else 14.dp,
+                    top = if (snapshot.showsBothHands) cameraClearance()
+                        else PalmGeometry.TOTAL_HEIGHT.dp + cameraHandOffset() + if (timerOnly) 22.dp else 14.dp,
                     bottom = if (timerOnly) Metrics.spacing else 8.dp,
                 ),
             // Tight around the open graph: the trace carries its own top and bottom inset, so the
@@ -835,7 +844,8 @@ private fun RunnerPanelHeader(
 ) {
     val palette = LocalGripPalette.current
     val bothHands = snapshot.showsBothHands
-    val focused = snapshot.showsRestFocus && !isShortWindow()
+    val short = isShortWindow()
+    val focused = snapshot.showsRestFocus && !short
     // `results` changes only when the recorded count does, so the snapshot keys the model.
     val model = remember(snapshot.completedRepCount, session) {
         SessionProgressModel.of(session.runner.slots, session.runner.results)
@@ -845,24 +855,27 @@ private fun RunnerPanelHeader(
         // the summary's own compact counts — re-stacking the full labels row there cost 55 pt
         // at AX3 on iOS.
         val routineRow = @Composable { RoutinePills(model, currentTint = tint) }
-        if (bothHands) TwoHandsRestCard(session, snapshot, tint, isConnected, routineRow)
-        else RunnerRestFocus(snapshot, routineRow)
+        if (bothHands) Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            TwoHandsPair(session, snapshot, tint)
+            TwoHandsRestCard(snapshot, tint, isConnected, routineRow)
+        } else RunnerRestFocus(snapshot, routineRow)
         return
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (bothHands && !short) TwoHandsPair(session, snapshot, tint)
         RestFocusHeaderFrame(
             focused = focused,
             liveHeader = {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     GripNameRow(snapshot, palette, timerOnly = false)
-                    if (bothHands) TwoHandsWord(session, snapshot, tint, isConnected)
+                    if (bothHands && short) TwoHandsWord(session, snapshot, tint, isConnected)
                     else Prompt(snapshot, tint, timerOnly, isConnected)
                     Hero(session, snapshot, palette, timerOnly, measureOnly = focused)
                 }
             },
             restHeader = {
-                if (bothHands) TwoHandsRestCard(session, snapshot, tint, isConnected) else RunnerRestFocus(snapshot)
+                if (bothHands) TwoHandsRestCard(snapshot, tint, isConnected) else RunnerRestFocus(snapshot)
             },
         )
         Spacer(Modifier.height(8.dp))
@@ -1571,12 +1584,7 @@ internal fun DebugRunnerPreview(onDone: () -> Unit) {
         Box(Modifier.fillMaxSize()) {
             RunnerLive(session, timerOnly = timerOnly)
             val snapshot = session.snapshot
-            snapshot.grip?.let { grip ->
-                PalmHand(grip = grip, side = snapshot.side ?: Side.both,
-                    newGripID = snapshot.newGripID, holdsGripCueForRest = snapshot.gripChangesNext,
-                    restFocus = snapshot.showsRestFocus,
-                    isActive = !isResting(snapshot), modifier = Modifier.align(Alignment.TopCenter))
-            }
+            CameraHand(snapshot, timerOnly, Modifier.align(Alignment.TopCenter))
             RunnerScreenBorder(runnerBorderCue(snapshot, timerOnly,
                 device.state.isConnected && device.isStreaming && device.isSignalFresh), Modifier.matchParentSize())
         }
@@ -1618,15 +1626,7 @@ private fun PreviewRunner(dark: Boolean, timerOnly: Boolean, drive: (RunnerSessi
             }
             Box(Modifier.fillMaxSize().background(LocalGripPalette.current.field)) {
                 RunnerLive(session, timerOnly)
-                session.snapshot.grip?.let { grip ->
-                    PalmHand(
-                        grip = grip,
-                        side = session.snapshot.side ?: Side.both,
-                        isActive = !isResting(session.snapshot),
-                        restFocus = !timerOnly && session.snapshot.showsRestFocus,
-                        modifier = Modifier.align(Alignment.TopCenter),
-                    )
-                }
+                CameraHand(session.snapshot, timerOnly, Modifier.align(Alignment.TopCenter))
                 RunnerScreenBorder(runnerBorderCue(session.snapshot, timerOnly,
                     store.state.isConnected && store.isStreaming && store.isSignalFresh), Modifier.matchParentSize())
             }

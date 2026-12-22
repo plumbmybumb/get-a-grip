@@ -143,13 +143,13 @@ final class RestFocusUITests: XCTestCase {
         let graph = element("runner.graph", in: app)
         waitFor(graph, NSPredicate { subject, _ in
             guard let element = subject as? XCUIElement else { return false }
-            let frame = element.frame
-            return frame.minY < graphFrame.minY - 4 && abs(frame.maxY - graphFrame.maxY) < 2
+            return element.frame.minY < graphFrame.minY - 4
         }, timeout: 3)
         let restored = graph.frame
         XCTAssertLessThan(restored.minY, graphFrame.minY - 4,
                           "The panel must slide back up once the enlarged hand has gone")
-        XCTAssertEqual(restored.maxY, graphFrame.maxY, accuracy: 2, "Live graph after grip change")
+        // Its bottom is the controls' top, checked below: during a rest this element also holds
+        // the countdown, whose frame reaches a few points past the graph.
         XCTAssertEqual(restored.minX, graphFrame.minX, accuracy: 2, "Live graph after grip change")
         XCTAssertEqual(restored.width, graphFrame.width, accuracy: 2, "Live graph after grip change")
         assertSameFrame(app.buttons["runner.pause"].frame, pauseFrame, name: "Pause")

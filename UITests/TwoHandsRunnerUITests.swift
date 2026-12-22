@@ -81,6 +81,8 @@ final class TwoHandsRunnerUITests: XCTestCase {
         XCTAssertTrue(prompt.waitForExistence(timeout: 5))
         XCTAssertTrue(prompt.label.contains("RIGHT"), prompt.label)
         XCTAssertTrue(element("runner.counters", in: app).label.contains("rep 3 of 6"))
+        // Both hands are in the panel, so none hangs over it and it starts under the camera.
+        XCTAssertLessThan(element("runner.panel", in: app).frame.minY, 90)
     }
 
     /// Until the gauge answers, SET and REP both stand on the first pull, in figures and in words.

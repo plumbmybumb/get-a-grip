@@ -12,9 +12,7 @@ import SwiftUI
 
 /// Where the two hands go in the panel.
 enum TwoHandsPlacement {
-    /// Under a Dynamic Island: small beside the word while pulling, large under it at rest.
-    case underIsland
-    /// Nothing hangs above the panel, so the pair stands at its top, in one place all session.
+    /// The pair stands at the panel's top, in one place all session.
     case top
     /// A phone on its side has no height to spare: small, beside the word, in every phase.
     case besideWord
@@ -111,13 +109,13 @@ private struct DigitsLevel: Shape {
 struct RecoveringHand: View {
     /// Finger width and gap before scaling. The bar's length is `HandGeometry`'s.
     enum Size {
-        case small, timer, top, large
+        case small, timer, top
 
         var dot: CGFloat {
-            switch self { case .small: 12; case .timer: 14; case .top: 20; case .large: 22 }
+            switch self { case .small: 12; case .timer: 14; case .top: 20 }
         }
         var gap: CGFloat {
-            switch self { case .small: 3; case .timer: 5; case .top, .large: 7 }
+            switch self { case .small: 3; case .timer: 5; case .top: 7 }
         }
     }
 
@@ -209,13 +207,6 @@ struct TwoHandsRestSummary: View {
     var body: some View {
         VStack(spacing: 6 * scale) {
             switch placement {
-            case .underIsland:
-                wordText
-                VStack(spacing: 4 * scale) {
-                    hands.pair(size: .large, scale: scale)
-                    names
-                }
-                .modifier(NextHand(snapshot: snapshot))
             case .top:
                 // The hands themselves stand above, where they stay while pulling.
                 names.modifier(NextHand(snapshot: snapshot))

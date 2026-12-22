@@ -58,9 +58,9 @@ import run.nuri.getagrip.runner.RunnerSession
 import run.nuri.getagrip.store.DeviceStore
 import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.ui.components.PalmGeometry
-import run.nuri.getagrip.ui.components.PalmHand
 import run.nuri.getagrip.ui.components.PullHandle
 import run.nuri.getagrip.ui.l10n.tr
+import run.nuri.getagrip.ui.runner.CameraHand
 import run.nuri.getagrip.ui.runner.RunnerLive
 import run.nuri.getagrip.ui.runner.RunnerScreenBorder
 import run.nuri.getagrip.ui.runner.RunnerTint
@@ -214,11 +214,16 @@ class TwoHandsRunnerTests {
                 compose.waitForIdle()
                 val large = card && stacked
                 compose.onAllNodesWithTag("runner.twoHandsRest").assertCountEquals(if (large) 1 else 0)
-                compose.onAllNodesWithTag("runner.twoHands.small").assertCountEquals(if (large) 0 else 1)
-                val inCard = hasAnyAncestor(hasTestTag(if (large) "runner.twoHandsRest" else "runner.twoHands.small"))
+                compose.onAllNodesWithTag("runner.twoHands.small").assertCountEquals(if (stacked) 0 else 1)
+                compose.onAllNodesWithTag("runner.twoHands.top").assertCountEquals(if (stacked) 1 else 0)
+                val inCard = hasAnyAncestor(hasTestTag(when {
+                    large -> "runner.twoHandsRest"
+                    stacked -> "runner.panel"
+                    else -> "runner.twoHands.small"
+                }))
                 compose.onNode(hasText(tr(word)) and inCard, useUnmergedTree = true).assertIsDisplayed()
                 if (large) {
-                    compose.onNodeWithTag("runner.twoHands.large").assertContentDescriptionEquals(tr(nextHand!!))
+                    compose.onNodeWithTag("runner.twoHands.next").assertContentDescriptionEquals(tr(nextHand!!))
                     val grip = h.session.snapshot.grip!!
                     compose.onNodeWithTag("runner.restFocus.grip").assertTextEquals(grip.line)
                     compose.onNodeWithTag("runner.restFocus.target").assertExists()
@@ -231,7 +236,7 @@ class TwoHandsRunnerTests {
                 // A level is something to see, never something to read out.
                 compose.onAllNodes(hasContentDescription("%", substring = true)).assertCountEquals(0)
                 assertWordsFit("runner.panel")
-                if (fontScale < 1.5f) places[step] = listOf("runner.panel", "runner.timeBar", "runner-counters", "runner-plot")
+                if (fontScale < 1.5f) places[step] = (listOf("runner.panel", "runner.timeBar", "runner-counters", "runner-plot") + if (stacked) listOf("runner.twoHands.top") else emptyList())
                     .map { compose.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
                 capture("$name-$step")
             }
@@ -344,12 +349,12 @@ class TwoHandsRunnerTests {
             val tint = LightPalette.armed
             assertEquals(tint, handTint(h.session.snapshot, Side.left, tint, LightPalette))
             assertEquals(LightPalette.calm, handTint(h.session.snapshot, Side.right, tint, LightPalette))
-            compose.onNode(hasText("LET GO") and hasAnyAncestor(hasTestTag("runner.twoHands.small")),
+            compose.onNode(hasText("LET GO") and hasAnyAncestor(hasTestTag("runner.panel")),
                 useUnmergedTree = true).assertExists()
         }
     }
 
-    /// A resting hand fills on screen, from the bottom, while the hand under the camera does not.
+    /// A resting hand fills on screen, from the bottom.
     @Test fun aRestingHandFillsFromTheBottom() {
         TwoHandsSession().use { h ->
             show(h)
@@ -365,9 +370,9 @@ class TwoHandsRunnerTests {
         }
     }
 
-    /// The fill's own colour inside the left large hand, as (x, y).
+    /// The fill's own colour inside the left hand, as (x, y).
     private fun steel(): List<Pair<Int, Int>> {
-        val image = compose.onNodeWithTag("runner.twoHands.large").captureToImage().asAndroidBitmap()
+        val image = compose.onNodeWithTag("runner.twoHands.top").captureToImage().asAndroidBitmap()
         val fill = LightPalette.calm.toArgb()
         return (0 until image.width / 2 step 2).flatMap { x -> (0 until image.height).map { x to it } }
             .filter { (x, y) -> image.getPixel(x, y) == fill }
@@ -508,14 +513,7 @@ class TwoHandsRunnerTests {
                     Box(Modifier.fillMaxSize().background(LocalGripPalette.current.field)) {
                         RunnerLive(h.session, timerOnly = h.session.timerOnly)
                         val snapshot = h.session.snapshot
-                        val running = (snapshot.phase as? RunnerPhase.Paused)?.before ?: snapshot.phase
-                        snapshot.grip?.let { grip ->
-                            PalmHand(grip = grip, newGripID = snapshot.newGripID,
-                                holdsGripCueForRest = snapshot.gripChangesNext, side = snapshot.side ?: Side.both,
-                                isActive = running !is RunnerPhase.Resting,
-                                restFocus = !h.session.timerOnly && snapshot.showsRestFocus,
-                                modifier = Modifier.align(Alignment.TopCenter))
-                        }
+                        CameraHand(snapshot, h.session.timerOnly, Modifier.align(Alignment.TopCenter))
                         RunnerScreenBorder(runnerBorderCue(snapshot, h.session.timerOnly, true), Modifier.matchParentSize())
                     }
                 }

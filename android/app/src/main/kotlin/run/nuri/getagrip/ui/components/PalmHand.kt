@@ -52,6 +52,10 @@ import run.nuri.getagrip.ui.theme.rememberReduceMotion
 @Composable
 fun cameraHandOffset(): Dp = PalmGeometry.additionalTopInsetDp(cutoutBottomDp()).dp
 
+/// Where the panel starts when no hand hangs over it: clear of the camera.
+@Composable
+internal fun cameraClearance(): Dp = maxOf(12f, cutoutBottomDp() + 8f).dp
+
 /// Where an exercise's handle starts, below `cameraHandOffset`.
 @Composable
 internal fun handleTop(): Dp = PalmGeometry.handleTopDp(cutoutBottomDp()).dp
