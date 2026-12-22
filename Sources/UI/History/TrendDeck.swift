@@ -230,24 +230,34 @@ struct TrendDeck: View, Equatable {
         }
     }
 
+    private struct Plotted {
+        let session: Int
+        let load: Double
+    }
+
     private func chart(_ series: [TrendModel.Point], value: KeyPath<TrendModel.Point, Double>,
                        spoken: String) -> some View {
         // Sessions, evenly spaced: a break from training is not drawn as a gap. Dates still
         // label the axis, at a few sessions along it.
         let ticks = TrendModel.sessionTicks(count: series.count, desired: narrowChart ? 3 : 4)
-        return Chart(Array(series.enumerated()), id: \.element.id) { index, point in
+        let points = series.enumerated().map {
+            Plotted(session: $0, load: weightUnit.fromKg($1[keyPath: value]))
+        }
+        // PLOTS, not three marks per session: those cost the main thread twice as much every
+        // time this screen came back, and seconds of it with four thousand sessions.
+        return Chart {
             // The runner's brush: bleu 0.28 → 0.02 under the curve (ForceTraceView),
             // since this is the same measured kilograms. A naked hairline read as a
             // second, thinner instrument.
-            AreaMark(x: .value("Session", index), y: .value("Load", weightUnit.fromKg(point[keyPath: value])))
+            AreaPlot(points, x: .value("Session", \.session), y: .value("Load", \.load))
                 .interpolationMethod(.monotone)
                 .foregroundStyle(LinearGradient(
                     colors: [Accent.bleu.opacity(0.28), Accent.bleu.opacity(0.02)],
                     startPoint: .top, endPoint: .bottom))
-            LineMark(x: .value("Session", index), y: .value("Load", weightUnit.fromKg(point[keyPath: value])))
+            LinePlot(points, x: .value("Session", \.session), y: .value("Load", \.load))
                 .interpolationMethod(.monotone)
                 .foregroundStyle(Accent.bleu)
-            PointMark(x: .value("Session", index), y: .value("Load", weightUnit.fromKg(point[keyPath: value])))
+            PointPlot(points, x: .value("Session", \.session), y: .value("Load", \.load))
                 .foregroundStyle(Accent.bleu)
                 .symbolSize(28)
         }
