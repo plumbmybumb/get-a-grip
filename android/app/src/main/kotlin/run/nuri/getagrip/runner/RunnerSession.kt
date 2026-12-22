@@ -717,6 +717,9 @@ class RunnerSession(
                 phase is RunnerPhase.Working ||
                     phase is RunnerPhase.Paused && phase.before is RunnerPhase.Working ->
                     ceil(holdRemaining).toInt()
+                // The hold is done: its whole length beside LET GO asked for it again.
+                phase is RunnerPhase.Releasing ||
+                    phase is RunnerPhase.Paused && phase.before is RunnerPhase.Releasing -> 0
                 else -> slot.holdSeconds
             }
         }

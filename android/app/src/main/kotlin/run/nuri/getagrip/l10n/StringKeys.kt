@@ -806,7 +806,7 @@ private fun string_keysChunk5(into: MutableMap<String, Int>) {
     into["Log a climb or hangs without the gauge"] = R.string.s_log_a_climb_or_hangs_without_the_gauge
     into["Log a session"] = R.string.s_log_a_session
     into["Looking up this Dyno's calibration…"] = R.string.s_looking_up_this_dyno_s_calibration
-    into["Lost the gauge"] = R.string.a_lost_the_gauge
+    into["Lost the gauge"] = R.string.s_lost_the_gauge
     into["Lower bound"] = R.string.s_lower_bound
     into["MPL 2.0"] = R.string.s_mpl_2_0
     into["Maintenance"] = R.string.s_maintenance

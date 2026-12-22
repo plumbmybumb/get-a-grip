@@ -125,8 +125,9 @@ extension SessionActivity.Phase {
         case .leadIn:  StatusTint.calm      // steel: nothing on you yet
         case .armed:   StatusTint.armed     // amber: waiting on YOU to take the load
         case .pulling: StatusTint.engaged   // bleu: force is on and the clock is running
-        case .releasing, .resting: StatusTint.calm
-        case .paused, .switching: StatusTint.armed   // also "waiting on you" — the app agrees
+        case .resting: StatusTint.calm
+        // Also "waiting on you", as on the runner screen.
+        case .releasing, .paused, .switching: StatusTint.armed
         }
     }
 
@@ -137,8 +138,8 @@ extension SessionActivity.Phase {
     /// mid-hang. Dark enough for white text, saturated enough to tell the hues apart.
     var cardTint: Color {
         switch self {
-        case .leadIn, .releasing, .resting: Color(hex: "161A20")   // near-black slate
-        case .armed, .switching: Color(hex: "3A2408")   // deep amber
+        case .leadIn, .resting: Color(hex: "161A20")   // near-black slate
+        case .armed, .releasing, .switching: Color(hex: "3A2408")   // deep amber
         case .pulling:          Color(hex: "0E2740")   // deep bleu
         case .paused:           Color(hex: "24282F")
         }

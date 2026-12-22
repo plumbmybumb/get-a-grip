@@ -377,7 +377,10 @@ struct MaxesTab: View {
                 chart(group, sides: sides)
             }
 
-            HStack(spacing: 12) {
+            // On top of each other at the largest sizes, where side by side both broke mid-word.
+            let actions = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+            actions {
                 if !group.records.isEmpty {
                     Button {
                         editing = MeasureTarget(grip: group.grip)
@@ -392,7 +395,7 @@ struct MaxesTab: View {
                     .accessibilityLabel("Edit maxes for \(group.grip.spoken)")
                     .accessibilityIdentifier("maxes.edit.\(group.grip.key)")
                 }
-                Spacer(minLength: 0)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 measureButton(group.grip, label: group.records.isEmpty && group.timed.isEmpty ? String(localized: "Measure max")
                                                                        : String(localized: "Measure again"))
             }
@@ -751,9 +754,9 @@ struct MaxesTab: View {
             }
             .chartXScale(range: .plotDimension(endPadding: side.chartEndPadding))
             .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: dynamicTypeSize.isAccessibilitySize ? 2 : 3)) { _ in
+                AxisMarks(values: .automatic(desiredCount: dynamicTypeSize.isAccessibilitySize ? 2 : 3)) { value in
                     AxisGridLine().foregroundStyle(Ink.tertiary.opacity(0.2))
-                    AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                    AxisValueLabel(format: .dateTime.day().month(.abbreviated), anchor: side.dateLabelAnchor(value))
                 }
             }
             .chartYAxisLabel(weightUnit.symbol)
@@ -827,11 +830,12 @@ struct MaxesTab: View {
         }
     }
 
+    /// Left solid and right dashed, as on the chart with a line per hand.
     private func dash(for side: Side) -> StrokeStyle {
         switch side {
         case .both:  StrokeStyle(lineWidth: 2.5, lineCap: .round)
-        case .left:  StrokeStyle(lineWidth: 2, lineCap: .round, dash: [6, 4])
-        case .right: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1.5, 3.5])
+        case .left:  StrokeStyle(lineWidth: 2, lineCap: .round)
+        case .right: StrokeStyle(lineWidth: 2, lineCap: .butt, dash: [9, 5])
         }
     }
 }

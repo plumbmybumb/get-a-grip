@@ -677,6 +677,7 @@
     <string name="s_log_a_climb_or_hangs_without_the_gauge">Enregistrer une séance d\'escalade ou des suspensions sans capteur</string>
     <string name="s_log_a_session">Enregistrer une séance</string>
     <string name="s_looking_up_this_dyno_s_calibration">Recherche de l\'étalonnage de ce Dyno…</string>
+    <string name="s_lost_the_gauge">Capteur perdu</string>
     <string name="s_lower_bound">Borne basse</string>
     <string name="s_maintenance">Entretien</string>
     <string name="s_maintenance_climbing">Escalade d\'entretien</string>

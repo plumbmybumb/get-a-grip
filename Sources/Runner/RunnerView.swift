@@ -571,7 +571,7 @@ struct RunnerView: View {
     /// nothing rather than an app receiving nothing. Say it, and say what to do; the
     /// notice itself is drawn by `graphRegion`.
     private func showsSignalNotice(_ session: RunnerSession) -> Bool {
-        !session.snapshot.hasSignal
+        !session.snapshot.hasSignal || session.snapshot.linkIsDown
             || (showsRestFocus(session) && !restSignalIsAvailable(session))
     }
 
@@ -1666,7 +1666,8 @@ struct RunnerView: View {
                 .font(.system(.title, weight: .light))
                 .foregroundStyle(Ink.tertiary)
                 .accessibilityHidden(true)
-            Text(device.state.isConnected ? "Waiting for the gauge" : "Gauge not connected")
+            Text(device.state.isConnected ? "Waiting for the gauge"
+                 : session.snapshot.hasSignal ? "Lost the gauge" : "Gauge not connected")
                 .font(.system(.headline, weight: .semibold))
                 .foregroundStyle(Ink.secondary)
             Text(device.state.isConnected ? connectedButSilentHint : connectHint)

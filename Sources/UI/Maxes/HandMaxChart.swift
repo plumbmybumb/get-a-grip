@@ -109,9 +109,10 @@ struct HandMaxChart: View {
         .chartXScale(range: .plotDimension(startPadding: 5, endPadding: max(5, side.chartEndPadding)))
         .chartYScale(domain: weightUnit.rangeFromKg(lines.domainKg))
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: dynamicTypeSize.isAccessibilitySize ? 2 : 3)) { _ in
+            AxisMarks(values: .automatic(desiredCount: dynamicTypeSize.isAccessibilitySize ? 2 : 3)) { value in
                 AxisGridLine().foregroundStyle(Ink.tertiary.opacity(0.2))
-                AxisValueLabel(format: .dateTime.day().month(.abbreviated), collisionResolution: .greedy)
+                AxisValueLabel(format: .dateTime.day().month(.abbreviated),
+                               anchor: side.dateLabelAnchor(value), collisionResolution: .greedy)
             }
         }
         .chartYAxis {

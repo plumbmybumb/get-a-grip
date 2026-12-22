@@ -312,6 +312,9 @@ final class WholeSessionTests: XCTestCase {
             XCTAssertEqual(beat.right, 1, at(), file: file, line: line)
             return
         }
+        if case .releasing = beat.snapshot.phase {
+            XCTAssertEqual(beat.snapshot.secondsShown, 0, at(), file: file, line: line)
+        }
         for (side, fill) in [(Side.left, beat.left), (.right, beat.right)] {
             switch beat.snapshot.phase {
             case .working:

@@ -76,7 +76,7 @@ struct SessionSummaryView: View {
     private var footer: some View {
         VStack(spacing: 8) {
             if let error = templates.saveError {
-                Text(error).font(.footnote).foregroundStyle(StatusTint.armed)
+                Text(error).font(.footnote).foregroundStyle(GlassTint.armed.text)
             }
             PrimaryGlassButton(title: didAnyWork ? String(localized: "Save and finish") : String(localized: "Finish"),
                                tint: Accent.graphite) {
@@ -123,7 +123,7 @@ struct SessionSummaryView: View {
                             Text("\(maxCandidates.count)").monospacedDigit()
                             Image(systemName: showsMaxes ? "chevron.up" : "chevron.down")
                         }
-                        .foregroundStyle(StatusTint.armed)
+                        .foregroundStyle(GlassTint.armed.text)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(.rect)
                     }
@@ -574,7 +574,7 @@ struct SessionSetBreakdown: View {
                 .font(.system(.subheadline, weight: .semibold))
                 .monospacedDigit()
                 .fixedSize()
-                .foregroundStyle(row.done == row.count ? Ink.primary : StatusTint.armed)
+                .foregroundStyle(row.done == row.count ? Ink.primary : GlassTint.armed.text)
         }
     }
 
@@ -591,7 +591,7 @@ struct SessionSetBreakdown: View {
                     Text(Self.hand(rep.side)).foregroundStyle(Ink.primary)
                     Text(held).foregroundStyle(Ink.secondary)
                     if let peak { Text(peak).foregroundStyle(Ink.primary) }
-                    if let ending { Text(ending).foregroundStyle(StatusTint.armed) }
+                    if let ending { Text(ending).foregroundStyle(GlassTint.armed.text) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -599,7 +599,7 @@ struct SessionSetBreakdown: View {
                     Text(Self.hand(rep.side)).foregroundStyle(Ink.primary)
                     if let ending {
                         Text(ending).font(.system(.caption, weight: .semibold))
-                            .foregroundStyle(StatusTint.armed)
+                            .foregroundStyle(GlassTint.armed.text)
                     }
                     Spacer(minLength: 8)
                     Text(held).foregroundStyle(Ink.secondary)
@@ -700,7 +700,7 @@ private struct StatCard: View {
         Group {
             if stacked { stackedFace } else { columnFace }
         }
-        .padding(.horizontal, stacked ? 16 : 8)
+        .padding(.horizontal, stacked ? 16 : 6)
         .padding(.vertical, stacked ? 12 : 14)
         .cardSurface(.flat,
                     in: RoundedRectangle(cornerRadius: Metrics.radiusInner, style: .continuous))

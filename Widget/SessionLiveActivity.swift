@@ -166,7 +166,7 @@ struct SessionLiveActivity: Widget {
                     Text(positionLine(context))
                         .font(.system(.caption))
                         .monospacedDigit()
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Spacer(minLength: 0)

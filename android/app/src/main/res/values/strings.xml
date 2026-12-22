@@ -678,6 +678,7 @@
     <string name="s_log_a_climb_or_hangs_without_the_gauge">Log a climb or hangs without the gauge</string>
     <string name="s_log_a_session">Log a session</string>
     <string name="s_looking_up_this_dyno_s_calibration">Looking up this Dyno\'s calibration…</string>
+    <string name="s_lost_the_gauge">Lost the gauge</string>
     <string name="s_lower_bound">Lower bound</string>
     <string name="s_mpl_2_0" translatable="false">MPL 2.0</string>
     <string name="s_maintenance">Maintenance</string>

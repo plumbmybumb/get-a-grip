@@ -821,6 +821,9 @@ final class RunnerSession {
         switch runner.phase {
         case .working, .paused(.working):
             return Int(saturating: ceil(holdRemaining))
+        // The hold is done: its whole length beside LET GO asked for it again.
+        case .releasing, .paused(.releasing):
+            return 0
         default:
             return slot.holdSeconds
         }

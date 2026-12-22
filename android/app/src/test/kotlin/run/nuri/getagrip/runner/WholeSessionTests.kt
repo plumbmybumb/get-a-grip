@@ -312,6 +312,7 @@ class WholeSessionTests {
 
     private fun checkHands(beat: Beat, last: Beat?, skipped: Boolean, plan: SessionPlan, at: String) {
         val shown = beat.snapshot
+        if (shown.phase is RunnerPhase.Releasing) assertEquals(0, shown.secondsShown, at)
         for (side in listOf(Side.left, Side.right)) {
             fun fill(of: Beat) = if (side == Side.left) of.left else of.right
             val fill = fill(beat)

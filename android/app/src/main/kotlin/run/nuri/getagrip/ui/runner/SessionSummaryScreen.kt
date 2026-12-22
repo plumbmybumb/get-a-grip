@@ -91,6 +91,7 @@ import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.GripPalette
 import run.nuri.getagrip.ui.theme.LocalGripPalette
 import run.nuri.getagrip.ui.theme.Metrics
+import run.nuri.getagrip.ui.theme.armedText
 
 /// What just happened, and the one question worth asking about it.
 ///
@@ -189,7 +190,7 @@ fun SessionSummaryScreen(
         ) {
             if (state.saveFailed) {
                 Text(tr("Couldn't save this workout. Try again."),
-                     color = palette.armed, style = MaterialTheme.typography.bodySmall)
+                     color = palette.armedText, style = MaterialTheme.typography.bodySmall)
             }
             PrimaryButton(
                 title = if (outcome.didAnyWork) tr("Save and finish") else tr("Finish"),
@@ -385,10 +386,10 @@ private fun NewMaxCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(tr("New peaks to review"), style = MaterialTheme.typography.titleSmall,
-                     color = palette.armed, modifier = Modifier.weight(1f))
-                Text(candidates.size.toString(), color = palette.armed)
+                     color = palette.armedText, modifier = Modifier.weight(1f))
+                Text(candidates.size.toString(), color = palette.armedText)
                 Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                     contentDescription = null, tint = palette.armed)
+                     contentDescription = null, tint = palette.armedText)
             }
             if (expanded) {
                 Text(tr("Pick the peaks to save as maxes."),
@@ -664,7 +665,7 @@ internal fun SetBreakdown(reps: List<RepSummary>, planned: List<Int>, palette: G
                         style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.SemiBold,
                         // Amber, not red: an incomplete set is a fact, not an alarm.
-                        color = if (done == count) palette.inkPrimary else palette.armed,
+                        color = if (done == count) palette.inkPrimary else palette.armedText,
                     )
                 }
                 if (showsReps) for (rep in inSet) {
@@ -706,7 +707,7 @@ private fun RepLine(rep: RepSummary, measured: Boolean, palette: GripPalette) {
         Text(handName(rep.side), style = style, color = palette.inkPrimary)
         if (ending != null) {
             Text(ending, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
-                color = palette.armed)
+                color = palette.armedText)
         }
         Spacer(Modifier.weight(1f))
         Text(held, style = style, color = palette.inkSecondary)

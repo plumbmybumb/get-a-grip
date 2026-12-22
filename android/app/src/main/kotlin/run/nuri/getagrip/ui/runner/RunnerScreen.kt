@@ -354,8 +354,8 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
     // nothing and an app receiving nothing look identical. Say it, and say what to do.
     // Focus replaces the prompt that normally reports a lost link. hasSignal means a sample
     // arrived at least once, not that the gauge is still sending, so keep the warning visible.
-    val silent = !timerOnly && (!snapshot.hasSignal || (snapshot.showsRestFocus &&
-        (snapshot.linkIsDown || !device.state.isConnected || !device.isSignalFresh)))
+    val silent = !timerOnly && (!snapshot.hasSignal || snapshot.linkIsDown || (snapshot.showsRestFocus &&
+        (!device.state.isConnected || !device.isSignalFresh)))
     // The rest card leaves the seconds to the open graph. Any other card has them, so where the
     // graph is crowded or below the fold they are not said twice.
     val ambient = showsAmbientCountdown(snapshot.phase) && !short &&
@@ -450,7 +450,7 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
                     Column(Modifier.matchParentSize(), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
                         if (ambient) AmbientRestCountdown(snapshot, Modifier.weight(1f).fillMaxWidth())
-                        if (silent) NoSignalNotice(device, underCountdown = ambient)
+                        if (silent) NoSignalNotice(device, hadSignal = snapshot.hasSignal, underCountdown = ambient)
                     }
                 }
             }
@@ -981,7 +981,7 @@ private fun noticeRoom(underCountdown: Boolean) = if (underCountdown) 160.dp els
 /// The countdown comes first: where the graph has no room for both, only the notice's first line
 /// stays. The dock's own button says what to tap.
 @Composable
-private fun NoSignalNotice(device: DeviceStore, underCountdown: Boolean) = BoxWithConstraints {
+private fun NoSignalNotice(device: DeviceStore, hadSignal: Boolean, underCountdown: Boolean) = BoxWithConstraints {
     val palette = LocalGripPalette.current
     val connected = device.state.isConnected
     val fontScale = LocalDensity.current.fontScale
@@ -1000,7 +1000,11 @@ private fun NoSignalNotice(device: DeviceStore, underCountdown: Boolean) = BoxWi
             modifier = Modifier.size(26.dp),
         )
         Text(
-            if (connected) tr("Waiting for the gauge") else tr("Gauge not connected"),
+            when {
+                connected -> tr("Waiting for the gauge")
+                hadSignal -> tr("Lost the gauge")
+                else -> tr("Gauge not connected")
+            },
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = palette.inkSecondary,

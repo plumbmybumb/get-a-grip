@@ -77,6 +77,11 @@ struct SideColumns: Equatable {
     /// margin while the plot behind it runs to the edge.
     var chartEndLabelInset: CGFloat { trailing > 0 ? SideColumns.cardPadding : 0 }
 
+    /// Beside a column the last date hangs inward from its line: outward, it ran off the card.
+    func dateLabelAnchor(_ value: AxisValue) -> UnitPoint? {
+        trailing > 0 && value.index == value.count - 1 ? .topTrailing : nil
+    }
+
     /// `MaterialCard`'s horizontal padding, which a card's edge-to-edge content cancels.
     static let cardPadding: CGFloat = 16
 

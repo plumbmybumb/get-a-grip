@@ -200,11 +200,6 @@
       "//": "The title of the one-time rating ask after the fifth session. iOS shows the system prompt, whose words are Apple's; Android asks in its own dialog (see ReviewRequestPolicy)."
     },
     {
-      "en": "Lost the gauge",
-      "fr": "Capteur perdu",
-      "//": "Disconnect reason when the Bluetooth link drops (LiveProgressorClient)."
-    },
-    {
       "en": "Reminder time",
       "fr": "Heure du rappel",
       "//": "Title of the reminder time picker dialog."
