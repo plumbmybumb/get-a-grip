@@ -113,9 +113,8 @@ struct GripIslandPanel: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 12) {
             name
-            block(String(localized: "GRIP")) {
-                PositionChipRow(grip: $grip, alsoUsed: alsoUsed, alertScheme: colorScheme)
-            }
+            PositionChipRow(heading: String(localized: "GRIP"), grip: $grip,
+                            alsoUsed: alsoUsed, alertScheme: colorScheme)
             if !grip.position.isExercise {
                 IntValueRow(title: String(localized: "Edge"), unit: String(localized: "mm"), value: $grip.edgeMM,
                             range: 4...45, limit: GripSpec.edgeRange,
@@ -264,7 +263,7 @@ private struct IslandHandPicker: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             if fingers.isEmpty {
-                plainMark
+                handle
             } else {
                 ForEach(FingerSet.allFingers.indices, id: \.self) { index in
                     finger(index)
@@ -280,12 +279,14 @@ private struct IslandHandPicker: View {
 
     private var mid: CGFloat { screenWidth / 2 }
 
-    /// An exercise has no fingers to choose: one block in the hand's place.
-    private var plainMark: some View {
-        RoundedRectangle(cornerRadius: Self.barWidth / 2, style: .continuous)
+    /// An exercise has no fingers to choose: a pull handle in the hand's place, its cords
+    /// starting at the palm's lower edge.
+    private var handle: some View {
+        let height = Self.gap + Self.baseLength
+        return HandleMark()
             .fill(Color.white)
-            .frame(width: Self.handWidth, height: Self.baseLength)
-            .position(x: mid, y: Self.fingersTop + Self.baseLength / 2)
+            .frame(width: Self.handWidth, height: height)
+            .position(x: mid, y: Self.palmBottom + height / 2)
             .accessibilityHidden(true)
     }
 

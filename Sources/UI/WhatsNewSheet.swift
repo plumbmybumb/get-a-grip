@@ -41,8 +41,8 @@ struct WhatsNewSheet: View {
                 String(localized: "Left, right, then rest. Choose it when you edit a routine."))
             row(.symbol("glyph.profile"), String(localized: "Profiles"),
                 String(localized: "Train and test other people, each with their own history."))
-            row(.block, String(localized: "Your own exercises"),
-                String(localized: "Wrists, biceps, anything. Tap Other… when you pick a grip."))
+            row(.handle, String(localized: "Your own exercises"),
+                String(localized: "Wrists, biceps, anything. Tap Other exercise… when you pick a grip."))
             row(.pair, String(localized: "Left and right"),
                 String(localized: "Compare your hands after a session and in the max chart."))
             row(.symbol("glyph.export"), String(localized: "Backup"),
@@ -91,7 +91,7 @@ private struct WhatsNewMark: View {
         /// A hand on its way back, as the rest screen draws it.
         case hand
         /// An exercise with a name of its own.
-        case block
+        case handle
         /// Left filled, right hollow, as in the builder's strip.
         case pair
         case symbol(String)
@@ -126,10 +126,9 @@ private struct WhatsNewMark: View {
                         .frame(width: finger, height: height)
                 }
             }
-        case .block:
-            let mark = HandGeometry.plainMark(finger: finger, gap: gap)
-            RoundedRectangle(cornerRadius: finger / 2, style: .continuous)
-                .frame(width: mark.width, height: mark.height)
+        case .handle:
+            let box = HandGeometry.handleBox(finger: finger, gap: gap)
+            HandleMark().frame(width: box.width, height: box.height)
         case .pair:
             HStack(spacing: gap) {
                 Capsule().frame(width: finger * 1.5, height: finger * 3)

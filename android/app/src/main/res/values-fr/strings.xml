@@ -439,7 +439,8 @@
     <string name="s_date_range">Période</string>
     <string name="s_days_trained">Jours entraînés</string>
     <string name="s_decrease">Diminuer %s</string>
-    <string name="s_delete">Supprimer</string>
+    <string name="s_delete_f6fdbe">Supprimer</string>
+    <string name="s_delete_1a3779">Supprimer %s</string>
     <string name="s_delete_routine_0cb076">Supprimer la routine</string>
     <string name="s_delete_routine_a10e89">Supprimer la routine…</string>
     <string name="s_delete_this_earlier_max_for">Supprimer ce max antérieur pour %s</string>
@@ -609,6 +610,7 @@
     <string name="s_i_hope_frez_will_be_with_you_for_many_years_to_come">I hope Frez will be with you for many years to come.</string>
     <string name="s_idle">Au repos</string>
     <string name="s_if_you_enjoy_using_frez_dyno_and_would_like_to_support_t">If you enjoy using Frez Dyno and would like to support the future of Frez, please consider trying Frez Pro.</string>
+    <string name="s_import">Importer</string>
     <string name="s_import_a_backup">Importer une sauvegarde</string>
     <string name="s_import_into">Importer dans %s</string>
     <string name="s_in_fact_frez_dyno_was_made_possible_by_our_early_pro_sub">In fact, Frez Dyno was made possible by our early Pro subscribers.</string>
@@ -834,6 +836,7 @@
     <string name="s_opens_this_workout">Ouvre cette séance</string>
     <string name="s_optional_it_s_what_tells_you_later_whether_to_add_load">Facultatif. C\'est ce qui te dira plus tard s\'il faut ajouter de la charge.</string>
     <string name="s_other_6e6a6f">Autre</string>
+    <string name="s_other_exercise">Autre exercice…</string>
     <string name="s_other_10cf91">Autre…</string>
     <string name="s_out_of_range">Hors plage</string>
     <string name="s_paused_cd5d07">EN PAUSE</string>
@@ -913,6 +916,7 @@
     <string name="s_remind_me">Me rappeler</string>
     <string name="s_remind_on_this_ipad">Rappels sur cet iPad</string>
     <string name="s_remind_on_this_iphone">Rappels sur cet iPhone</string>
+    <string name="s_reminders_are_off_for_the_new_routines">Les rappels des nouvelles routines sont désactivés.</string>
     <string name="s_remove">Retirer</string>
     <string name="s_remove_this_set">Retirer cette série</string>
     <string name="s_rename">Renommer</string>
@@ -923,7 +927,7 @@
     <string name="s_resets_peak_average_timer_and_pulls_doesn_t_tare">Remet à zéro le pic, la moyenne, le chrono et les tirages. Ne tare pas.</string>
     <string name="s_rest_b79e5f">Repos</string>
     <string name="s_rest_after_both_hands">Repos après les deux mains</string>
-    <string name="s_rest_between_pulls">Repos entre les tirages</string>
+    <string name="s_rest_between_pulls">Repos entre tirages</string>
     <string name="s_restarts_a_stalled_reading">Relance une mesure bloquée.</string>
     <string name="s_rests_start_when_the_hold_ends_not_when_you_let_go">Le repos démarre à la fin de la tenue, pas quand tu relâches</string>
     <string name="s_resume">Reprendre</string>
@@ -943,6 +947,7 @@
     <string name="s_right_left_then_rest">Droite, gauche, puis repos.</string>
     <string name="s_ring">Annulaire</string>
     <string name="s_ritual_or_whenever">Rituel ou libre</string>
+    <string name="s_routine">Routine</string>
     <string name="s_routine_and_its_lld_sessions_deleted">Routine et ses %d séances supprimées</string>
     <string name="s_routine_and_its_session_deleted">Routine et sa séance supprimées</string>
     <string name="s_routine_deleted">Routine supprimée</string>
@@ -1221,6 +1226,7 @@
     <string name="s_workouts_lld_pulls_lld_maxes_lld">Séances : %1$d · Tirages : %2$d · Max : %3$d</string>
     <string name="s_workouts_lld_pulls_lld_maxes_lld_critical_force_tests_ll">Séances : %1$d · Tirages : %2$d · Max : %3$d · Tests de force critique : %4$d</string>
     <string name="s_wrecked">Explosé</string>
+    <string name="s_wrists_biceps_anything_tap_other_exercise_when_you_pick">Poignets, biceps, ce que tu veux. Touche Autre exercice… en choisissant une prise.</string>
     <string name="s_wrists_biceps_anything_tap_other_when_you_pick_a_grip">Poignets, biceps, ce que tu veux. Touche Autre… en choisissant une prise.</string>
     <string name="s_write_failed_twice_for">Échec d\'écriture à deux reprises pour %1$s : %2$s</string>
     <string name="s_your_max_on_this_grip">TON MAX SUR CETTE PRISE</string>

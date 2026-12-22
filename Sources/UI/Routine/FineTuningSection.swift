@@ -16,9 +16,12 @@ struct FineTuningSection: View, Equatable {
     /// `plan.routineLevel`, as a value, so the card compares on what it shows
     /// (`fineTuningKey`). The one card that shows the pull threshold.
     let defaults: SessionPlan
+    /// The routine or one of its sets has a target. Without one there is no range to leave,
+    /// and "Pause the clock" would ask about nothing. The stored choice stays as it is.
+    let hasTarget: Bool
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.defaults.fineTuningKey == b.defaults.fineTuningKey
+        a.hasTarget == b.hasTarget && a.defaults.fineTuningKey == b.defaults.fineTuningKey
     }
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -32,7 +35,7 @@ struct FineTuningSection: View, Equatable {
             MaterialCard(surface: .flat) {
                 VStack(alignment: .leading, spacing: 18) {
                     thresholdBlock
-                    bandGateBlock
+                    if hasTarget { bandGateBlock }
                     leadInBlock
                 }
             }

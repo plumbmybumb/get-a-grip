@@ -4363,6 +4363,16 @@
         }
       }
     },
+    "Delete %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer %@"
+          }
+        }
+      }
+    },
     "Delete routine": {
       "localizations": {
         "fr": {
@@ -6208,6 +6218,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "If you enjoy using Frez Dyno and would like to support the future of Frez, please consider trying Frez Pro."
+          }
+        }
+      }
+    },
+    "Import": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer"
           }
         }
       }
@@ -8558,6 +8578,16 @@
         }
       }
     },
+    "Other exercise…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autre exercice…"
+          }
+        }
+      }
+    },
     "Other…": {
       "localizations": {
         "fr": {
@@ -9398,6 +9428,16 @@
         }
       }
     },
+    "Reminders are off for the new routines.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les rappels des nouvelles routines sont désactivés."
+          }
+        }
+      }
+    },
     "Remove": {
       "localizations": {
         "fr": {
@@ -9503,7 +9543,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Repos entre les tirages"
+            "value": "Repos entre tirages"
           }
         }
       }
@@ -9700,6 +9740,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rituel ou libre"
+          }
+        }
+      }
+    },
+    "Routine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routine"
           }
         }
       }
@@ -12603,6 +12653,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Explosé"
+          }
+        }
+      }
+    },
+    "Wrists, biceps, anything. Tap Other exercise… when you pick a grip.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poignets, biceps, ce que tu veux. Touche Autre exercice… en choisissant une prise."
           }
         }
       }

@@ -205,8 +205,7 @@ struct MaxSideChipRow: View {
         VStack(alignment: .leading, spacing: 18) {
             CapsLabel("SESSIONS A DAY")
             IntChipRow(values: [1, 2, 3, 4], selection: $hold)
-            CapsLabel("GRIP")
-            PositionChipRow(grip: $grip)
+            PositionChipRow(heading: "GRIP", grip: $grip)
             CapsLabel("HANDS")
             HandModeChipRow(selection: $hands)
             CapsLabel("THIS MAX IS FOR")

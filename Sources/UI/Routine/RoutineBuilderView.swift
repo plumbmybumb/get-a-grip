@@ -212,7 +212,12 @@ private struct BuilderDocument: View {
                 // BARS, not insets: content scrolling under them gets the system's scroll
                 // edge treatment, where a plain inset leaves text colliding with buttons.
                 .safeAreaBar(edge: .top, spacing: 0) {
-                    if !mode.walksPages { pageSwitcher }
+                    // The same place says which page this is: dots while creating, tabs after.
+                    if mode.walksPages {
+                        BuilderPageDots(current: page).padding(.bottom, 8)
+                    } else {
+                        pageSwitcher
+                    }
                 }
                 .safeAreaBar(edge: .bottom) {
                     if mode.walksPages { createNavigation }
@@ -603,19 +608,16 @@ extension BuilderDocument {
 
     /// Back · Next while creating; Save routine in Next's place on the last page.
     fileprivate var createNavigation: some View {
-        VStack(spacing: 12) {
-            BuilderPageDots(current: page)
-            // Side by side while Back keeps its one line; stacked, forward action first,
-            // at the sizes where it would wrap to "Bac / k".
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    backButton
-                    forwardButton
-                }
-                VStack(spacing: 10) {
-                    forwardButton
-                    backButton
-                }
+        // Side by side while Back keeps its one line; stacked, forward action first,
+        // at the sizes where it would wrap to "Bac / k".
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                backButton
+                forwardButton
+            }
+            VStack(spacing: 10) {
+                forwardButton
+                backButton
             }
         }
         .padding(.horizontal, Metrics.hPadding)
@@ -666,16 +668,23 @@ extension BuilderDocument {
         return lengths.sorted()
     }
 
+    private var someSetHasTarget: Bool {
+        draft.plan.sets.contains { $0.hasTarget || $0.hasPercentTarget }
+    }
+
     private var routineLoadBlock: some View {
         VStack(alignment: .leading, spacing: 10) {
             // No caps label: the row names itself, and page 1 has to fit one screen.
             MaterialCard(verticalPadding: 4, surface: .flat) {
                 RoutineTargetRow(
                     band: draft.plan.targetPercentBand,
-                    setsVary: draft.plan.sets.contains { $0.hasTarget || $0.hasPercentTarget },
+                    setsVary: someSetHasTarget,
                     basis: draft.plan.targetMaxSeconds,
                     basisOptions: routineBasisOptions,
                     targetBasis: draft.plan.targetBasis,
+                    hasCriticalForce: draft.plan.sets.contains {
+                        templates.currentCriticalForces.hasAny(grip: $0.grip.key)
+                    },
                     onChange: { band in
                         access.mutate { draft in
                             draft.plan.targetLoPercent = band?.lowerBound
@@ -867,7 +876,8 @@ extension BuilderDocument {
     @ViewBuilder
     fileprivate var schedulePage: some View {
         everyDayBlock
-        FineTuningSection(access: access, defaults: draft.plan.routineLevel)
+        FineTuningSection(access: access, defaults: draft.plan.routineLevel,
+                          hasTarget: draft.plan.targetPercentBand != nil || someSetHasTarget)
             .equatable()
         if templates.saveError != nil {
             Text("Couldn't save the change. Try again.")

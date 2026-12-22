@@ -14,7 +14,7 @@ import run.nuri.getagrip.R
 // twice: once positioned (`%1$s · %2$s`) and once under the unpositioned
 // alias `:engine` writes, so both resolve to the one positioned resource.
 
-val STRING_KEYS: Map<String, Int> = buildMap(1481) {
+val STRING_KEYS: Map<String, Int> = buildMap(1487) {
     string_keysChunk0(this)
     string_keysChunk1(this)
     string_keysChunk2(this)
@@ -544,7 +544,8 @@ private fun string_keysChunk3(into: MutableMap<String, Int>) {
     into["Days trained"] = R.string.s_days_trained
     into["Decrease"] = R.string.a_decrease
     into["Decrease %s"] = R.string.s_decrease
-    into["Delete"] = R.string.s_delete
+    into["Delete"] = R.string.s_delete_f6fdbe
+    into["Delete %s"] = R.string.s_delete_1a3779
     into["Delete routine"] = R.string.s_delete_routine_0cb076
     into["Delete routine…"] = R.string.s_delete_routine_a10e89
     into["Delete this earlier max for %s"] = R.string.s_delete_this_earlier_max_for
@@ -636,10 +637,10 @@ private fun string_keysChunk3(into: MutableMap<String, Int>) {
     into["For both hands"] = R.string.s_for_both_hands
     into["For rest days, max days and more."] = R.string.s_for_rest_days_max_days_and_more
     into["For the %s hand only"] = R.string.s_for_the_hand_only
-    into["Frez"] = R.string.s_frez
 }
 
 private fun string_keysChunk4(into: MutableMap<String, Int>) {
+    into["Frez"] = R.string.s_frez
     into["Frez Dyno"] = R.string.s_frez_dyno
     into["Frez Pro helps us develop new features and provide reliable devices."] = R.string.s_frez_pro_helps_us_develop_new_features_and_provide_relia
     into["Frez could not produce a calibration for this Dyno."] = R.string.s_frez_could_not_produce_a_calibration_for_this_dyno
@@ -730,6 +731,7 @@ private fun string_keysChunk4(into: MutableMap<String, Int>) {
     into["I hope Frez will be with you for many years to come."] = R.string.s_i_hope_frez_will_be_with_you_for_many_years_to_come
     into["Idle"] = R.string.s_idle
     into["If you enjoy using Frez Dyno and would like to support the future of Frez, please consider trying Frez Pro."] = R.string.s_if_you_enjoy_using_frez_dyno_and_would_like_to_support_t
+    into["Import"] = R.string.s_import
     into["Import a backup"] = R.string.s_import_a_backup
     into["Import into %s"] = R.string.s_import_into
     into["In fact, Frez Dyno was made possible by our early Pro subscribers."] = R.string.s_in_fact_frez_dyno_was_made_possible_by_our_early_pro_sub
@@ -788,11 +790,11 @@ private fun string_keysChunk4(into: MutableMap<String, Int>) {
     into["Limit"] = R.string.s_limit
     into["Limit climbing"] = R.string.s_limit_climbing
     into["Limit session"] = R.string.s_limit_session
-    into["Link copied"] = R.string.a_link_copied
-    into["Little"] = R.string.s_little
 }
 
 private fun string_keysChunk5(into: MutableMap<String, Int>) {
+    into["Link copied"] = R.string.a_link_copied
+    into["Little"] = R.string.s_little
     into["Live"] = R.string.s_live
     into["Live gauge"] = R.string.s_live_gauge
     into["Live gauge. Pull and watch the force in real time."] = R.string.s_live_gauge_pull_and_watch_the_force_in_real_time
@@ -941,11 +943,11 @@ private fun string_keysChunk5(into: MutableMap<String, Int>) {
     into["OK"] = R.string.s_ok
     into["ON YOUR FINGERS"] = R.string.s_on_your_fingers_c2cf0b
     into["On your fingers"] = R.string.s_on_your_fingers_359b43
-    into["Once a day"] = R.string.s_once_a_day_a9afbb
-    into["Once a day · %s"] = R.string.s_once_a_day_782e23
 }
 
 private fun string_keysChunk6(into: MutableMap<String, Int>) {
+    into["Once a day"] = R.string.s_once_a_day_a9afbb
+    into["Once a day · %s"] = R.string.s_once_a_day_782e23
     into["One at a time"] = R.string.s_one_at_a_time
     into["One at a time: 24 pulls on one hand, then 24 on the other, one result each. Both hands: they pull together through the gauge. Hands never alternate pull by pull; that would change the rhythm."] = R.string.s_one_at_a_time_24_pulls_on_one_hand_then_24_on_the_other
     into["One combined measurement"] = R.string.s_one_combined_measurement
@@ -976,6 +978,7 @@ private fun string_keysChunk6(into: MutableMap<String, Int>) {
     into["Opens this workout"] = R.string.s_opens_this_workout
     into["Optional. It's what tells you later whether to add load."] = R.string.s_optional_it_s_what_tells_you_later_whether_to_add_load
     into["Other"] = R.string.s_other_6e6a6f
+    into["Other exercise…"] = R.string.s_other_exercise
     into["Other…"] = R.string.s_other_10cf91
     into["Out of range"] = R.string.s_out_of_range
     into["PAUSED"] = R.string.s_paused_cd5d07
@@ -1066,6 +1069,7 @@ private fun string_keysChunk6(into: MutableMap<String, Int>) {
     into["Remind on this iPad"] = R.string.s_remind_on_this_ipad
     into["Remind on this iPhone"] = R.string.s_remind_on_this_iphone
     into["Reminder time"] = R.string.a_reminder_time
+    into["Reminders are off for the new routines."] = R.string.s_reminders_are_off_for_the_new_routines
     into["Remove"] = R.string.s_remove
     into["Remove this set"] = R.string.s_remove_this_set
     into["Rename"] = R.string.s_rename
@@ -1092,13 +1096,14 @@ private fun string_keysChunk6(into: MutableMap<String, Int>) {
     into["Right, left, right, left — %s"] = R.string.s_right_left_right_left
     into["Right, left, then rest."] = R.string.s_right_left_then_rest
     into["Ring"] = R.string.s_ring
-    into["Ritual or whenever"] = R.string.s_ritual_or_whenever
-    into["Routine and its %d sessions deleted"] = R.string.s_routine_and_its_lld_sessions_deleted
-    into["Routine and its session deleted"] = R.string.s_routine_and_its_session_deleted
-    into["Routine deleted"] = R.string.s_routine_deleted
 }
 
 private fun string_keysChunk7(into: MutableMap<String, Int>) {
+    into["Ritual or whenever"] = R.string.s_ritual_or_whenever
+    into["Routine"] = R.string.s_routine
+    into["Routine and its %d sessions deleted"] = R.string.s_routine_and_its_lld_sessions_deleted
+    into["Routine and its session deleted"] = R.string.s_routine_and_its_session_deleted
+    into["Routine deleted"] = R.string.s_routine_deleted
     into["Routine name"] = R.string.s_routine_name
     into["Routine options"] = R.string.s_routine_options
     into["Routine overview"] = R.string.s_routine_overview
@@ -1244,14 +1249,14 @@ private fun string_keysChunk7(into: MutableMap<String, Int>) {
     into["Still on the edge after the bell in %d of %d rests. That force isn't counted and shortens your rest."] = R.string.s_still_on_the_edge_after_the_bell_in_lld_of_lld_rests_tha
     into["Stop"] = R.string.s_stop
     into["Stop test"] = R.string.s_stop_test
+}
+
+private fun string_keysChunk8(into: MutableMap<String, Int>) {
     into["Stopped"] = R.string.s_stopped_51e911
     into["Stopped before pull 16, so there's no result."] = R.string.s_stopped_before_pull_16_so_there_s_no_result
     into["Stopped before pull 16, so there's no result. Rest at least 30 minutes before retesting."] = R.string.s_stopped_before_pull_16_so_there_s_no_result_rest_at_leas
     into["Stored on this device and synced to your private iCloud when available."] = R.string.s_stored_on_this_device_and_synced_to_your_private_icloud
     into["Stored on this device only."] = R.string.s_stored_on_this_device_only
-}
-
-private fun string_keysChunk8(into: MutableMap<String, Int>) {
     into["Stored on this device only. Nothing syncs between devices."] = R.string.a_stored_on_this_device_only_nothing_syncs_between_devices
     into["Summary"] = R.string.s_summary
     into["Support"] = R.string.s_support
@@ -1397,14 +1402,14 @@ private fun string_keysChunk8(into: MutableMap<String, Int>) {
     into["What it measures"] = R.string.s_what_it_measures
     into["What you can pull on each grip"] = R.string.s_what_you_can_pull_on_each_grip
     into["What's new"] = R.string.s_what_s_new
+}
+
+private fun string_keysChunk9(into: MutableMap<String, Int>) {
     into["When the AI has written the code block, copy it and paste it here. You'll see the routine before it's saved."] = R.string.s_when_the_ai_has_written_the_code_block_copy_it_and_paste
     into["Whenever"] = R.string.s_whenever
     into["Whenever you're fresh"] = R.string.s_whenever_you_re_fresh
     into["Which hand"] = R.string.s_which_hand
     into["White"] = R.string.s_white
-}
-
-private fun string_keysChunk9(into: MutableMap<String, Int>) {
     into["White ink"] = R.string.s_white_ink
     into["Worked"] = R.string.s_worked
     into["Workouts: %1\$d · Pulls: %2\$d · Maxes: %3\$d"] = R.string.s_workouts_lld_pulls_lld_maxes_lld
@@ -1412,6 +1417,7 @@ private fun string_keysChunk9(into: MutableMap<String, Int>) {
     into["Workouts: %d · Pulls: %d · Maxes: %d"] = R.string.s_workouts_lld_pulls_lld_maxes_lld
     into["Workouts: %d · Pulls: %d · Maxes: %d · Critical force tests: %d"] = R.string.s_workouts_lld_pulls_lld_maxes_lld_critical_force_tests_ll
     into["Wrecked"] = R.string.s_wrecked
+    into["Wrists, biceps, anything. Tap Other exercise… when you pick a grip."] = R.string.s_wrists_biceps_anything_tap_other_exercise_when_you_pick
     into["Wrists, biceps, anything. Tap Other… when you pick a grip."] = R.string.s_wrists_biceps_anything_tap_other_when_you_pick_a_grip
     into["Write failed twice for %1\$s: %2\$s"] = R.string.s_write_failed_twice_for
     into["Write failed twice for %s: %s"] = R.string.s_write_failed_twice_for

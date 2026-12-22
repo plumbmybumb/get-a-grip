@@ -50,6 +50,30 @@ final class HandGeometryTests: XCTestCase {
         XCTAssertEqual(HandGeometry.barAspect, 1.75)
     }
 
+    /// An exercise's handle takes the hand's box: the bar on its lower edge, the cords meeting
+    /// at the top centre, nothing outside it, and both halves the same. The numbers are shared
+    /// with Android.
+    func testTheHandleFillsTheHandsBox() {
+        XCTAssertEqual([HandGeometry.handleBarWidth, HandGeometry.handleBarHeight, HandGeometry.handleCordWidth],
+                       [0.84, 0.42, 0.13])
+        XCTAssertEqual(HandGeometry.handleBox(finger: 10, gap: 5), CGSize(width: 55, height: 17.5))
+        let box = CGRect(x: 20, y: 40, width: 100, height: 50)
+        let bar = HandGeometry.handleBar(in: box)
+        XCTAssertEqual(bar.minX, 28, accuracy: 0.001)
+        XCTAssertEqual(bar.maxX, 112, accuracy: 0.001)
+        XCTAssertEqual(bar.minY, 69, accuracy: 0.001)
+        XCTAssertEqual(bar.maxY, box.maxY, accuracy: 0.001)
+        let cords = HandGeometry.handleCords(in: box)
+        XCTAssertEqual(cords[1].x, box.midX, accuracy: 0.001)
+        XCTAssertEqual(cords[0].x - box.minX, box.maxX - cords[2].x, accuracy: 0.001)
+        let drawn = HandleMark().path(in: box).boundingRect
+        XCTAssertEqual(drawn.minY, box.minY, accuracy: 0.1, "The cords reach the box's upper edge")
+        XCTAssertEqual(drawn.maxY, box.maxY, accuracy: 0.1)
+        XCTAssertTrue(box.insetBy(dx: -0.1, dy: -0.1).contains(drawn))
+        // The cords stop at the bar, so an emptying bar shows nothing of them.
+        XCTAssertFalse(HandleMark.cords(in: box).contains(CGPoint(x: cords[0].x, y: bar.midY)))
+    }
+
     /// The island's top follows the safe area: measured on 14/15 Pro, 16/17 Pro and Air.
     func testIslandTopIsPlacedFromTheSafeAreaInset() {
         XCTAssertEqual(IslandGeometry.top(forTopInset: 59), 11)

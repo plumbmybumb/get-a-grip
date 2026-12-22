@@ -183,7 +183,7 @@ struct IslandHand: View {
 
         return ZStack(alignment: .topLeading) {
             if grip.fingers.isEmpty {
-                plainMark(originX: originX)
+                handle(originX: originX)
             } else {
                 ForEach(0..<4, id: \.self) { slot in
                     finger(slot: slot, originX: originX)
@@ -217,12 +217,13 @@ struct IslandHand: View {
                        value: grip)
     }
 
-    /// An exercise has no fingers: one black block where the hand would hang.
-    private func plainMark(originX: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+    /// An exercise has no fingers: a pull handle, hanging from the island. Its cords start at
+    /// the island's lower edge and its bar ends where the fingertips would.
+    private func handle(originX: CGFloat) -> some View {
+        HandleMark()
             .fill(gripInk.opacity(isActive || emphasized || restFocused ? 1 : 0.4))
-            .frame(width: Self.barWidth * 4 + Self.barGap * 3, height: Self.baseLength)
-            .offset(x: originX, y: Self.islandBottom + Self.gap)
+            .frame(width: Self.barWidth * 4 + Self.barGap * 3, height: Self.gap + Self.baseLength)
+            .offset(x: originX, y: Self.islandBottom)
     }
 
     /// The island is a capsule — radius = half its height — and the fingers borrow that
