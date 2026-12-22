@@ -3,15 +3,13 @@
 
 package run.nuri.getagrip.runner
 
-import android.app.Application
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
-import run.nuri.getagrip.GetAGripApplication
 import run.nuri.getagrip.data.SessionTemplateEntity
 import run.nuri.getagrip.engine.RPE
 
@@ -19,18 +17,21 @@ import run.nuri.getagrip.engine.RPE
 /// RUNNING session is not restored after process death (no live gauge timeline to resume);
 /// a FINISHED one is, as the draft the next launch offers to save
 /// (`UnsavedSessionRecovery`).
-class WorkoutViewModel(application: Application) : AndroidViewModel(application) {
+class WorkoutViewModel : ViewModel() {
     var active: ActiveWorkout? by mutableStateOf(null)
         private set
 
-    /// Null outside the real app (a preview host), where there is nowhere to write one.
-    private val drafts: FinishedSessionDraftStore? =
-        (application as? GetAGripApplication)?.finishedSessionDrafts
-
-    fun start(template: SessionTemplateEntity, createSession: (CoroutineScope) -> RunnerSession): Boolean {
+    /// `drafts` is the unsaved-session file of whoever is starting, and the workout keeps it
+    /// to the end: finished late, it is still theirs. Null where there is nowhere to write
+    /// one (a preview host).
+    fun start(
+        template: SessionTemplateEntity,
+        drafts: FinishedSessionDraftStore?,
+        createSession: (CoroutineScope) -> RunnerSession,
+    ): Boolean {
         if (active != null) return false
         val session = createSession(viewModelScope)
-        val workout = ActiveWorkout(template, session)
+        val workout = ActiveWorkout(template, session, drafts)
         session.onFinished = { outcome ->
             // The summary shows exactly the outcome the draft froze.
             workout.adopt(outcome)
@@ -49,7 +50,7 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     fun finish(workout: ActiveWorkout) {
         if (active !== workout) return
         workout.session.end()
-        drafts?.clear()
+        workout.drafts?.clear()
         active = null
     }
 
@@ -60,7 +61,11 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
 }
 
 @Stable
-class ActiveWorkout(val template: SessionTemplateEntity, val session: RunnerSession) {
+class ActiveWorkout(
+    val template: SessionTemplateEntity,
+    val session: RunnerSession,
+    val drafts: FinishedSessionDraftStore?,
+) {
     val summary = WorkoutSummaryState()
     private var finishedOutcome: SessionOutcome? = null
 

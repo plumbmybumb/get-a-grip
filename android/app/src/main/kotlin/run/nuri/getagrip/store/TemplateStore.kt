@@ -87,7 +87,10 @@ class TemplateStore(
     private val gateway: StoreGateway,
     private val clock: DayClock,
     private val settings: RoutineSettings,
-    private val scheduler: AlarmScheduler,
+    /// **Null for everybody but you**, and required, so each caller says which it is: only
+    /// your routines remind, and an extra's plan would cancel your alarms. Null also means
+    /// no permission ask, and no routine kept with its reminders on — see `kept`.
+    private val scheduler: AlarmScheduler?,
     private val scope: CoroutineScope,
     /// Where the routines actually live — Settings › About tells the truth about sync
     /// instead of asserting a backup nobody promised.
@@ -270,10 +273,12 @@ class TemplateStore(
     ///
     /// `refoldingCriticalForce` is the same bargain for the critical force table: skipped
     /// by a write that asserts it moved no test.
+    ///
+    /// Returns whether it published: false is a failed read, with the last world standing.
     suspend fun syncDerived(
         refoldingMaxes: Boolean = true,
         refoldingCriticalForce: Boolean = refoldingMaxes,
-    ) = syncLane.withLock {
+    ): Boolean = syncLane.withLock {
         publishDerived(refoldingMaxes, refoldingCriticalForce)
     }
 
@@ -287,20 +292,24 @@ class TemplateStore(
     ///
     /// LATEST WINS: plans queued during an install arrive as one batch and only the newest
     /// is applied; the older ones describe a world already replaced.
-    private val replanLane = SerialWriteLane<List<ReminderPlanner.RoutinePlanInput>>(scope) { batch ->
-        ReminderPlanner.replan(batch.last(), scheduler)
+    ///
+    /// Null for an extra, who has no planner: not an empty plan, which would cancel yours.
+    private val replanLane = scheduler?.let { planner ->
+        SerialWriteLane<List<ReminderPlanner.RoutinePlanInput>>(scope) { batch ->
+            ReminderPlanner.replan(batch.last(), planner)
+        }
     }
 
-    private suspend fun publishDerived(refoldingMaxes: Boolean, refoldingCriticalForce: Boolean) {
-        val fetched = gateway.allRoutines() ?: return
+    private suspend fun publishDerived(refoldingMaxes: Boolean, refoldingCriticalForce: Boolean): Boolean {
+        val fetched = gateway.allRoutines() ?: return false
         val ordered = fetched.sortedWith(routineOrder)
         val today = clock.today
         val earliest = today - (consistencyDays - 1)
-        val logs = gateway.logsFrom(earliest.raw) ?: return
+        val logs = gateway.logsFrom(earliest.raw) ?: return false
         // Skipping the fetch and FAILING it must not collapse: a null read still bails,
         // while a skip publishes the rest and leaves the three max-derived values standing.
         var maxes: List<MaxRecordEntity>? = null
-        if (refoldingMaxes) maxes = gateway.allMaxes() ?: return
+        if (refoldingMaxes) maxes = gateway.allMaxes() ?: return false
         // A failed read of the tests leaves the published list standing rather than
         // blanking it, and never holds up the routines' own world.
         val tests = if (refoldingCriticalForce) gateway.allCriticalForce() else null
@@ -330,9 +339,15 @@ class TemplateStore(
             currentCriticalForces = tests.criticalForceTable()
         }
 
-        // Recomputed on the same pass as the completion counts, so finishing a session
-        // replans the day's reminders as "2 of 2" appears. The midnight refresh restores
-        // tomorrow's full set.
+        replanReminders(ordered)
+        return true
+    }
+
+    /// Recomputed on the same pass as the completion counts, so finishing a session replans
+    /// the day's reminders as "2 of 2" appears. The midnight refresh restores tomorrow's
+    /// full set.
+    private fun replanReminders(ordered: List<SessionTemplateEntity>) {
+        val lane = replanLane ?: return
         val inputs = ordered.map { template ->
             // `completed(_)`, not the raw map: a hand-logged hang must silence the evening
             // reminder too, and reading the map directly is how card and reminder drift
@@ -357,7 +372,7 @@ class TemplateStore(
         }
         // Off the caller's turn, as on iOS: a save should not wait on per-slot
         // `AlarmManager` writes. See `replanLane`.
-        replanLane.submit(inputs)
+        lane.submit(inputs)
     }
 
     // MARK: - Derived computations (pure over what was fetched)
@@ -664,10 +679,10 @@ class TemplateStore(
             return null
         }
         val normalized = draft.normalized
-        val row = SessionTemplateEntity.from(
+        val row = kept(SessionTemplateEntity.from(
             draft = normalized,
             sortIndex = (siblings.maxOfOrNull { it.sortIndex } ?: -1) + 1,
-        )
+        ))
         if (!persistAndSync(maxesChanged = false) { it.putRoutine(row) }) return null
         askNotificationPermissionOnce(normalized)
         return row
@@ -972,7 +987,9 @@ class TemplateStore(
     /// Called AFTER the first `syncDerived`: the first frame must not wait on a
     /// history-sized read.
     suspend fun repairTrainingDaysOnce(zone: ZoneId = ZoneId.systemDefault()): Int {
-        if (settings.trainingDayRepairVersion >= trainingDayRepairVersion) return 0
+        // Yours only: nobody else's history is older than the rule it repairs, and the flag
+        // is the device's.
+        if (scheduler == null || settings.trainingDayRepairVersion >= trainingDayRepairVersion) return 0
         val moved = refileTrainingDays(zone, before = storedNow()) ?: return 0
         settings.setTrainingDayRepairVersion(trainingDayRepairVersion)
         return moved
@@ -1393,7 +1410,7 @@ class TemplateStore(
         saveError = null
         val committed = try {
             gateway.write { writer ->
-                val audited = AuditingWriter(writer)
+                val audited = AuditingWriter(writer, ::kept)
                 work(audited)
                 if (BuildConfig.DEBUG && !maxesChanged && audited.touchedMax) {
                     error(
@@ -1413,10 +1430,17 @@ class TemplateStore(
         return committed
     }
 
+    /// A routine as this store keeps it. An extra's never reminds, so its switch goes off
+    /// on EVERY way in — create, edit, duplicate, import, undo, reorder, rescale — because
+    /// all of them write through `persistAndSync`. Left on, it would promise times that
+    /// never ring.
+    private fun kept(row: SessionTemplateEntity): SessionTemplateEntity =
+        if (scheduler != null || !row.remindersEnabled) row else row.copy(remindersEnabled = false)
+
     /// Asked on the first Save of a routine that WANTS reminders: by then the reason for
     /// the OS dialog is on the previous screen.
     private fun askNotificationPermissionOnce(draft: RoutineDraft) {
-        if (!draft.remindersEnabled || draft.reminders.isEmpty()) return
+        if (scheduler == null || !draft.remindersEnabled || draft.reminders.isEmpty()) return
         if (settings.didAskNotificationPermission) return
         val gate = notificationPermissionGate ?: return
         // Set BEFORE the ask: two quick saves would otherwise both see false and stack two
@@ -1485,8 +1509,12 @@ class TemplateStore(
 }
 
 /// Notes whether a unit of work touched the max table, so `persistAndSync` can catch a
-/// lying `maxesChanged = false`. The writer is the only door, so it can simply count.
-private class AuditingWriter(private val inner: StoreWriter) : StoreWriter {
+/// lying `maxesChanged = false`. The writer is the only door, so it can simply count — and
+/// for the same reason it is where a routine is put as the store keeps it (`kept`).
+private class AuditingWriter(
+    private val inner: StoreWriter,
+    private val kept: (SessionTemplateEntity) -> SessionTemplateEntity,
+) : StoreWriter {
     var touchedMax = false
         private set
 
@@ -1494,7 +1522,7 @@ private class AuditingWriter(private val inner: StoreWriter) : StoreWriter {
     override suspend fun allMaxes() = inner.allMaxes()
     override suspend fun logsFrom(dayKey: Int) = inner.logsFrom(dayKey)
 
-    override suspend fun putRoutine(row: SessionTemplateEntity) = inner.putRoutine(row)
+    override suspend fun putRoutine(row: SessionTemplateEntity) = inner.putRoutine(kept(row))
     override suspend fun removeRoutine(id: UUID) = inner.removeRoutine(id)
     override suspend fun putLog(row: WorkoutLogEntity) = inner.putLog(row)
     override suspend fun removeLog(id: UUID) = inner.removeLog(id)

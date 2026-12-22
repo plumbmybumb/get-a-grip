@@ -153,6 +153,7 @@ fun RootTabView() {
     val palette = LocalGripPalette.current
     val templates = LocalTemplateStore.current
     val feed = LocalHistoryFeed.current
+    val sessionDrafts = LocalSessionDrafts.current
     val reduceMotion = rememberReduceMotion()
 
     // Retain the route AND runner across Activity recreation — not process death, where the
@@ -407,7 +408,7 @@ fun RootTabView() {
                 Tab.Today -> TodayScreen(
                     onStart = { template, timerOnly ->
                         // Written on START: at 19:00 the question is which one you are in the middle of.
-                        val started = workouts.start(template) { sessionScope ->
+                        val started = workouts.start(template, sessionDrafts) { sessionScope ->
                             RunnerSession(
                                 plan = template.plan,
                                 routineName = template.name,

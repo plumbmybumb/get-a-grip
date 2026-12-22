@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import run.nuri.getagrip.data.CriticalForceRecordEntity
 import run.nuri.getagrip.data.GetAGripDatabase
 import run.nuri.getagrip.data.LogDayStamp
@@ -63,6 +64,11 @@ interface StoreGateway {
     /// Kept HERE, at the one door every write uses: the training-day repair writes straight
     /// through the gateway, and a caller-kept counter would miss it.
     val writeRevision: Long
+
+    /// Returns once nothing is running or queued — what a switch to somebody else waits
+    /// for, so the screen going away cannot take an unfinished save with it. A gateway that
+    /// answers in place has nothing to wait for.
+    suspend fun settle() {}
 }
 
 /// The mutations, named one by one rather than a live DAO, so `persistAndSync` can see
@@ -144,6 +150,15 @@ class RoomStoreGateway(
                 writeRevision++
             }
         }
+    }
+
+    /// More than one look: a mutation is several turns of the lane, and between two of them
+    /// it is free for an instant. The `yield` lets whoever just had it queue the next.
+    override suspend fun settle() {
+        do {
+            lane.withLock { }
+            yield()
+        } while (lane.isLocked)
     }
 
     /// A thrown read is a FAILED read, and the null says so — never an empty list. See
