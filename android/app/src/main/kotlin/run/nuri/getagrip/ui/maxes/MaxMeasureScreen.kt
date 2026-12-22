@@ -84,6 +84,7 @@ import run.nuri.getagrip.engine.MaxMeasurementDraft
 import run.nuri.getagrip.engine.MaxMeasurementResult
 import run.nuri.getagrip.engine.Side
 import run.nuri.getagrip.runner.KeepScreenOn
+import run.nuri.getagrip.runner.SessionVibration
 import run.nuri.getagrip.store.DeviceStore
 import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.store.LocalTemplateStore
@@ -195,7 +196,7 @@ fun MaxMeasureScreen(
     // The success haptic names its cause: a pull that beat its hand's best.
     LaunchedEffect(session) {
         snapshotFlow { session.newBestTick }.drop(1).collect {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (SessionVibration.enabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
 

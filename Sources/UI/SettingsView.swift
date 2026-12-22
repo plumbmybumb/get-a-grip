@@ -121,7 +121,9 @@ struct SettingsView: View {
 
     /// The cue tones' own level (GitHub issue 7). They play on the MEDIA output so a muted
     /// phone still hears them, which is exactly why the volume keys also move the video
-    /// someone is watching; this moves the tones alone. Haptics are not part of it.
+    /// someone is watching; this moves the tones alone.
+    ///
+    /// Vibration is the session's too, on a phone that has a motor — see `SessionVibration`.
     private var soundCard: some View {
         @Bindable var settings = settings
         let on = settings.cueSoundEnabled
@@ -150,8 +152,22 @@ struct SettingsView: View {
                 .foregroundStyle(Ink.secondary)
                 .disabled(!on)
                 .opacity(on ? 1 : 0.4)
+                if showsVibration {
+                    Toggle(isOn: $settings.sessionVibrationEnabled) {
+                        Text("Vibration").font(.system(.headline, weight: .semibold))
+                    }
+                    .accessibilityIdentifier("settings.vibration")
+                }
             }
         }
+    }
+
+    private var showsVibration: Bool {
+        #if DEBUG
+        // The Simulator has no motor, so its switch is shown on request.
+        if ProcessInfo.processInfo.arguments.contains("-previewVibration") { return true }
+        #endif
+        return SessionVibration.hasMotor
     }
 
     /// Built on the first release, not with the view: an audio engine per Settings
