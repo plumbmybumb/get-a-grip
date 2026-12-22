@@ -43,11 +43,11 @@ internal fun SupportCard(gauge: String, diagnostics: () -> String?) {
         modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CapsLabel(tr("Support"))
-            SupportRow(tr("Report a bug"), Icons.Outlined.BugReport) {
+            CardRow(tr("Report a bug"), Icons.Outlined.BugReport) {
                 val report = diagnostics()?.takeIf { it.isNotBlank() }
                 if (report == null) compose(bug = true) else pendingDiagnostics = report
             }
-            SupportRow(tr("Request a feature"), Icons.Outlined.Lightbulb) { compose(bug = false) }
+            CardRow(tr("Request a feature"), Icons.Outlined.Lightbulb) { compose(bug = false) }
             RateRow()
         }
     }
@@ -91,7 +91,7 @@ private fun RateRow() {
     val context = LocalContext.current
     val spoken = tr("Rate on Google Play")
     Column {
-        SupportRow(
+        CardRow(
             tr("Rate on Google Play"),
             Icons.Outlined.StarOutline,
             Modifier.semantics { contentDescription = spoken },
@@ -104,12 +104,17 @@ private fun RateRow() {
     }
 }
 
+/// One thing to do, in a Settings card. While it is under way it waits, with its icon turning.
 @Composable
-private fun SupportRow(title: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
+internal fun CardRow(
+    title: String, icon: ImageVector, modifier: Modifier = Modifier, isBusy: Boolean = false, onClick: () -> Unit,
+) {
+    val ink = LocalGripPalette.current.graphite
+    TextButton(onClick = onClick, enabled = !isBusy, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
         contentPadding = PaddingValues(vertical = 8.dp),
-        colors = ButtonDefaults.textButtonColors(contentColor = LocalGripPalette.current.graphite)) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+        colors = ButtonDefaults.textButtonColors(contentColor = ink, disabledContentColor = ink)) {
+        if (isBusy) CircularProgressIndicator(Modifier.size(22.dp), color = ink, strokeWidth = 2.dp)
+        else Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(12.dp))
         Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
     }

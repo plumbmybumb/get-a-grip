@@ -19,6 +19,7 @@ import run.nuri.getagrip.data.GetAGripDatabase
 import run.nuri.getagrip.data.LogDayStamp
 import run.nuri.getagrip.data.MaxRecordEntity
 import run.nuri.getagrip.data.SessionTemplateEntity
+import run.nuri.getagrip.data.StoredRows
 import run.nuri.getagrip.data.WorkoutLogEntity
 import java.time.Instant
 import java.util.UUID
@@ -53,6 +54,9 @@ interface StoreGateway {
     /// The day-filing columns of every session started before `before` — the repair's only
     /// read, a projection that decodes no blob. Null on failure.
     suspend fun dayStamps(before: Instant): List<LogDayStamp>?
+
+    /// All four tables as they stood at one moment, for a backup. Null when any read FAILED.
+    suspend fun everything(): StoredRows?
 
     /// One atomic unit of work. THROWS when it could not commit;
     /// `TemplateStore.persistAndSync` alone turns that into `saveError`.
@@ -89,6 +93,12 @@ interface StoreWriter {
     suspend fun removeMax(id: UUID)
     suspend fun putCriticalForce(row: CriticalForceRecordEntity)
     suspend fun removeCriticalForce(id: UUID)
+
+    /// A row from a backup, which never replaces: false, and nothing written, when its id is
+    /// here already.
+    suspend fun addLog(row: WorkoutLogEntity): Boolean
+    suspend fun addMax(row: MaxRecordEntity): Boolean
+    suspend fun addCriticalForce(row: CriticalForceRecordEntity): Boolean
 }
 
 /// Room, one call at a time.
@@ -136,6 +146,12 @@ class RoomStoreGateway(
 
     override suspend fun dayStamps(before: Instant): List<LogDayStamp>? =
         read { db.logs().dayStamps(before) }
+
+    override suspend fun everything(): StoredRows? = read {
+        db.withTransaction {
+            StoredRows(db.routines().all(), db.logs().all(), db.maxes().all(), db.criticalForce().all())
+        }
+    }
 
     override suspend fun write(work: suspend (StoreWriter) -> Unit) {
         lane.withLock {
@@ -189,4 +205,7 @@ private class RoomWriter(private val db: GetAGripDatabase) : StoreWriter {
     override suspend fun removeMax(id: UUID) = db.maxes().delete(id)
     override suspend fun putCriticalForce(row: CriticalForceRecordEntity) = db.criticalForce().upsert(row)
     override suspend fun removeCriticalForce(id: UUID) = db.criticalForce().delete(id)
+    override suspend fun addLog(row: WorkoutLogEntity) = db.logs().insertIfAbsent(row) != -1L
+    override suspend fun addMax(row: MaxRecordEntity) = db.maxes().insertIfAbsent(row) != -1L
+    override suspend fun addCriticalForce(row: CriticalForceRecordEntity) = db.criticalForce().insertIfAbsent(row) != -1L
 }

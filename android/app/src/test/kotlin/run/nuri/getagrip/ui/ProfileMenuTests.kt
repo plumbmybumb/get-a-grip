@@ -14,7 +14,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.node.RootForTest
-import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -30,7 +29,6 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -458,31 +456,8 @@ class ProfileMenuTests {
 
     private fun name(id: ProfileID) = application.profiles.name(id)
 
-    /// The screen with every window over it, each where the phone puts it.
-    private fun shot(folder: String, name: String, dialog: View? = null) {
-        val decor = controller.get().window.decorView
-        val picture = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(picture)
-        // A dialog with a field in it never comes to rest here, so it is not waited for.
-        val windows = if (dialog != null) listOf(dialog) else {
-            compose.waitForIdle()
-            compose.onAllNodes(isRoot()).fetchSemanticsNodes()
-                .map { (it.root as ViewRootForTest).view.rootView }.filter { it !== decor }
-        }
-        compose.runOnUiThread {
-            decor.draw(canvas)
-            windows.forEach { window ->
-                val at = IntArray(2).also(window::getLocationOnScreen)
-                canvas.save()
-                canvas.translate(at[0].toFloat(), at[1].toFloat())
-                window.draw(canvas)
-                canvas.restore()
-            }
-        }
-        val file = File("../../build/review/profiles/$folder/$name.png").canonicalFile
-        file.parentFile!!.mkdirs()
-        file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
+    private fun shot(folder: String, name: String, dialog: View? = null) =
+        compose.picture(controller.get(), "profiles/$folder/$name", dialog)
 
     // MARK: - Only yours
 

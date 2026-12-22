@@ -12,6 +12,7 @@ import run.nuri.getagrip.data.CriticalForceRecordEntity
 import run.nuri.getagrip.data.LogDayStamp
 import run.nuri.getagrip.data.MaxRecordEntity
 import run.nuri.getagrip.data.SessionTemplateEntity
+import run.nuri.getagrip.data.StoredRows
 import run.nuri.getagrip.data.WorkoutLogEntity
 import run.nuri.getagrip.engine.DayStamp
 import run.nuri.getagrip.engine.GripSpec
@@ -94,6 +95,7 @@ private class PreviewGateway(
     override suspend fun dayStamps(before: Instant) = logs.filter { it.startedAt.isBefore(before) }.map {
         LogDayStamp(it.id, it.startedAt, it.finishedAt, it.dayKey, it.kindRaw)
     }
+    override suspend fun everything() = StoredRows(routines, logs, maxes, emptyList())
     override suspend fun write(work: suspend (StoreWriter) -> Unit) = Unit
     override val writeRevision: Long = 0L
 
