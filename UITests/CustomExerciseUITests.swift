@@ -13,6 +13,9 @@ final class CustomExerciseUITests: XCTestCase {
         var app = launchApp(arguments: ["-mockDevice", "-seedNoRoutines", "-seedHistory", "-tab", "2",
                                         "-weightUnit", "kg"])
         openNewMax(in: app)
+        XCTAssertTrue(app.buttons["newMax.measure"].isHittable, "Neither way to record it is under the fold")
+        XCTAssertTrue(app.buttons["Enter by hand"].isHittable)
+        XCTAssertFalse(element("newMax.recentGrips", in: app).exists, "No routine, so no grips from one")
         name("  wrist  ", then: "Cancel", in: app)
         XCTAssertTrue(edge(in: app).exists, "Cancelling the name leaves the grip alone")
         name("  Wrist   flexion ", then: "Save", in: app)
