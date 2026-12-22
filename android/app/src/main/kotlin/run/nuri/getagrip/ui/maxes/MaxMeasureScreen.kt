@@ -250,7 +250,9 @@ fun MaxMeasureScreen(
         return
     }
     if (session.reviewing) {
-        MaxAttemptReviewScreen(session, onSave = ::save, onClose = { session.reviewing = false })
+        // Closing the screen is the whole of it: nothing is written before Save.
+        MaxAttemptReviewScreen(session, onSave = ::save, onDiscard = onClose,
+            onClose = { session.reviewing = false })
         return
     }
 
