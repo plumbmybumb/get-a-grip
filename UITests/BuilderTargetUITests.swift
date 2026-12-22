@@ -57,12 +57,19 @@ final class BuilderTargetUITests: XCTestCase {
     /// The page dots stand above the page, and the clock is asked about once there is a range.
     func testTheClockIsAskedAboutOnlyWithATarget() {
         let app = launchApp(arguments: ["-mockDevice", "-seedTwoRoutines", "-seedHistory", "-previewBuilderNew",
-                                        "-builderSeedSets", "1", "-builderPage", "1", "-builderOpenTarget"])
+                                        "-builderSeedSets", "1", "-builderPage", "1"])
         defer { app.terminate() }
-        let none = app.buttons["None"].firstMatch
-        XCTAssertTrue(none.waitForExistence(timeout: 8))
+        XCTAssertTrue(target(in: app).waitForExistence(timeout: 8))
         let dots = app.descendants(matching: .any)["Rhythm, page 1 of 3"].firstMatch
         XCTAssertLessThan(dots.frame.maxY, app.textFields.firstMatch.frame.minY)
+        // Opening it brings every choice above the Next button.
+        target(in: app).tap()
+        let custom = app.buttons["Custom"].firstMatch
+        XCTAssertTrue(custom.waitForExistence(timeout: 3))
+        waitFor(custom, NSPredicate { chip, _ in
+            (chip as? XCUIElement).map { $0.frame.maxY < app.buttons["Next"].firstMatch.frame.minY } ?? false
+        }, timeout: 3)
+        let none = app.buttons["None"].firstMatch
         XCTAssertTrue(app.buttons["% of critical force"].firstMatch.exists)
 
         reveal(none, in: app)

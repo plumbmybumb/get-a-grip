@@ -501,6 +501,7 @@ extension BackupRule {
         .optional("setBreakSeconds", .whole()), .optional("leadInSeconds", .whole()),
         .optional("thresholdKg", .kg), .optional("waitForReleaseBeforeRest", .flag),
         .optional("pausesOutsideTargetBand", .flag), .optional("pausesAboveTargetBand", .flag),
+        .optional("targetLoKg", .kg), .optional("targetHiKg", .kg),
         .optional("targetLoPercent", .decimal()), .optional("targetHiPercent", .decimal()),
         .optional("targetMaxSeconds", .whole()), .optional("targetBasis", .word),
     ]
