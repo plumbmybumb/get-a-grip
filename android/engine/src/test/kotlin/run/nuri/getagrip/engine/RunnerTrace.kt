@@ -374,6 +374,7 @@ object RunnerScenarios {
         lightBandsStopWithoutAPull(),
         reconnectAtLetGoAsksAgain(),
         reconnectBetweenRoundsAsksAgain(),
+        skippingPastTheOtherHandIsOneHold(),
     )
 
     /// A rep held cleanly to its target, banked and closed.
@@ -1020,6 +1021,33 @@ object RunnerScenarios {
         show()
         letGo()
         show()
+        hold(pulling, 2.4)
+    }
+
+    /// The other hand's pull is skipped before anybody saw this one let go: without a link, then
+    /// behind a pause. This hand is next again, and holds on.
+    private fun skippingPastTheOtherHandIsOneHold() = RunnerTrace(
+        "skipping-past-the-other-hand-is-one-hold",
+        plan(reps = 3, hold = 2, rest = 0, mode = HandMode.alternateEachRep),
+    ).apply {
+        start()
+        hold(pulling, 2.4)
+        send(RunnerEvent.ConnectionLost)
+        send(RunnerEvent.SkipRep)
+        show()
+        send(RunnerEvent.ConnectionRestored)
+        hold(pulling, 2.4)
+        show()
+        send(RunnerEvent.Pause)
+        send(RunnerEvent.ConnectionLost)
+        send(RunnerEvent.ConnectionRestored)
+        hold(pulling, 0.4)
+        send(RunnerEvent.Resume)
+        send(RunnerEvent.SkipRep)
+        show()
+        hold(pulling, 2.4)
+        show()
+        letGo()
         hold(pulling, 2.4)
     }
 

@@ -267,7 +267,8 @@ struct SessionRunner: Sendable {
     private var pausedAt: TimeInterval = 0
 
     /// The pull that was last armed or running: its hand is the one on the edge. A pull
-    /// skipped from a rest, a lead-in or LET GO was neither, so it never moves this.
+    /// skipped from a rest, a lead-in or LET GO was neither, so it never moves this; nor does
+    /// one that is armed while `releaseUnseen`.
     private var edgeSlot: Int?
     /// The last pull each hand actually STARTED, for `handRecovery` and `handGrip`.
     private var lastStartedLeft: Int?
@@ -277,10 +278,10 @@ struct SessionRunner: Sendable {
     private var restIsWaived = false
     /// The link went, and no reading has come since to say whether anybody is on the edge.
     private var isBlind = false
-    /// The pull whose hand nobody has seen let go, where the next pull is the other hand's and
-    /// nothing counts down before it. The link went at LET GO, or the pull was skipped without
-    /// one. Until a reading falls below the line, that load is not the next pull's.
-    private var unseenRelease: Int?
+    /// The other hand's pull is armed, but nobody has seen `edgeSlot`'s hand let go and nothing
+    /// counted down in between: the link went at LET GO, or a pull was skipped without one.
+    /// Until a reading falls below the line, the load on the edge is not the armed pull's.
+    private var releaseUnseen = false
 
     /// Previous sample, for wrap-aware deltas. Set to nil whenever the timeline breaks
     /// (pause, reconnect, tare) so an outage is never credited as hang time.
@@ -386,7 +387,7 @@ struct SessionRunner: Sendable {
     /// Hand the rep over. With a gauge that means WAITING for the load; without one the
     /// hold starts on the same beat, which is what a count-in is for.
     private mutating func arm(slot index: Int, at t: TimeInterval) -> [RunnerCue] {
-        edgeSlot = index
+        if timerOnly || !releaseUnseen { edgeSlot = index }
         guard timerOnly else {
             phase = .armed(slot: index)
             return [.armed(slots[index].side)]
@@ -488,7 +489,7 @@ struct SessionRunner: Sendable {
     private mutating func moveOn(after index: Int, at t: TimeInterval) -> [RunnerCue] {
         let rest = restOwed(after: index)
         guard rest > 0 else {
-            if isBlind, unseenRelease == nil, isOtherHandNext(after: index) { unseenRelease = edgeSlot }
+            releaseUnseen = isBlind && isOtherHandNext(after: index)
             return enter(slot: index + 1, at: t)
         }
         phase = .resting(slot: index)
@@ -518,6 +519,12 @@ struct SessionRunner: Sendable {
     private func isOtherHandNext(after index: Int) -> Bool {
         guard let edgeSlot else { return false }
         return slots[edgeSlot].side != slots[index + 1].side
+    }
+
+    /// The release nobody had seen has been: the armed pull has the edge.
+    private mutating func handOver(to index: Int) {
+        releaseUnseen = false
+        edgeSlot = index
     }
 
     /// At or above this, the hand is still on the edge: the session's release line. Where the
@@ -594,7 +601,7 @@ struct SessionRunner: Sendable {
     private mutating func beginCountdown(seconds: Int, at t: TimeInterval,
                                          tick: (Int) -> RunnerCue) -> [RunnerCue] {
         // A gap that counts down has its own rule, whatever the edge holds.
-        unseenRelease = nil
+        releaseUnseen = false
         countdownEndsAt = t + TimeInterval(seconds)
         countdownDuration = TimeInterval(seconds)
         lastAnnouncedSecond = seconds
@@ -662,17 +669,16 @@ struct SessionRunner: Sendable {
         isBlind = linkIsDown
         defer { lastSample = sample }
         // Seen at last, also behind a pause.
-        if unseenRelease != nil, let next = pending(in: phase), sample.kg < edgeLine(after: next - 1) {
-            unseenRelease = nil
+        if releaseUnseen, let next = pending(in: phase), sample.kg < edgeLine(after: next - 1) {
+            handOver(to: next)
         }
 
         switch phase {
         case .armed(let index):
-            guard let holder = unseenRelease else { return armedSample(sample, slot: index, at: t) }
+            guard releaseUnseen else { return armedSample(sample, slot: index, at: t) }
             // The link is back and the edge is still loaded: LET GO, as if it had never gone.
             if !linkIsDown {
-                unseenRelease = nil
-                edgeSlot = holder
+                releaseUnseen = false
                 phase = .releasing(slot: index - 1)
             }
             return []
@@ -836,7 +842,7 @@ struct SessionRunner: Sendable {
         breakTimeline()
         // A rep waits for the gauge; LET GO does not. Waiting for a release nobody can
         // observe would strand the session with no clock and no way out but Skip. What the
-        // edge holds is asked again when the link is back — see `unseenRelease`.
+        // edge holds is asked again when the link is back — see `releaseUnseen`.
         if case .releasing(let index) = phase {
             return [.connectionLost] + moveOn(after: index, at: t)
         }
@@ -870,7 +876,7 @@ struct SessionRunner: Sendable {
         // and steals none either.
         if inner.isCountingDown { countdownEndsAt += t - pausedAt }
         // Resuming with the link back and nothing read yet is taken as ready for the next pull.
-        if isBlind, !linkIsDown { unseenRelease = nil }
+        if isBlind, !linkIsDown, releaseUnseen, let next = pending(in: inner) { handOver(to: next) }
         phase = inner
         breakTimeline()
         return []

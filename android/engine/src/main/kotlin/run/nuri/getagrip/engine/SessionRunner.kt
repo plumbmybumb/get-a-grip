@@ -315,7 +315,8 @@ class SessionRunner(
     private var pausedAt: Double = 0.0
 
     /// The pull that was last armed or running: its hand is the one on the edge. A pull
-    /// skipped from a rest, a lead-in or LET GO was neither, so it never moves this.
+    /// skipped from a rest, a lead-in or LET GO was neither, so it never moves this; nor does
+    /// one that is armed while `releaseUnseen`.
     private var edgeSlot: Int? = null
 
     /// The last pull each hand actually STARTED, for `handRecovery` and `handGrip`.
@@ -329,10 +330,10 @@ class SessionRunner(
     /// The link went, and no reading has come since to say whether anybody is on the edge.
     private var isBlind = false
 
-    /// The pull whose hand nobody has seen let go, where the next pull is the other hand's and
-    /// nothing counts down before it. The link went at LET GO, or the pull was skipped without
-    /// one. Until a reading falls below the line, that load is not the next pull's.
-    private var unseenRelease: Int? = null
+    /// The other hand's pull is armed, but nobody has seen `edgeSlot`'s hand let go and nothing
+    /// counted down in between: the link went at LET GO, or a pull was skipped without one.
+    /// Until a reading falls below the line, the load on the edge is not the armed pull's.
+    private var releaseUnseen = false
 
     /// Previous sample, for wrap-aware deltas. Set to null whenever the timeline breaks
     /// (pause, reconnect, tare) so an outage is never credited as hang time.
@@ -430,7 +431,7 @@ class SessionRunner(
     /// Hand the rep over. With a gauge that means WAITING for the load; without one the
     /// hold starts on the same beat, which is what a count-in is for.
     private fun arm(index: Int, t: Double): List<RunnerCue> {
-        edgeSlot = index
+        if (timerOnly || !releaseUnseen) edgeSlot = index
         if (!timerOnly) {
             phase = RunnerPhase.Armed(index)
             return listOf(RunnerCue.Armed(slots[index].side))
@@ -530,7 +531,7 @@ class SessionRunner(
     private fun moveOn(afterIndex: Int, t: Double): List<RunnerCue> {
         val rest = restOwed(afterIndex)
         if (rest <= 0) {
-            if (isBlind && unseenRelease == null && isOtherHandNext(afterIndex)) unseenRelease = edgeSlot
+            releaseUnseen = isBlind && isOtherHandNext(afterIndex)
             return enter(afterIndex + 1, t)
         }
         phase = RunnerPhase.Resting(afterIndex)
@@ -560,6 +561,12 @@ class SessionRunner(
     private fun isOtherHandNext(afterIndex: Int): Boolean {
         val edge = edgeSlot ?: return false
         return slots[edge].side != slots[afterIndex + 1].side
+    }
+
+    /// The release nobody had seen has been: the armed pull has the edge.
+    private fun handOver(index: Int) {
+        releaseUnseen = false
+        edgeSlot = index
     }
 
     /// At or above this, the hand is still on the edge: the session's release line. Where the
@@ -635,7 +642,7 @@ class SessionRunner(
 
     private fun beginCountdown(seconds: Int, t: Double, tick: (Int) -> RunnerCue): List<RunnerCue> {
         // A gap that counts down has its own rule, whatever the edge holds.
-        unseenRelease = null
+        releaseUnseen = false
         countdownEndsAt = t + seconds.toDouble()
         countdownDuration = seconds.toDouble()
         lastAnnouncedSecond = seconds
@@ -707,19 +714,18 @@ class SessionRunner(
         currentKg = sample.kg
         isBlind = linkIsDown
         // Seen at last, also behind a pause.
-        if (unseenRelease != null) {
+        if (releaseUnseen) {
             val next = pending(phase)
-            if (next != null && sample.kg < edgeLine(next - 1)) unseenRelease = null
+            if (next != null && sample.kg < edgeLine(next - 1)) handOver(next)
         }
         try {
             return when (val current = phase) {
                 is RunnerPhase.Armed -> {
-                    val holder = unseenRelease ?: return armedSample(sample, current.slot, t)
+                    if (!releaseUnseen) return armedSample(sample, current.slot, t)
                     // The link is back and the edge is still loaded: LET GO, as if it had never
                     // gone.
                     if (!linkIsDown) {
-                        unseenRelease = null
-                        edgeSlot = holder
+                        releaseUnseen = false
                         phase = RunnerPhase.Releasing(current.slot - 1)
                     }
                     emptyList()
@@ -886,7 +892,7 @@ class SessionRunner(
         breakTimeline()
         // A rep waits for the gauge; LET GO does not. Waiting for a release nobody can
         // observe would strand the session with no clock and no way out but Skip. What the
-        // edge holds is asked again when the link is back — see `unseenRelease`.
+        // edge holds is asked again when the link is back — see `releaseUnseen`.
         val current = phase
         if (current is RunnerPhase.Releasing) {
             return listOf(RunnerCue.ConnectionLost) + moveOn(current.slot, t)
@@ -924,7 +930,7 @@ class SessionRunner(
         // and steals none either.
         if (inner.isCountingDown) countdownEndsAt += t - pausedAt
         // Resuming with the link back and nothing read yet is taken as ready for the next pull.
-        if (isBlind && !linkIsDown) unseenRelease = null
+        if (isBlind && !linkIsDown && releaseUnseen) pending(inner)?.let(::handOver)
         phase = inner
         breakTimeline()
         return emptyList()

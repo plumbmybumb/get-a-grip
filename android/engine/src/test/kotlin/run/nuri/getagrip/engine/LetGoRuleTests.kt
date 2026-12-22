@@ -343,6 +343,28 @@ class LetGoRuleTests {
         assertEquals(RunnerPhase.Releasing(0), session.runner.phase, "the left hand never let go")
     }
 
+    /// The right hand's pull was only ever armed on paper, so skipping it leaves the left hand
+    /// on the edge, and its own next pull goes on from there.
+    @Test
+    fun skippingPastTheOtherHandsPullIsOneContinuousHold() {
+        // Skipped without a link; or behind a pause, with the load read before Resume.
+        for (paused in listOf(false, true)) {
+            val session = afterFirstPull(plan())
+            if (paused) session.send(RunnerEvent.Pause)
+            session.send(RunnerEvent.ConnectionLost)
+            if (paused) {
+                session.send(RunnerEvent.ConnectionRestored)
+                session.sample(20.0)
+                session.send(RunnerEvent.Resume)
+            }
+            session.send(RunnerEvent.SkipRep)
+            assertEquals(RunnerPhase.Armed(2), session.runner.phase, "paused: $paused")
+            session.send(RunnerEvent.ConnectionRestored)
+            session.hold(20.0, 1.0)
+            assertEquals(RunnerPhase.Working(2), session.runner.phase, "paused: $paused")
+        }
+    }
+
     @Test
     fun aReconnectAsksNothingOfTheSameHandOrAfterACountdown() {
         val same = SessionDriver(plan(mode = HandMode.bothHands))

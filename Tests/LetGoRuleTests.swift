@@ -306,6 +306,27 @@ final class LetGoRuleTests: XCTestCase {
         XCTAssertEqual(session.runner.phase, .releasing(slot: 0), "the left hand never let go")
     }
 
+    /// The right hand's pull was only ever armed on paper, so skipping it leaves the left hand
+    /// on the edge, and its own next pull goes on from there.
+    func testSkippingPastTheOtherHandsPullIsOneContinuousHold() {
+        // Skipped without a link; or behind a pause, with the load read before Resume.
+        for paused in [false, true] {
+            var session = afterFirstPull(plan())
+            if paused { session.send(.pause) }
+            session.send(.connectionLost)
+            if paused {
+                session.send(.connectionRestored)
+                session.sample(20)
+                session.send(.resume)
+            }
+            session.send(.skipRep)
+            XCTAssertEqual(session.runner.phase, .armed(slot: 2), "paused: \(paused)")
+            session.send(.connectionRestored)
+            session.hold(20, for: 1)
+            XCTAssertEqual(session.runner.phase, .working(slot: 2), "paused: \(paused)")
+        }
+    }
+
     func testAReconnectAsksNothingOfTheSameHandOrAfterACountdown() {
         var same = SessionDriver(plan(mode: .bothHands))
         same.send(.start)
