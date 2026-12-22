@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -119,6 +120,7 @@ import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.HandsHeader
 import run.nuri.getagrip.ui.components.HouseSegmentedRow
 import run.nuri.getagrip.ui.components.FingerGlyph
+import run.nuri.getagrip.ui.components.FingerGripControls
 import run.nuri.getagrip.ui.components.FingerPips
 import run.nuri.getagrip.ui.components.DockButton
 import run.nuri.getagrip.ui.components.DockNote
@@ -134,6 +136,7 @@ import run.nuri.getagrip.ui.components.rememberStageGeometry
 import run.nuri.getagrip.ui.components.HoldToStopTestButton
 import run.nuri.getagrip.ui.components.IntValueRow
 import run.nuri.getagrip.ui.components.PositionChipRow
+import run.nuri.getagrip.ui.components.rememberUsedExercises
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.maxes.GaugeZeroButton
 import run.nuri.getagrip.ui.maxes.relative
@@ -459,17 +462,21 @@ private fun Setup(request: CriticalForceTestRequest) {
                     }
                 }
             }
-            IntValueRow(title = tr("Edge"), value = request.grip.edgeMM, range = 4..45, unit = tr("mm"),
-                limit = GripSpec.edgeRange, presets = listOf(6, 10, 20, 30)) {
-                request.grip = request.grip.withEdgeMM(it)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CapsLabel(tr("FINGERS"))
-                FingerPips(request.grip.fingers, request.grip.position) { request.grip = request.grip.withFingers(it) }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CapsLabel(tr("POSITION"))
-                PositionChipRow(request.grip.position) { request.grip = request.grip.withPosition(it) }
+            Column {
+                FingerGripControls(request.grip, PaddingValues(bottom = 18.dp), spacing = 18.dp) { grip ->
+                    IntValueRow(title = tr("Edge"), value = grip.edgeMM, range = 4..45, unit = tr("mm"),
+                        limit = GripSpec.edgeRange, presets = listOf(6, 10, 20, 30)) {
+                        request.grip = request.grip.withEdgeMM(it)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CapsLabel(tr("FINGERS"))
+                        FingerPips(grip.fingers, grip.position) { request.grip = request.grip.withFingers(it) }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CapsLabel(tr("POSITION"))
+                    PositionChipRow(request.grip, rememberUsedExercises()) { request.grip = it }
+                }
             }
         }
     }

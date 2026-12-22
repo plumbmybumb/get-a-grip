@@ -104,17 +104,21 @@ fun NewMaxSheet(
                     }
                 }
             }
-            IntValueRow(title = tr("Edge"), value = draft.grip.edgeMM, range = 4..45,
-                unit = tr("mm"), limit = GripSpec.edgeRange, presets = listOf(6, 10, 20, 30)) {
-                draft.grip = draft.grip.withEdgeMM(it)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CapsLabel(tr("FINGERS"))
-                FingerPips(draft.grip.fingers, draft.grip.position) { draft.grip = draft.grip.withFingers(it) }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CapsLabel(tr("GRIP"))
-                PositionChipRow(draft.grip.position) { draft.grip = draft.grip.withPosition(it) }
+            Column {
+                FingerGripControls(draft.grip, PaddingValues(bottom = 20.dp), spacing = 20.dp) { grip ->
+                    IntValueRow(title = tr("Edge"), value = grip.edgeMM, range = 4..45,
+                        unit = tr("mm"), limit = GripSpec.edgeRange, presets = listOf(6, 10, 20, 30)) {
+                        draft.grip = draft.grip.withEdgeMM(it)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CapsLabel(tr("FINGERS"))
+                        FingerPips(grip.fingers, grip.position) { draft.grip = draft.grip.withFingers(it) }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CapsLabel(tr("GRIP"))
+                    PositionChipRow(draft.grip, rememberUsedExercises()) { draft.grip = it }
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PrimaryButton(tr("Measure on the gauge"), modifier = Modifier.testTag("newMax.measure")) {

@@ -154,6 +154,11 @@ class TemplateStore(
     var currentMaxes: Map<String, MaxRecordEntity> by mutableStateOf(emptyMap())
         private set
 
+    /// `currentMaxes` with the timed ones still in. For what has been measured at all, never
+    /// for how strong anybody is.
+    var newestMaxes: Map<String, MaxRecordEntity> by mutableStateOf(emptyMap())
+        private set
+
     /// The same maxes as the engine consumes them: by grip AND hand, in kilograms. STORED
     /// and rebuilt with `currentMaxes`, never computed per access: the builder reads it on
     /// every drag frame.
@@ -327,6 +332,7 @@ class TemplateStore(
         routineNames = ordered.associate { it.id to it.name }
         if (maxes != null) {
             val newest = newestPerGrip(maxes)
+            newestMaxes = newest
             // `currentMaxes` stays PEAK maxes only — every reader of it predates timed maxes
             // and means the peak. The table carries both, in separate slots.
             currentMaxes = newest.filterValues { it.isPeak }
