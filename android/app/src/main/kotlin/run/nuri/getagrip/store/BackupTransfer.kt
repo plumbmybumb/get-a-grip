@@ -106,7 +106,12 @@ internal object BackupTransfer {
         /// New here, or a routine that was newer than ours.
         val added: BackupCounts = BackupCounts(),
         val alreadyHere: Int = 0,
-    )
+    ) {
+        /// Of the routines that are new here, not the updated ones, how many had their reminders
+        /// on where they came from.
+        var newWithReminders: Int = 0
+            internal set
+    }
 
     /// By id: what is here stays, except a routine the file has a newer version of. One
     /// transaction, so a run that dies on the way has stored nothing.
@@ -155,7 +160,7 @@ internal object BackupTransfer {
         newRoutines
             .sortedWith(compareBy({ it.sortIndex }, { it.createdAt }, { it.id.toString() }))
             .forEachIndexed { index, row -> writer.putRoutine(row.toEntity(next + index, remindersEnabled = false)) }
-        return Outcome(added, alreadyHere)
+        return Outcome(added, alreadyHere).apply { newWithReminders = newRoutines.count { it.remindersEnabled } }
     }
 }
 

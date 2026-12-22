@@ -9,6 +9,7 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.staticCompositionLocalOf
+import run.nuri.getagrip.engine.DisplayText
 import run.nuri.getagrip.runner.FinishedSessionDraftStore
 import run.nuri.getagrip.store.LocalHistoryFeed
 import run.nuri.getagrip.store.LocalPersonSettings
@@ -49,6 +50,11 @@ internal fun ProfileState(id: ProfileID, content: @Composable () -> Unit) {
 /// **Whose training this is, when it is not yours**; null when it is. What a screen names
 /// itself with, and how it knows to leave out what is only yours: reminders, the rating ask.
 val LocalExtraName: ProvidableCompositionLocal<String?> = compositionLocalOf { null }
+
+/// The same name in front of what a number is taken for: "Sam · 20 mm · 4 fingers · Half
+/// crimp". Yours goes without. Where the line breaks, the dot stays with the name.
+@Composable
+internal fun named(text: String): String = LocalExtraName.current?.let { "$it${DisplayText.NBSP}· $text" } ?: text
 
 /// Everybody, for the menu that changes who is on screen. Null outside the real app, where
 /// there is nobody to change to.

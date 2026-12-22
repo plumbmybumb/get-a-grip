@@ -272,21 +272,66 @@ class BackupScreenTests {
         compose.onNodeWithText("Backup of Zoé", substring = true).assertExists()
         compose.onNodeWithTag("backup.counts").assertTextEquals("Routines: 2 · Workouts: 2 · Maxes: 2 · Tests: 1")
         compose.onNodeWithText("Skipped", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Reminders", substring = true).assertDoesNotExist()
         assertEquals(emptyList(), workouts(application.profiles.own), "nothing before the confirm tap")
 
-        tap("Import into Me")
+        tap("Import")
         settle { importing()?.step is BackupImport.Step.Done }
         compose.onNodeWithTag("backup.counts").assertTextEquals("Routines: 2 · Workouts: 2 · Maxes: 2 · Tests: 1")
-        compose.onNodeWithText("Already here: 0").assertExists()
+        compose.onNodeWithText("Already here", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Skipped", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Reminders are off for the new routines.").assertExists()
         tap("Done")
         assertNull(importing())
         settle { application.profiles.own.historyFeed.logs.size == 2 }
 
         open(sample)
-        tap("Import into Me")
+        tap("Import")
         settle { importing()?.step is BackupImport.Step.Done }
         compose.onNodeWithTag("backup.counts").assertTextEquals("Routines: 0 · Workouts: 0 · Maxes: 0 · Tests: 0")
         compose.onNodeWithText("Already here: 7").assertExists()
+        compose.onNodeWithText("Reminders", substring = true).assertDoesNotExist()
+    }
+
+    /// Whose data it is, and who a backup would go to, are said once there is somebody to mix
+    /// up with.
+    @Test fun withTwoPeopleTheCardAndTheButtonSayWho() {
+        alexIsTraining()
+        launch()
+        compose.onNodeWithText("ALEX").assertExists()
+        compose.onNodeWithText("YOUR DATA").assertDoesNotExist()
+        open(sample)
+        button("Import").assertDoesNotExist()
+        tap("Import into Alex")
+        settle { importing()?.step is BackupImport.Step.Done }
+        compose.onNodeWithText("Reminders", substring = true).assertDoesNotExist()
+        tap("Done")
+
+        compose.runOnIdle { application.storeScope.launch { application.profiles.show(ProfileID.own) } }
+        settle { application.profiles.active.id == ProfileID.own }
+        button("Settings").performClick()
+        compose.onNodeWithText("YOUR DATA").assertExists()
+        compose.onNodeWithText("ALEX").assertDoesNotExist()
+        open(sample)
+        button("Import into Me").assertExists()
+    }
+
+    /// Yours are as you left them; only what is new came in without its reminders.
+    @Test fun aRoutineThatWasOnlyUpdatedSaysNothingAboutReminders() {
+        launch()
+        open(sample)
+        tap("Import")
+        settle { importing()?.step is BackupImport.Step.Done }
+        tap("Done")
+        open(sample.lines().joinToString("\n") { line ->
+            if ("\"type\":\"routine\"" !in line) line
+            else line.replace(Regex("\"updatedAt\":\\d+"), "\"updatedAt\":${Instant.now().toEpochMilli() - 1_000}")
+        })
+        tap("Import")
+        settle { importing()?.step is BackupImport.Step.Done }
+        compose.onNodeWithTag("backup.counts").assertTextEquals("Routines: 2 · Workouts: 0 · Maxes: 0 · Tests: 0")
+        compose.onNodeWithText("Already here: 5").assertExists()
+        compose.onNodeWithText("Reminders", substring = true).assertDoesNotExist()
     }
 
     @Test fun cancelStoresNothingAndRefusedSaysWhy() {
@@ -294,7 +339,7 @@ class BackupScreenTests {
         open(sample)
         tap("Cancel")
         assertNull(importing())
-        compose.onNodeWithText("Import into Me").assertDoesNotExist()
+        button("Import").assertDoesNotExist()
         open(sample)
         compose.runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
         compose.waitForIdle()
@@ -318,7 +363,7 @@ class BackupScreenTests {
         compose.runOnUiThread { controller.recreate() }
         compose.waitForIdle()
         assertEquals(backup, importing())
-        tap("Import into Me")
+        tap("Import")
         settle { backup?.step is BackupImport.Step.Done }
         assertEquals(2, workouts(application.profiles.own).size)
     }
@@ -367,7 +412,7 @@ class BackupScreenTests {
             leave()
             compose.mainClock.advanceTimeBy(64)
             assertEquals(backup, importing(), "still on its way")
-            button("Import into Me").performSemanticsAction(SemanticsActions.OnClick)
+            button("Import").performSemanticsAction(SemanticsActions.OnClick)
             compose.mainClock.autoAdvance = true
             compose.waitForIdle()
             assertEquals(BackupImport.Step.Ready, backup.step)
@@ -390,30 +435,29 @@ class BackupScreenTests {
                 .invoke(controller.get(), asked.requestCode, Activity.RESULT_OK, Intent().setData(picked("backup.jsonl", sample)))
         }
         settle { importing()?.step == BackupImport.Step.Ready }
-        tap("Import into Me")
+        tap("Import")
         settle { importing()?.step is BackupImport.Step.Done }
         assertEquals(2, workouts(application.profiles.own).size)
     }
 
     // MARK: - What it looks like
 
-    @Test fun itFitsInLight() = everyScreen("light", "Settings", "Import into %s", "Cancel")
+    @Test fun itFitsInLight() = everyScreen("light", "Settings", "Import", "Import into %s", "Cancel")
 
     @Test @Config(qualifiers = "fr-w360dp-h740dp-night-xhdpi")
-    fun itFitsInFrenchInTheDark() = everyScreen("dark-fr", "Réglages", "Importer dans %s", "Annuler")
+    fun itFitsInFrenchInTheDark() = everyScreen("dark-fr", "Réglages", "Importer", "Importer dans %s", "Annuler")
 
     @Test fun itFitsAtTheLargestText() {
         RuntimeEnvironment.setFontScale(2f)
-        everyScreen("large-text", "Settings", "Import into %s", "Cancel")
+        everyScreen("large-text", "Settings", "Import", "Import into %s", "Cancel")
     }
 
-    private fun everyScreen(folder: String, settings: String, import: String, cancel: String) {
+    private fun everyScreen(folder: String, settings: String, confirm: String, into: String, cancel: String) {
         fun shot(name: String) = compose.picture(controller.get(), "backup/$folder/$name")
         launch(settings)
         reach("backup.import")
         compose.onNodeWithTag("backup.export").assertIsDisplayed()
         shot("1-card")
-        val confirm = import.format(application.profiles.name(ProfileID.own))
         val slow = CountDownLatch(1)
         val cloud = Uri.parse("content://cloud/1")
         shadowOf(application.contentResolver).registerInputStreamSupplier(cloud) {
@@ -456,12 +500,17 @@ class BackupScreenTests {
         open(sample.replaceFirst("\"version\":1", "\"version\":2"))
         shot("8-newer")
         compose.runOnIdle { presentation().importing = null }
-        // As long as a name can be, at both ends.
+        // As long as a name can be, at both ends, and somebody else to tell it from.
         val longest = "Maximiliane Featherstonehaugh-Cholmondeley van der Westhuizen".take(60)
-        compose.runOnIdle { application.storeScope.launch { application.profiles.rename(ProfileID.own, longest) } }
-        settle { application.profiles.name(ProfileID.own) == longest }
+        compose.runOnIdle {
+            application.storeScope.launch {
+                application.profiles.rename(ProfileID.own, longest)
+                application.profiles.add("Maximilian-Alexander")
+            }
+        }
+        settle { application.profiles.name(ProfileID.own) == longest && application.profiles.people.size == 2 }
         open(sample.replaceFirst("Zoé & Max 🧗", longest))
-        button(import.format(longest)).assertIsWhole()
+        button(into.format(longest)).assertIsWhole()
         shot("11-longest-name")
         compose.runOnIdle { presentation().importing = null }
 
@@ -478,5 +527,11 @@ class BackupScreenTests {
         settle { presentation().exporting?.step != BackupExport.Step.Writing }
         assertEquals(1, assertIs<BackupExport.Step.LeftOut>(presentation().exporting?.step).rows)
         shot("10-left-out")
+        compose.runOnIdle { presentation().exporting = null }
+        compose.runOnIdle { application.storeScope.launch { application.profiles.run { show(people.last()) } } }
+        settle { !application.profiles.active.id.isOwn }
+        button(settings).performClick()
+        reach("backup.import")
+        shot("12-card-of-somebody-else")
     }
 }

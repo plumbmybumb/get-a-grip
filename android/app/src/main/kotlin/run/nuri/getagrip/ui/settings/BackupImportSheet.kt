@@ -97,7 +97,7 @@ internal fun BackupImportSheet(backup: BackupImport, onClose: () -> Unit) {
             when (step) {
                 Step.Reading, Step.Ready, Step.Writing -> {
                     if (step == Step.Ready) {
-                        PrimaryButton(tr("Import into %s", backup.receiver), onClick = {
+                        PrimaryButton(backup.receiver?.let { tr("Import into %s", it) } ?: tr("Import"), onClick = {
                             // Not from a sheet already on its way out: it would write unseen.
                             if (sheetState.targetValue != SheetValue.Hidden) backup.confirm()
                         })
@@ -127,11 +127,12 @@ private fun Card(backup: BackupImport) {
                 Title(nameOf(file.header), isDone = step is Step.Done)
                 if (step is Step.Done) {
                     Line(counts(step.outcome.added), Modifier.testTag("backup.counts"))
-                    Line(tr("Already here: %d", step.outcome.alreadyHere))
+                    if (step.outcome.alreadyHere > 0) Line(tr("Already here: %d", step.outcome.alreadyHere))
                 } else {
                     Line(counts(file.counts), Modifier.testTag("backup.counts"))
                 }
                 if (file.skipped > 0) Line(tr("Skipped: %d", file.skipped))
+                if (backup.leftRemindersOff) Line(tr("Reminders are off for the new routines."))
             }
         }
     }

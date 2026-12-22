@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import run.nuri.getagrip.data.CriticalForceRecordEntity
 import run.nuri.getagrip.engine.CriticalForceResult
 import run.nuri.getagrip.engine.CriticalForceRules
+import run.nuri.getagrip.engine.DisplayText
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.roundToIntSaturating
 import run.nuri.getagrip.ui.components.CapsLabel
@@ -144,11 +145,14 @@ private val UNIT_SIZE = 21.sp
 
 /// One number, then what it means. The hero is CF; everything else is in secondary ink,
 /// because the other apps' failure was to give every figure the same voice.
+///
+/// `whose` is asked for where the test is saved; a saved one is read among their own.
 @Composable
-fun CriticalForceHeadline(summary: CriticalForceSummary, modifier: Modifier = Modifier) {
+fun CriticalForceHeadline(summary: CriticalForceSummary, modifier: Modifier = Modifier, whose: String? = null) {
     val palette = LocalGripPalette.current
     val ratios = criticalForceRatioLine(summary.percentOfMax, summary.percentOfBodyMass, ofYour = true)
     val spoken = listOfNotNull(
+        whose,
         WeightUnits.tr("Critical force %s kilograms", WeightUnits.number(summary.criticalForceKg)),
         ratios,
     ).joinToString(". ")
@@ -158,7 +162,8 @@ fun CriticalForceHeadline(summary: CriticalForceSummary, modifier: Modifier = Mo
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            CapsLabel(tr("CRITICAL FORCE"), Modifier.clearAndSetSemantics {})
+            CapsLabel(listOfNotNull(whose, tr("CRITICAL FORCE")).joinToString("${DisplayText.NBSP}· "),
+                Modifier.clearAndSetSemantics {}, textAlign = whose?.let { TextAlign.Center })
             Row(
                 Modifier.clearAndSetSemantics {},
                 verticalAlignment = Alignment.Bottom,

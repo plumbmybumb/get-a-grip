@@ -298,7 +298,10 @@ object PlanMath {
     fun tensionSeconds(plan: SessionPlan): Int =
         plan.executable.sets.sumOf { repCount(it, plan.handMode) * hold(it, plan) }
 
-    fun totalReps(plan: SessionPlan): Int = plan.executable.sets.sumOf { repCount(it, plan.handMode) }
+    fun totalReps(plan: SessionPlan): Int = setReps(plan).sum()
+
+    /// The same count, set by set. A recorded pull's `setIndex` is its place in here.
+    fun setReps(plan: SessionPlan): List<Int> = plan.executable.sets.map { repCount(it, plan.handMode) }
 
     fun setCount(plan: SessionPlan): Int = plan.executable.sets.size
 
