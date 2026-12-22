@@ -13,6 +13,7 @@ import SwiftUI
 /// axes are optional, because the fast path must cost exactly what it costs today.
 struct SessionLogSheet: View {
     @Environment(TemplateStore.self) private var templates
+    @Environment(\.extraName) private var extraName
 
     var onClose: () -> Void
 
@@ -39,7 +40,8 @@ struct SessionLogSheet: View {
                     durationBlock
                     overallStrainBlock
                     fingerStrainBlock
-                    consequenceLine
+                    // A climb's line is about its reminders, and an extra person has none.
+                    if extraName == nil || kind?.isClimb != true { consequenceLine }
                     if failed { errorLine }
                 }
                 .padding(.horizontal, Metrics.hPadding)

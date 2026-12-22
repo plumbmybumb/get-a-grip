@@ -25,7 +25,12 @@ enum ReviewRequestPolicy {
     /// that a daily ritual reaches it in the first week.
     static let sessionsBeforeAsking = 5
 
-    static func shouldAsk(hangSessionsLogged: Int, alreadyAsked: Bool) -> Bool {
-        !alreadyAsked && hangSessionsLogged >= sessionsBeforeAsking
+    /// - savedSinceStart: sessions saved since the one that just closed was started. None
+    ///   means it was discarded.
+    /// - isYou: somebody trying the app on your phone rates nothing.
+    /// - hangSessionsLogged: a fetch, so it is counted last and only when the rest agree.
+    static func shouldAsk(hangSessionsLogged: @autoclosure () -> Int, alreadyAsked: Bool,
+                          savedSinceStart: Int = 1, isYou: Bool = true) -> Bool {
+        isYou && savedSinceStart > 0 && !alreadyAsked && hangSessionsLogged() >= sessionsBeforeAsking
     }
 }
