@@ -123,6 +123,7 @@ class ProfileSwitchTests {
         compose.onNodeWithText("Morning").assertExists()
         tab("Benchmarks").performClick()
         val card = "maxes.card.${GripSpec().key}"
+        settle { application.profiles.active.historyFeed.hasLoaded }
         compose.onNodeWithTag(card).assertExists()
         assertFalse(isOpen())
         compose.onNodeWithTag(card).performScrollTo().performClick()

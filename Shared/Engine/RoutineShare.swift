@@ -47,7 +47,16 @@ enum RoutineShare {
     /// Bumped only when the ENVELOPE changes shape; a new `SessionPlan` field does not
     /// need it, since the plan decoder tolerates unknown keys. A bump means "an older
     /// build cannot read this at all".
-    static let currentVersion = 1
+    ///
+    /// 2 = a set holds an exercise somebody named. Builds from before that refuse the name,
+    /// and "update the app" is truer than "damaged".
+    static let currentVersion = 2
+
+    /// The version a plan is written as: the OLDEST that can read it, so a routine without
+    /// an exercise still makes the code every build in use can open.
+    static func version(for plan: SessionPlan) -> Int {
+        plan.sets.contains { $0.grip.position.isExercise } ? 2 : 1
+    }
 
     // MARK: - Out
 
@@ -63,7 +72,7 @@ enum RoutineShare {
         guard !plan.executable.sets.isEmpty, plan.sets.count <= maxSets,
               hasWireSafeStrings(plan) else { return nil }
         plan.name = sanitizedName(plan.name)
-        let envelope = Envelope(v: currentVersion,
+        let envelope = Envelope(v: version(for: plan),
                                 plan: plan,
                                 sessionsPerDay: draft.sessionsPerDay,
                                 isOnDemand: draft.isOnDemand)
@@ -280,8 +289,16 @@ enum RoutineShare {
     ///   one line everywhere it is drawn, and a CSV row is one line too;
     /// - then trim, cap at `maxNameScalars`, and trim what the cut exposed.
     static func sanitizedName(_ name: String) -> String {
+        let trimmed = singleLine(name).trimmingCharacters(in: .whitespacesAndNewlines)
+        let capped = String(String.UnicodeScalarView(trimmed.unicodeScalars.prefix(maxNameScalars)))
+        return capped.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The first two of those rules, with nothing trimmed or capped yet. An exercise's
+    /// name (`ExerciseName`) starts from the same text.
+    static func singleLine(_ text: String) -> String {
         var cleaned = String.UnicodeScalarView()
-        for scalar in name.unicodeScalars {
+        for scalar in text.unicodeScalars {
             switch scalar.value {
             case 0x061C, 0x200E, 0x200F, 0x202A...0x202E, 0x2066...0x2069:
                 continue
@@ -291,9 +308,7 @@ enum RoutineShare {
                 cleaned.append(scalar)
             }
         }
-        let trimmed = String(cleaned).trimmingCharacters(in: .whitespacesAndNewlines)
-        let capped = String(String.UnicodeScalarView(trimmed.unicodeScalars.prefix(maxNameScalars)))
-        return capped.trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(cleaned)
     }
 
     /// Every string the plan decoder keeps verbatim, checked as a vocabulary word. The
@@ -302,9 +317,16 @@ enum RoutineShare {
     private static func hasWireSafeStrings(_ plan: SessionPlan) -> Bool {
         guard plan.targetBasisRaw.map(isWireToken) ?? true else { return false }
         return plan.sets.allSatisfy { set in
-            isWireToken(set.grip.position.rawValue)
+            isWirePosition(set.grip.position)
                 && (set.targetBasisRaw.map(isWireToken) ?? true)
         }
+    }
+
+    /// A vocabulary word, or an exercise whose name is already exactly what
+    /// `ExerciseName` would have kept of it. An unclean one is refused rather than cleaned:
+    /// no build of this app writes it, and cleaning would hide that it arrived.
+    static func isWirePosition(_ position: GripPosition) -> Bool {
+        position.isExercise ? position.hasCleanName : isWireToken(position.rawValue)
     }
 
     /// An ASCII letter followed by at most 31 ASCII letters or digits — the shape of

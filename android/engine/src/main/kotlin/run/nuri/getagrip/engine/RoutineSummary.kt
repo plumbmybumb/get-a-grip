@@ -74,10 +74,11 @@ data class RoutineSummary(
     /// The edge as the routine runs it: one number when every set agrees, a SPAN when
     /// they differ — never silence (Nuri, 2026-08-17). The span runs in LADDER order
     /// ("20–10 mm" for a ladder that thins out), because it states the protocol's
-    /// direction; a first edge that is neither extreme falls back to ascending.
+    /// direction; a first edge that is neither extreme falls back to ascending. A custom
+    /// exercise has no edge: it is skipped, and a routine of nothing else has no edge line.
     val edgeLine: String?
         get() {
-            val edges = ladder.map { it.grip.edgeMM }
+            val edges = ladder.filter { !it.grip.position.isExercise }.map { it.grip.edgeMM }
             val first = edges.firstOrNull() ?: return null
             val lo = edges.min()
             val hi = edges.max()

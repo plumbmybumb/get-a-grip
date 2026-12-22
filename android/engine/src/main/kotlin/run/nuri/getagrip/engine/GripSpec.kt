@@ -176,10 +176,10 @@ value class FingerSet private constructor(val rawValue: Int) {
 
 // MARK: - Position
 
-/// How the hand is set on the edge. An EXTENSIBLE `RawRepresentable` struct, not an
-/// enum: this vocabulary is genuinely open (sloper, pinch, monos), two devices sync the
-/// same routine, and an enum would fall back on an unknown raw and then silently
-/// rewrite the set the next time the user touched it.
+/// How the hand is set on the edge, or the exercise it is doing. An EXTENSIBLE
+/// `RawRepresentable` struct, not an enum: this vocabulary is genuinely open (sloper,
+/// pinch, monos), two devices sync the same routine, and an enum would fall back on an
+/// unknown raw and then silently rewrite the set the next time the user touched it.
 @JvmInline
 value class GripPosition(val rawValue: String) {
 
@@ -191,7 +191,7 @@ value class GripPosition(val rawValue: String) {
             drag -> L10n.tr("Drag")
             pinch -> L10n.tr("Pinch")
             fingerCurl -> L10n.tr("Finger curl")
-            else -> rawValue
+            else -> exerciseName ?: rawValue
         }
 
     val shortName: String
@@ -202,12 +202,18 @@ value class GripPosition(val rawValue: String) {
             drag -> L10n.tr("DR")
             pinch -> L10n.tr("PN")
             fingerCurl -> L10n.tr("CURL")
-            else -> rawValue.uppercase()
+            // A typed name is never re-spelled, and has no shorter form.
+            else -> exerciseName ?: rawValue.uppercase()
         }
 
-    /// The name of a custom exercise ("Wrist flexion"), or null for a finger position. An
-    /// exercise is stored as its name behind a tilde, so no built-in position can collide.
-    val exerciseName: String? get() = if (rawValue.startsWith("~")) rawValue.drop(1) else null
+    val isExercise: Boolean get() = rawValue.startsWith("~")
+
+    /// The name of a custom exercise ("Wrist flexion"), or null for a finger position.
+    val exerciseName: String? get() = if (isExercise) rawValue.drop(1) else null
+
+    /// Whether an exercise's name is, scalar for scalar, what `exercise(named)` stores.
+    val hasCleanName: Boolean
+        get() = exerciseName?.let { it.isNotEmpty() && ExerciseName.cleaned(it) == it } ?: false
 
     /// 0 = fingers straight, 1 = fully closed. The ONE place a grip glyph's corner
     /// radius comes from, so every drawing of a grip in the app agrees. An unknown raw
@@ -235,6 +241,12 @@ value class GripPosition(val rawValue: String) {
         /// Half-crimp isometric curl: a distinct identity for history and max targets.
         val fingerCurl = GripPosition("fingerCurl")
 
+        /// An exercise somebody named, stored as that name behind a tilde
+        /// ("~Wrist flexion"), so no built-in position can collide with one. null when no
+        /// name is left once cleaned.
+        fun exercise(named: String): GripPosition? =
+            ExerciseName.cleaned(named).ifEmpty { null }?.let { GripPosition("~$it") }
+
         /// Chip order, most used first. An unknown position decoded from another build is
         /// NOT in here and still round-trips untouched — that is the point of the struct.
         val known: List<GripPosition> = listOf(halfCrimp, openHand, fullCrimp, drag, pinch, fingerCurl)
@@ -251,34 +263,47 @@ value class GripPosition(val rawValue: String) {
 
 /// A grip, as a VALUE — see the file header.
 ///
-/// TRANSLATION NOTE: Swift enforces the pinch invariant with `didSet` observers plus a
-/// hand-written `init`. Kotlin has no observers, so this is a plain class (NOT a `data
-/// class`) whose `fingers` PROPERTY is computed from the constructor parameter — a
-/// property initializer heals rather than throws, which the decoder needs. No generated
-/// `copy`: Swift's mutations become `withEdgeMM` / `withFingers` / `withPosition`, which
-/// re-enter the constructor. `equals`/`hashCode` cover the three RESOLVED fields, so a
-/// grip built as a thumbless pinch equals the same grip built with the thumb.
+/// TRANSLATION NOTE: Swift enforces the pinch and exercise invariants with `didSet`
+/// observers plus a hand-written `init`. Kotlin has no observers, so this is a plain class
+/// (NOT a `data class`) whose `edgeMM` and `fingers` PROPERTIES are computed from the
+/// constructor parameters — a property initializer heals rather than throws, which the
+/// decoder needs. No generated `copy`: Swift's mutations become `withEdgeMM` /
+/// `withFingers` / `withPosition`, which re-enter the constructor. `equals`/`hashCode`
+/// cover the three RESOLVED fields, so a grip built as a thumbless pinch equals the same
+/// grip built with the thumb.
 class GripSpec(
-    /// WHOLE millimetres. Int, not Double: `key` is a serialization, and "20" vs "20.0"
-    /// vs "20,0" would fork one trend series into three across locales.
-    val edgeMM: Int = 20,
+    edgeMM: Int = 20,
     fingers: FingerSet = FingerSet.four,
     val position: GripPosition = GripPosition.halfCrimp,
 ) : JsonEncodable {
+
+    /// WHOLE millimetres. Int, not Double: `key` is a serialization, and "20" vs "20.0"
+    /// vs "20,0" would fork one trend series into three across locales.
+    ///
+    /// 20 for every exercise. A number, not an absence: a build from before exercises reads
+    /// one as a four-finger grip, and 20 mm is the edge it falls back to by itself.
+    val edgeMM: Int = if (position.isExercise) 20 else edgeMM
 
     /// A PINCH ALWAYS INCLUDES THE THUMB (Nuri, 2026-08-04). Not a preference: a pinch IS
     /// thumb opposition, so a thumbless one is not a performable grip and must not be
     /// representable. Enforced HERE, not in the screens that edit a grip, so no surface
     /// can produce one and no blob can decode into one.
-    val fingers: FingerSet =
-        if (position == GripPosition.pinch) fingers.union(FingerSet.thumb) else fingers
+    ///
+    /// AN EXERCISE HAS NO FINGERS AND NO EDGE, by the same rule: only its name is in its
+    /// identity, and nothing else on the hold may split its history. Empty means an
+    /// exercise and only that, so a grip that stops being one gets a hand back.
+    val fingers: FingerSet = if (position.isExercise) FingerSet.of(emptyList()) else {
+        val hand = if (fingers.isEmpty) FingerSet.four else fingers
+        if (position == GripPosition.pinch) hand.union(FingerSet.thumb) else hand
+    }
 
     fun withEdgeMM(edgeMM: Int): GripSpec = GripSpec(edgeMM, this.fingers, position)
     fun withFingers(fingers: FingerSet): GripSpec = GripSpec(edgeMM, fingers, position)
     fun withPosition(position: GripPosition): GripSpec = GripSpec(edgeMM, fingers, position)
 
     /// ### THE CANONICAL KEY — FROZEN FOREVER.
-    /// `"<edgeMM>|<fingerToken>|<positionRaw>"` — "20|IMRL|halfCrimp", "20|IM|fullCrimp".
+    /// `"<edgeMM>|<fingerToken>|<positionRaw>"` — "20|IMRL|halfCrimp", "20|IM|fullCrimp",
+    /// and for an exercise "20||~Wrist flexion".
     /// The only thing joining a rep pulled in March to one in December and to the
     /// `MaxRecord` that says what 25 % means for it. NEVER localize, reformat, reorder
     /// or pad; no component can contain `|`. NEVER STORED: a stored copy could disagree
@@ -289,23 +314,28 @@ class GripSpec(
     /// Sentence case, for a set row inside running copy: "20 mm · 4 fingers · half crimp".
     /// Both forms wrap only after a dot (`DisplayText.dotted`): "half / crimp" never.
     /// Only the POSITION is lowercased; finger names are labels whose capital is kept.
+    /// An exercise is its name, as typed, in all four forms: with its plain spaces, so a
+    /// long one can still wrap.
     val line: String
-        get() = DisplayText.dotted(
+        get() = position.exerciseName ?: DisplayText.dotted(
             L10n.tr("%d mm · %s · %s", edgeMM, fingers.name, position.name.lowercase())
         )
 
     /// Title case, for a heading or a picker: "20 mm · 4 fingers · Half crimp".
     val displayName: String
-        get() = DisplayText.dotted(L10n.tr("%d mm · %s · %s", edgeMM, fingers.name, position.name))
+        get() = position.exerciseName
+            ?: DisplayText.dotted(L10n.tr("%d mm · %s · %s", edgeMM, fingers.name, position.name))
 
     /// The chip form, for anywhere a full line will not fit: "20mm F2 FC".
     val shortName: String
-        get() = L10n.tr("%dmm %s %s", edgeMM, fingers.shortName, position.shortName)
+        get() = position.exerciseName
+            ?: L10n.tr("%dmm %s %s", edgeMM, fingers.shortName, position.shortName)
 
     /// VoiceOver: commas, not middle dots, so it is read as a sentence rather than
     /// spelled out as punctuation.
     val spoken: String
-        get() = L10n.tr("%d mm edge, %s, %s", edgeMM, fingers.name, position.name.lowercase())
+        get() = position.exerciseName
+            ?: L10n.tr("%d mm edge, %s, %s", edgeMM, fingers.name, position.name.lowercase())
 
     /// FROZEN keys. Renaming one of these orphans every routine already on the user's phone.
     override fun toJson(): JsonElement = JsonObject(
@@ -333,7 +363,8 @@ class GripSpec(
 
         /// The lenient decoder. Healing re-keys a pre-rule blob ("20|IM|pinch" →
         /// "20|IMT|pinch"), acceptable only because `.pinch` was unshipped; re-keying
-        /// shipped data needs a "v2:" namespace and a migration. No hand-written
+        /// shipped data needs a "v2:" namespace and a migration. An exercise heals BACK to
+        /// its key: an older build writes one with an edge and four fingers. No hand-written
         /// re-assertion here: the constructor IS the only door.
         fun fromJson(o: JsonObject): GripSpec = GripSpec(
             edgeMM = edgeRange.clamping(o.intOr("edgeMM", 20)),

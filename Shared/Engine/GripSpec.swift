@@ -153,10 +153,10 @@ extension FingerSet {
 
 // MARK: - Position
 
-/// How the hand is set on the edge. An EXTENSIBLE `RawRepresentable` struct, not an
-/// enum: this vocabulary is genuinely open (sloper, pinch, monos), two devices sync the
-/// same routine, and an enum would fall back on an unknown raw and then silently
-/// rewrite the set the next time the user touched it.
+/// How the hand is set on the edge, or the exercise it is doing. An EXTENSIBLE
+/// `RawRepresentable` struct, not an enum: this vocabulary is genuinely open (sloper,
+/// pinch, monos), two devices sync the same routine, and an enum would fall back on an
+/// unknown raw and then silently rewrite the set the next time the user touched it.
 struct GripPosition: RawRepresentable, Hashable, Sendable, Codable {
     let rawValue: String
 
@@ -186,7 +186,7 @@ struct GripPosition: RawRepresentable, Hashable, Sendable, Codable {
         case .drag:      String(localized: "Drag")
         case .pinch:     String(localized: "Pinch")
         case .fingerCurl: String(localized: "Finger curl")
-        default:         rawValue
+        default:         exerciseName ?? rawValue
         }
     }
 
@@ -198,14 +198,32 @@ struct GripPosition: RawRepresentable, Hashable, Sendable, Codable {
         case .drag:      String(localized: "DR")
         case .pinch:     String(localized: "PN")
         case .fingerCurl: String(localized: "CURL")
-        default:         rawValue.uppercased()
+        // A typed name is never re-spelled, and has no shorter form.
+        default:         exerciseName ?? rawValue.uppercased()
         }
     }
 
-    /// The name of a custom exercise ("Wrist flexion"), or nil for a finger position. An
-    /// exercise is stored as its name behind a tilde, so no built-in position can collide.
+    /// An exercise somebody named, stored as that name behind a tilde ("~Wrist flexion"),
+    /// so no built-in position can collide with one. nil when no name is left once cleaned.
+    static func exercise(named typed: String) -> GripPosition? {
+        let name = ExerciseName.cleaned(typed)
+        return name.isEmpty ? nil : GripPosition("~" + name)
+    }
+
+    /// Read off the first SCALAR: under a combining mark the tilde is part of another
+    /// `Character`, and `hasPrefix` would miss it.
+    var isExercise: Bool { rawValue.unicodeScalars.first == "~" }
+
+    /// The name of a custom exercise ("Wrist flexion"), or nil for a finger position.
     var exerciseName: String? {
-        rawValue.hasPrefix("~") ? String(rawValue.dropFirst()) : nil
+        isExercise ? String(rawValue.unicodeScalars.dropFirst()) : nil
+    }
+
+    /// Whether an exercise's name is, scalar for scalar, what `exercise(named:)` stores.
+    /// Not `==`, which calls two spellings of one accent equal where Kotlin does not.
+    var hasCleanName: Bool {
+        guard let name = exerciseName, !name.isEmpty else { return false }
+        return ExerciseName.cleaned(name).unicodeScalars.elementsEqual(name.unicodeScalars)
     }
 
     /// 0 = fingers straight, 1 = fully closed. The ONE place a grip glyph's corner
@@ -244,25 +262,46 @@ extension GripPosition {
 struct GripSpec: Hashable, Sendable, Codable {
     /// WHOLE millimetres. Int, not Double: `key` is a serialization, and "20" vs "20.0"
     /// vs "20,0" would fork one trend series into three across locales.
-    var edgeMM: Int = 20
+    var edgeMM: Int = 20 {
+        didSet { edgeMM = Self.edge(edgeMM, for: position) }
+    }
     /// A PINCH ALWAYS INCLUDES THE THUMB (Nuri, 2026-08-04). Not a preference: a pinch IS
     /// thumb opposition, so a thumbless one is not a performable grip and must not be
     /// representable. Enforced HERE, not in the screens that edit a grip, so no surface
     /// can produce one and no blob can decode into one.
+    ///
+    /// AN EXERCISE HAS NO FINGERS AND NO EDGE, by the same rule: only its name is in its
+    /// identity, and nothing else on the hold may split its history. Empty means an
+    /// exercise and only that, so a grip that stops being one gets a hand back.
     var fingers: FingerSet = .four {
-        didSet { if position == .pinch { fingers.formUnion(.thumb) } }
+        didSet { fingers = Self.digits(fingers, for: position) }
     }
     var position: GripPosition = .halfCrimp {
-        didSet { if position == .pinch { fingers.formUnion(.thumb) } }
+        didSet {
+            edgeMM = Self.edge(edgeMM, for: position)
+            fingers = Self.digits(fingers, for: position)
+        }
     }
 
     /// Shadows the memberwise init, which would otherwise be the one door past the
     /// invariant: property observers do not fire during initialisation.
     init(edgeMM: Int = 20, fingers: FingerSet = .four,
          position: GripPosition = .halfCrimp) {
-        self.edgeMM = edgeMM
+        self.edgeMM = Self.edge(edgeMM, for: position)
         self.position = position
-        self.fingers = position == .pinch ? fingers.union(.thumb) : fingers
+        self.fingers = Self.digits(fingers, for: position)
+    }
+
+    /// 20 for every exercise. A number, not an absence: a build from before exercises reads
+    /// one as a four-finger grip, and 20 mm is the edge it falls back to by itself.
+    private static func edge(_ edgeMM: Int, for position: GripPosition) -> Int {
+        position.isExercise ? 20 : edgeMM
+    }
+
+    private static func digits(_ fingers: FingerSet, for position: GripPosition) -> FingerSet {
+        if position.isExercise { return [] }
+        let hand = fingers.isEmpty ? .four : fingers
+        return position == .pinch ? hand.union(.thumb) : hand
     }
 
     /// Decode clamp. An edge outside this is a message from another build, not a real
@@ -270,7 +309,8 @@ struct GripSpec: Hashable, Sendable, Codable {
     static let edgeRange = 1...100
 
     /// ### THE CANONICAL KEY — FROZEN FOREVER.
-    /// `"<edgeMM>|<fingerToken>|<positionRaw>"` → "20|IMRL|halfCrimp", "20|IM|fullCrimp".
+    /// `"<edgeMM>|<fingerToken>|<positionRaw>"` → "20|IMRL|halfCrimp", "20|IM|fullCrimp",
+    /// and for an exercise "20||~Wrist flexion".
     /// The only thing joining a rep pulled in March to one in December and to the
     /// `MaxRecord` that says what 25 % means for it. NEVER localize, reformat, reorder
     /// or pad; no component can contain `|`. NEVER STORED: a stored copy could disagree
@@ -280,17 +320,28 @@ struct GripSpec: Hashable, Sendable, Codable {
 
     /// Sentence case, for a set row inside running copy: "20 mm · 4 fingers · half crimp".
     /// Only the POSITION is lowercased; finger names are labels whose capital is kept.
-    var line: String { String(localized: "\(edgeMM) mm · \(fingers.name) · \(position.name.lowercased())") }
+    /// An exercise is its name, as typed, in all four forms.
+    var line: String {
+        position.exerciseName
+            ?? String(localized: "\(edgeMM) mm · \(fingers.name) · \(position.name.lowercased())")
+    }
 
     /// Title case, for a heading or a picker: "20 mm · 4 fingers · Half crimp".
-    var displayName: String { String(localized: "\(edgeMM) mm · \(fingers.name) · \(position.name)") }
+    var displayName: String {
+        position.exerciseName ?? String(localized: "\(edgeMM) mm · \(fingers.name) · \(position.name)")
+    }
 
     /// The chip form, for anywhere a full line will not fit: "20mm F2 FC".
-    var shortName: String { String(localized: "\(edgeMM)mm \(fingers.shortName) \(position.shortName)") }
+    var shortName: String {
+        position.exerciseName ?? String(localized: "\(edgeMM)mm \(fingers.shortName) \(position.shortName)")
+    }
 
     /// VoiceOver: commas, not middle dots, so it is read as a sentence rather than
     /// spelled out as punctuation.
-    var spoken: String { String(localized: "\(edgeMM) mm edge, \(fingers.name), \(position.name.lowercased())") }
+    var spoken: String {
+        position.exerciseName
+            ?? String(localized: "\(edgeMM) mm edge, \(fingers.name), \(position.name.lowercased())")
+    }
 
     /// FROZEN. Renaming one of these orphans every routine already on the user's phone.
     enum CodingKeys: String, CodingKey {
@@ -304,13 +355,13 @@ struct GripSpec: Hashable, Sendable, Codable {
 extension GripSpec {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.edgeMM = Self.edgeRange.clamping(c.value(.edgeMM, or: 20))
-        self.fingers = c.value(.fingers, or: .four)
-        self.position = c.value(.position, or: .halfCrimp)
-        // Observers do not fire during init, so the pinch invariant is asserted by hand.
-        // Healing re-keys a pre-rule blob ("20|IM|pinch" → "20|IMT|pinch"), acceptable
-        // only because `.pinch` was unshipped; re-keying shipped data needs a "v2:"
-        // namespace and a migration.
-        if self.position == .pinch { self.fingers.formUnion(.thumb) }
+        // Through the initialiser, because observers do not fire during one: a blob cannot
+        // carry in what the type cannot hold. Healing re-keys a pre-rule pinch
+        // ("20|IM|pinch" → "20|IMT|pinch"), acceptable only because `.pinch` was unshipped;
+        // re-keying shipped data needs a "v2:" namespace and a migration. An exercise heals
+        // BACK to its key: an older build writes one with an edge and four fingers.
+        self.init(edgeMM: Self.edgeRange.clamping(c.value(.edgeMM, or: 20)),
+                  fingers: c.value(.fingers, or: .four),
+                  position: c.value(.position, or: .halfCrimp))
     }
 }

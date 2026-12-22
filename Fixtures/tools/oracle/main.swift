@@ -19,8 +19,8 @@ func usage() -> Never {
     usage: oracle <command> <fixtures-dir> [options]
 
       smoke                       prove the engine is linked and print a few facts
-      share  generate <dir>       write share/urls.json and share/roundtrip.json
-      share  verify   <dir>       decode every URL in share/urls.json and compare
+      share  generate <dir>       write share/[exercise-]{urls,roundtrip}.json
+      share  verify   <dir>       decode every URL in share/*urls*.json and compare
       export generate <dir>       write export/<scenario>.md for every export/<scenario>.json
       export verify   <dir>       regenerate and diff against the .md on disk
       runner record   <dir>       record the canonical scenarios into runner/*.json
