@@ -21,6 +21,7 @@ struct DoigtApp: App {
     #endif
 
     init() {
+        AppBackground.prepare()
         SessionActivityController.clearOrphanedActivities()
         let (container, mode) = ProfileStorage.openOwn()
         let clock = DayClock()
