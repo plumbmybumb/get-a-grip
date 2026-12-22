@@ -3,7 +3,7 @@
 
 import SwiftUI
 
-/// Everybody else's routines, as they were when "Copy routines" was tapped.
+/// Everybody else's routines, as they were when "Copy from a profile" was tapped.
 struct CopyRoutinesRequest: Identifiable {
     struct Routine: Identifiable {
         /// Its place in the list. Two people can hold the same routine under one id, once a
@@ -38,6 +38,8 @@ struct CopyRoutinesRequest: Identifiable {
 /// Which routines to copy: a tap ticks one, and Copy adds the ticked ones.
 struct CopyRoutinesSheet: View {
     let request: CopyRoutinesRequest
+    /// The first routine copied, for Today to turn to.
+    let onCopied: (UUID) -> Void
 
     @Environment(TemplateStore.self) private var templates
     @Environment(\.dismiss) private var dismiss
@@ -47,8 +49,9 @@ struct CopyRoutinesSheet: View {
     /// The sheet is still there while it slides away, and a second tap would copy them again.
     @State private var copied = false
 
-    init(request: CopyRoutinesRequest) {
+    init(request: CopyRoutinesRequest, onCopied: @escaping (UUID) -> Void) {
         self.request = request
+        self.onCopied = onCopied
         // With only one there is nothing to choose.
         _picked = State(initialValue: request.routines.count == 1 ? [0] : [])
     }
@@ -65,7 +68,16 @@ struct CopyRoutinesSheet: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background { AppBackground() }
-            .safeAreaBar(edge: .bottom) { footer }
+            .overlay {
+                if request.owners.isEmpty {
+                    Text("No routines to copy yet.")
+                        .font(.system(.body))
+                        .foregroundStyle(Ink.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(Metrics.hPadding)
+                }
+            }
+            .safeAreaBar(edge: .bottom) { if !request.owners.isEmpty { footer } }
             .navigationTitle("Copy routines")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -127,8 +139,9 @@ struct CopyRoutinesSheet: View {
 
     private func copy() {
         guard !copied else { return }
-        if templates.addCopies(of: request.routines.filter { picked.contains($0.id) }.map(\.draft)) {
+        if let first = templates.addCopies(of: request.routines.filter { picked.contains($0.id) }.map(\.draft)) {
             copied = true
+            onCopied(first)
             dismiss()
         } else {
             // Said here, so the app-wide alert does not say it a second time.

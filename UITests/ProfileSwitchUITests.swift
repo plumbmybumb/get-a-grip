@@ -65,7 +65,7 @@ final class ProfileSwitchUITests: XCTestCase {
         type("Alex", in: dialog, of: app)
         dialog.buttons["Save"].tap()
 
-        let copy = app.buttons["today.copyRoutines"]
+        let copy = app.buttons["today.copyFromProfile"]
         XCTAssertTrue(copy.waitForExistence(timeout: 10))
         attachScreenshot(app, name: "copy-routines")
         copy.tap()
@@ -82,9 +82,22 @@ final class ProfileSwitchUITests: XCTestCase {
 
         XCTAssertTrue(first.waitForNonExistence(timeout: 5))
         XCTAssertTrue(routineCard(yours, in: app).waitForExistence(timeout: 10))
-        XCTAssertFalse(copy.exists)
         XCTAssertFalse(routineCard("Max pulls", in: app).exists)
         XCTAssertEqual(menu(in: app).value as? String, "Alex")
+
+        // And another one later, from the New routine card.
+        routineCard(yours, in: app).swipeLeft()
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        waitFor(copy, NSPredicate(format: "isHittable == true"), timeout: 5)
+        attachScreenshot(app, name: "copy-from-new-routine")
+        copy.tap()
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        XCTAssertFalse(first.isSelected)
+        second.tap()
+        app.buttons["copyRoutines.copy"].tap()
+        XCTAssertTrue(second.waitForNonExistence(timeout: 5))
+        waitFor(routineCard("Max pulls", in: app), NSPredicate(format: "isHittable == true"), timeout: 10)
+        attachScreenshot(app, name: "copied-later")
         show("Me", in: app)
         XCTAssertTrue(routineCard("\(yours). Up next.", in: app).waitForExistence(timeout: 10))
         XCTAssertTrue(routineCard("Max pulls", in: app).exists)

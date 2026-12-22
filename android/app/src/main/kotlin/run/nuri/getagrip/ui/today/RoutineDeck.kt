@@ -25,8 +25,9 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.testTag
-import run.nuri.getagrip.ui.components.SecondaryButton
+import kotlinx.coroutines.flow.drop
 import run.nuri.getagrip.ui.theme.InstrumentSurface as Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -113,6 +114,8 @@ fun RoutineDeck(
     onScan: () -> Unit = {},
     /// Paste a routine the climber's AI chat wrote — like scanning, about the app.
     onCreateWithAI: () -> Unit = {},
+    /// Null with nobody else here to copy from.
+    onCopy: (() -> Unit)? = null,
     onDelete: (SessionTemplateEntity) -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
@@ -134,6 +137,9 @@ fun RoutineDeck(
     // the current page is filtered, so a swipe never loops through here.
     LaunchedEffect(selectedID, routines.size) {
         val target = routines.indexOfFirst { it.id == selectedID }
+        // The pager keeps its card by key, and only when it is measured: a routine added while
+        // the New routine card is up moves that card one page along, after this has started.
+        withFrameNanos {}
         if (target >= 0 && target != state.currentPage) {
             // Reduce Motion means NO TRAVEL, not a shorter one.
             if (reduceMotion) state.scrollToPage(target) else state.animateScrollToPage(target)
@@ -146,11 +152,15 @@ fun RoutineDeck(
     // **Read through `rememberUpdatedState`, never captured.** The collector outlives many
     // compositions: a stale `selectedID` made a programmatic move read as a swipe (pinning, with
     // a tick nobody caused), and a stale `onSettled` pinned to the day the deck first appeared.
+    //
+    // **The page it starts on is nobody's swipe**, nor is the page it is on when the list
+    // changes: read as one, it pinned the old card over a routine that had just been added.
+    val currentRoutines by rememberUpdatedState(routines)
     val currentSelectedID by rememberUpdatedState(selectedID)
     val currentOnSettled by rememberUpdatedState(onSettled)
-    LaunchedEffect(state, routines) {
-        snapshotFlow { state.settledPage }.collect { page ->
-            val routine = routines.getOrNull(page) ?: return@collect
+    LaunchedEffect(state) {
+        snapshotFlow { state.settledPage }.drop(1).collect { page ->
+            val routine = currentRoutines.getOrNull(page) ?: return@collect
             if (routine.id == currentSelectedID) return@collect
             // The tick names its cause: a swipe that changed which routine is up.
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -178,7 +188,7 @@ fun RoutineDeck(
             scaleY = scaleX
         }
         if (routine == null) {
-            NewRoutineGhost(onNew, onScan, onCreateWithAI, pageModifier.heightIn(min = newCardHeight))
+            NewRoutineGhost(onNew, onScan, onCreateWithAI, onCopy, pageModifier.heightIn(min = newCardHeight))
         } else {
             RoutineCard(
                 modifier = pageModifier.onSizeChanged { cardHeights[routine.id] = it.height },
@@ -211,6 +221,7 @@ private fun NewRoutineGhost(
     onNew: () -> Unit,
     onScan: () -> Unit,
     onCreateWithAI: () -> Unit,
+    onCopy: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalGripPalette.current
@@ -258,27 +269,33 @@ private fun NewRoutineGhost(
                 textAlign = TextAlign.Center,
             )
         }
-        OtherWaysIn(tr("Scan a routine"), onScan, onCreateWithAI)
+        OtherWaysIn(onScan, onCreateWithAI, onCopy)
     }
 }
 
-/// The two other ways a routine arrives, as quiet secondary actions under the one that builds
-/// it: side by side, wrapping to a stack when large text will not fit them on one row (iOS's
-/// `ViewThatFits`). Either may be absent, for previews.
+/// The other ways a routine arrives, as quiet secondary actions under the one that builds it:
+/// side by side, wrapping where they will not fit on one row (iOS's `ViewThatFits`). Any of
+/// them may be absent, for previews and with nobody to copy from.
 @Composable
-private fun OtherWaysIn(scanTitle: String, onScan: (() -> Unit)?, onCreateWithAI: (() -> Unit)?) {
+private fun OtherWaysIn(
+    onScan: (() -> Unit)?,
+    onCreateWithAI: (() -> Unit)?,
+    onCopy: (() -> Unit)?,
+) {
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
-        if (onScan != null) QuietAction(scanTitle, Icons.Outlined.QrCodeScanner, onScan)
+        if (onScan != null) QuietAction(tr("Scan a routine"), Icons.Outlined.QrCodeScanner, onScan)
         if (onCreateWithAI != null) QuietAction(tr("Create with AI"), Icons.Outlined.AutoAwesome, onCreateWithAI)
+        if (onCopy != null) QuietAction(tr("Copy from a profile"), Icons.Outlined.ContentCopy, onCopy,
+            Modifier.testTag("today.copyFromProfile"))
     }
 }
 
 /** Quiet visual weight with a full-size touch target. Creating remains the primary action. */
 @Composable
-private fun QuietAction(title: String, icon: ImageVector, onClick: () -> Unit) {
+private fun QuietAction(title: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalGripPalette.current
     val interaction = remember { MutableInteractionSource() }
     TextButton(
@@ -286,7 +303,7 @@ private fun QuietAction(title: String, icon: ImageVector, onClick: () -> Unit) {
         interactionSource = interaction,
         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = palette.inkSecondary),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        modifier = Modifier.heightIn(min = 48.dp).pressFeedback(interaction, scales = false),
+        modifier = modifier.heightIn(min = 48.dp).pressFeedback(interaction, scales = false),
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
         androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
@@ -306,7 +323,7 @@ private fun QuietAction(title: String, icon: ImageVector, onClick: () -> Unit) {
 /// Exactly ONE PRIMARY button; no "start from a preset" door — that would duplicate the
 /// document one tap away and push the button off screen at accessibility sizes.
 ///
-/// **"Scan a shared routine" is the exception**: its usual menu hangs off a routine card, and
+/// **"Scan a routine" is the exception**: its usual menu hangs off a routine card, and
 /// here there is none, so a friend's code would have no door. "Create with AI" sits beside it
 /// for the same reason. Both stay small text actions: importing is something you do once.
 @Composable
@@ -318,7 +335,7 @@ fun EmptyRoutineCard(
     /// Null (previews) removes the row rather than drawing a dead one.
     onScan: (() -> Unit)? = null,
     onCreateWithAI: (() -> Unit)? = null,
-    /// Null where nobody else here has a routine to copy.
+    /// Null with nobody else here to copy from.
     onCopy: (() -> Unit)? = null,
 ) {
     val palette = LocalGripPalette.current
@@ -352,17 +369,8 @@ fun EmptyRoutineCard(
 
             PrimaryButton(tr("Build my routine"), onClick = onBuild)
 
-            if (onCopy != null) {
-                SecondaryButton(
-                    tr("Copy routines"),
-                    icon = Icons.Outlined.ContentCopy,
-                    modifier = Modifier.fillMaxWidth().testTag("today.copyRoutines"),
-                    onClick = onCopy,
-                )
-            }
-
-            if (onScan != null || onCreateWithAI != null) {
-                OtherWaysIn(tr("Scan a shared routine"), onScan, onCreateWithAI)
+            if (onScan != null || onCreateWithAI != null || onCopy != null) {
+                OtherWaysIn(onScan, onCreateWithAI, onCopy)
             }
 
             if (showsGaugeNote) {

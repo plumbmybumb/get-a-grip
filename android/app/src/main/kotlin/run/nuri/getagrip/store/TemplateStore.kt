@@ -712,17 +712,24 @@ class TemplateStore(
     // MARK: - Starting from somebody else's routines
 
     /// Somebody else's routines as this person's own, in one write. New ids, a name nobody
-    /// here has yet and reminders off, as in `importRoutine`.
-    suspend fun addCopies(drafts: List<RoutineDraft>): Boolean = persistAndSync(maxesChanged = false) { writer ->
-        val existing = writer.allRoutines().orEmpty()
-        val taken = existing.map { it.name }.toMutableSet()
-        val first = (existing.maxOfOrNull { it.sortIndex } ?: -1) + 1
-        drafts.forEachIndexed { index, source ->
-            val copy = RoutineDraft.copying(source)
-            val name = uniqueName(source.plan.name, taken).also { taken += it }
-            val draft = copy.copy(plan = copy.plan.copy(name = name), remindersEnabled = false)
-            writer.putRoutine(SessionTemplateEntity.from(draft = draft.normalized, sortIndex = first + index))
+    /// here has yet and reminders off, as in `importRoutine`. The first of them, or null when
+    /// they could not be saved.
+    suspend fun addCopies(drafts: List<RoutineDraft>): UUID? {
+        val added = mutableListOf<UUID>()
+        val saved = persistAndSync(maxesChanged = false) { writer ->
+            val existing = writer.allRoutines().orEmpty()
+            val taken = existing.map { it.name }.toMutableSet()
+            val last = existing.maxOfOrNull { it.sortIndex } ?: -1
+            for (source in drafts) {
+                val copy = RoutineDraft.copying(source)
+                val name = uniqueName(source.plan.name, taken).also { taken += it }
+                val draft = copy.copy(plan = copy.plan.copy(name = name), remindersEnabled = false)
+                val template = SessionTemplateEntity.from(draft = draft.normalized, sortIndex = last + 1 + added.size)
+                writer.putRoutine(template)
+                added += template.id
+            }
         }
+        return if (saved) added.firstOrNull() else null
     }
 
     // MARK: - The share-link inbox

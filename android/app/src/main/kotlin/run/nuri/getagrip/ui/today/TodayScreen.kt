@@ -3,7 +3,6 @@
 
 package run.nuri.getagrip.ui.today
 
-import androidx.compose.runtime.produceState
 import run.nuri.getagrip.R
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -145,11 +144,11 @@ fun TodayScreen(
     /// "Create with AI" is up. Its routine reaches the inbox only once the sheet has gone.
     var creatingWithAI by rememberSaveable { mutableStateOf(false) }
     val profiles = LocalProfiles.current
-    /// Whether anybody else has routines, for the card a person with none is shown.
-    val canCopyRoutines by produceState(false, profiles?.active?.id, routines.isEmpty()) {
-        value = routines.isEmpty() && profiles?.routinesToCopy().orEmpty().isNotEmpty()
-    }
     var copyingFrom by remember { mutableStateOf<List<Profiles.RoutineSource>?>(null) }
+    /// Whether the others have a routine is found out by the tap: it means opening everybody.
+    val copyFromProfile: (() -> Unit)? = profiles?.takeIf { it.hasOthers }?.let { others ->
+        { scope.launch { copyingFrom = others.routinesToCopy() } }
+    }
     var overviewID by rememberSaveable { mutableStateOf<String?>(null) }
     val overview = routines.firstOrNull { it.id.toString() == overviewID }
 
@@ -262,9 +261,7 @@ fun TodayScreen(
                     // With no routine there is no card menu: these are the ONLY doors here.
                     onScan = startScan,
                     onCreateWithAI = { creatingWithAI = true },
-                    onCopy = if (canCopyRoutines) {
-                        { scope.launch { copyingFrom = profiles?.routinesToCopy()?.ifEmpty { null } } }
-                    } else null,
+                    onCopy = copyFromProfile,
                 )
             } else {
                 // FULL-BLEED, so the neighbouring card peeks at the edge; the deck's own content padding
@@ -290,6 +287,7 @@ fun TodayScreen(
                     onShare = ::share,
                     onScan = startScan,
                     onCreateWithAI = { creatingWithAI = true },
+                    onCopy = copyFromProfile,
                     onDelete = { routine ->
                         scope.launch {
                             // Leaves the deck only once the delete landed; the same guard raises the Undo.
@@ -351,7 +349,13 @@ fun TodayScreen(
     }
 
     copyingFrom?.let { sources ->
-        CopyRoutinesSheet(sources) {
+        CopyRoutinesSheet(
+            sources,
+            onCopied = { id ->
+                chosenRoutineID = id
+                chosenOnDay = today
+            },
+        ) {
             copyingFrom = null
             drainImportInbox()
         }

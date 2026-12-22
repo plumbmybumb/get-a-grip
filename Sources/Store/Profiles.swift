@@ -221,9 +221,12 @@ final class Profiles {
         let routines: [RoutineDraft]
     }
 
-    /// Everybody else's routines, for whoever is on screen to start from. Asked only by a
-    /// Today with none on it, because it opens everybody. Somebody with none is left out, and
-    /// so is somebody who cannot be opened: nobody asked for them.
+    /// Somebody besides whoever is on screen.
+    var hasOthers: Bool { people.contains { $0.id != active.id } }
+
+    /// Everybody else's routines, for whoever is on screen to copy. It opens everybody, so
+    /// only a tap asks. Somebody with none is left out, and so is somebody who cannot be
+    /// opened: nobody asked for them.
     func routinesToCopy() -> [RoutineSource] {
         people.filter { $0.id != active.id }.compactMap { person in
             let routines = (try? profile(person.id))?.templates.routineDrafts() ?? []

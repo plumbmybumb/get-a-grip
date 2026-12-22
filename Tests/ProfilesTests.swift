@@ -132,9 +132,10 @@ final class ProfilesTests: XCTestCase {
         XCTAssertEqual(yours.map(\.plan.name), ["Morning", "Evening"], "in your order")
 
         let alex = profiles.active.templates
-        XCTAssertTrue(alex.addCopies(of: [yours[1]]))
+        let first = try XCTUnwrap(alex.addCopies(of: [yours[1]]))
+        XCTAssertEqual(alex.routineDrafts().map(\.templateID), [first], "the one Today turns to")
         XCTAssertEqual(alex.routineDrafts().map(\.plan.name), ["Evening"], "only what was chosen")
-        XCTAssertTrue(alex.addCopies(of: yours))
+        XCTAssertNotNil(alex.addCopies(of: yours))
         let theirs = alex.routineDrafts()
         XCTAssertEqual(theirs.map(\.plan.name), ["Evening", "Morning", "Evening 2"], "no two alike")
         XCTAssertTrue(theirs.allSatisfy { !$0.remindersEnabled })

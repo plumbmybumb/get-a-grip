@@ -388,6 +388,7 @@
     <string name="s_control_point_is_not_writable">Control point is not writable</string>
     <string name="s_copied">Copied</string>
     <string name="s_copy">Copy</string>
+    <string name="s_copy_from_a_profile">Copy from a profile</string>
     <string name="s_copy_instructions">Copy instructions</string>
     <string name="s_copy_of">Copy of %s</string>
     <string name="s_copy_routines">Copy routines</string>
@@ -782,6 +783,7 @@
     <string name="s_no_pulls_recorded_tare_the_gauge_and_pull_through_it">No pulls recorded. Tare the gauge and pull through it.</string>
     <string name="s_no_pulls_with_this_hand">No pulls with this hand.</string>
     <string name="s_no_readings_from_the_gauge_check_it_s_on_then_tap_wake">No readings from the gauge. Check it\'s on, then tap Wake.</string>
+    <string name="s_no_routines_to_copy_yet">No routines to copy yet.</string>
     <string name="s_no_scale_found">No scale found</string>
     <string name="s_no_session_done_today">No session done today</string>
     <plurals name="s_no_sessions_done_today_lld_planned">

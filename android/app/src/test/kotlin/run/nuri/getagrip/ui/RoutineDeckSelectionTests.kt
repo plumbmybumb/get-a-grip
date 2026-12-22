@@ -30,6 +30,7 @@ import run.nuri.getagrip.ui.today.rememberRoutineSummary
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w393dp-h820dp-mdpi")
@@ -71,6 +72,38 @@ class RoutineDeckSelectionTests {
         compose.waitForIdle()
         assertEquals(emptyList(), settled)
     }
+
+    /// Copied, scanned or built: the list and the selection change in one go, and the deck
+    /// goes to the new routine from wherever it was.
+    private fun addingOneTurnsTo(from: Int) {
+        val all = seed("Morning", "Evening")
+        var shown by mutableStateOf(all.take(1))
+        var selected by mutableStateOf<UUID?>(all.first().id)
+        val settled = mutableListOf<UUID>()
+        compose.setContent {
+            CompositionLocalProvider(LocalTemplateStore provides store) {
+                GetAGripTheme {
+                    RoutineDeck(routines = shown, templates = store, selectedID = selected,
+                        onSettled = { settled += it })
+                }
+            }
+        }
+        compose.waitForIdle()
+        if (from > 0) compose.onNode(hasScrollToIndexAction()).performScrollToIndex(from)
+        compose.runOnIdle {
+            shown = all
+            selected = all.last().id
+        }
+        compose.waitForIdle()
+        val card = compose.onNodeWithText("Evening").fetchSemanticsNode().boundsInRoot
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue(card.left >= 0f && card.left < screen.width / 2, "the new card is in front: $card in $screen")
+        assertEquals(emptyList(), settled, "and nobody swiped")
+    }
+
+    @Test fun aRoutineAddedFromAnotherCardComesToTheFront() = addingOneTurnsTo(from = 0)
+
+    @Test fun aRoutineAddedFromTheNewRoutineCardComesToTheFront() = addingOneTurnsTo(from = 1)
 
     @Test fun aSwipeReachesTheHostsCurrentCallback() {
         val (_, second) = seed("Morning", "Evening")

@@ -18,6 +18,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
@@ -130,10 +132,10 @@ class ProfileSwitchTests {
     @Test fun somebodyNewCopiesOnlyTheRoutinesTheyTick() {
         compose.runOnIdle { application.storeScope.launch { application.templates.create(routine("Evening").draft) } }
         settle { application.templates.routines.size == 2 }
-        compose.onNodeWithTag("today.copyRoutines").assertDoesNotExist()
+        assertFalse(application.profiles.hasOthers, "you alone have nobody to copy from")
         show(friend)
-        settle { compose.onAllNodesWithTag("today.copyRoutines").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("today.copyRoutines").performScrollTo().performClick()
+        settle { compose.onAllNodesWithTag("today.copyFromProfile").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("today.copyFromProfile").performScrollTo().performClick()
         settle { compose.onAllNodesWithTag("copyRoutines.row.1").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("copyRoutines.copy").assertIsNotEnabled()
         compose.onNodeWithTag("copyRoutines.row.1").performClick()
@@ -145,8 +147,18 @@ class ProfileSwitchTests {
         settle { compose.onAllNodesWithTag("copyRoutines.copy").fetchSemanticsNodes().isEmpty() }
         assertEquals(listOf("Morning"), application.profiles.active.templates.routines.map { it.name })
         compose.onNodeWithText("Morning").assertExists()
-        compose.onNodeWithTag("today.copyRoutines").assertDoesNotExist()
         assertFalse(application.profiles.active.templates.routines.single().remindersEnabled)
+
+        // And another one later, from the New routine card.
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(1)
+        compose.onNodeWithTag("today.copyFromProfile").performClick()
+        settle { compose.onAllNodesWithTag("copyRoutines.row.1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("copyRoutines.row.1").performClick()
+        compose.onNodeWithTag("copyRoutines.copy").performClick()
+        settle { application.profiles.active.templates.routines.size == 2 }
+        settle { compose.onAllNodesWithTag("copyRoutines.copy").fetchSemanticsNodes().isEmpty() }
+        assertEquals(listOf("Morning", "Evening"), application.profiles.active.templates.routines.map { it.name })
+        compose.onNodeWithText("Evening").assertIsDisplayed()
         assertEquals(2, application.templates.routines.size, "yours have not moved")
     }
 

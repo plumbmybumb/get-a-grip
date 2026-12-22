@@ -21,9 +21,9 @@ ship together: the shared cases are in `Fixtures/`, and a routine made on one op
   phone, the watch, the Live Activity and the Android notification.
 - **Profiles.** Each extra person is a folder (iOS) or a database (Android) of their own with
   routines, history, maxes and settings. Extras stay on the device: no iCloud, no watch, no
-  reminders. The owner's store keeps its name, path and sync. Somebody new can start with
-  copies of the routines they tick from everybody else's: new ids, reminders off, maxes and
-  history left behind.
+  reminders. The owner's store keeps its name, path and sync. "Copy from a profile"
+  sits with the other small options on the empty Today and on the New routine card: tick the
+  routines to copy from everybody else's. New ids, reminders off, maxes and history left behind.
 - **Own exercises.** `GripPosition` holds a typed name. An exercise has its own max, targets and
   trend, and never borrows a grip's. Drawn as a pull handle wherever a hand is drawn. "Other
   exercise…" is the last choice under GRIP, which now comes first on New max and critical force.

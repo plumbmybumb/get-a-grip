@@ -70,8 +70,6 @@ struct TodayView: View {
     @State private var shareFailed = false
     @State private var scanningRoutine = false
     @State private var scannedRoutine: String?
-    /// Whether anybody else has routines, for the card a person with none is shown.
-    @State private var canCopyRoutines = false
     @State private var copyRequest: CopyRoutinesRequest?
     /// "Create with AI": the sheet is up, and the routine it read, held until it has gone.
     @State private var creatingWithAI = false
@@ -230,7 +228,12 @@ struct TodayView: View {
         .sheet(item: $shareRequest, onDismiss: { drainImportInbox() }) { request in
             RoutineShareSheet(request: request) { shareRequest = nil }
         }
-        .sheet(item: $copyRequest, onDismiss: { drainImportInbox() }) { CopyRoutinesSheet(request: $0) }
+        .sheet(item: $copyRequest, onDismiss: { drainImportInbox() }) { request in
+            CopyRoutinesSheet(request: request) { id in
+                chosenRoutineID = id
+                chosenOnDay = clock.today
+            }
+        }
         .sheet(isPresented: $creatingWithAI, onDismiss: {
             // Same hand-off as a scan: into the inbox once this sheet is gone, so the
             // preview never stacks on top of it.
@@ -503,18 +506,27 @@ struct TodayView: View {
         )
     }
 
-    /// The two other ways a routine arrives, as quiet secondary actions under the one that
-    /// builds it (the scan action hierarchy rule): side by side, stacked when big text
-    /// will not fit them on one row.
+    /// The other ways a routine arrives, as quiet secondary actions under the one that builds
+    /// it (the scan action hierarchy rule): side by side, the last on a row of its own where
+    /// three will not fit, and stacked when big text leaves room for one.
     private var otherWaysIn: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 4) {
                 scanRoutineButton
                 createWithAIButton
+                copyFromProfileButton
+            }
+            VStack(spacing: 0) {
+                HStack(spacing: 4) {
+                    scanRoutineButton
+                    createWithAIButton
+                }
+                copyFromProfileButton
             }
             VStack(spacing: 0) {
                 scanRoutineButton
                 createWithAIButton
+                copyFromProfileButton
             }
         }
         .frame(maxWidth: .infinity)
@@ -531,6 +543,17 @@ struct TodayView: View {
             creatingWithAI = true
         }
         .accessibilityIdentifier("today.createWithAI")
+    }
+
+    /// Whether the others have a routine is found out by the tap: it means opening everybody.
+    @ViewBuilder
+    private var copyFromProfileButton: some View {
+        if profiles.hasOthers {
+            quietAction(String(localized: "Copy from a profile"), systemImage: "square.on.square") {
+                copyRequest = CopyRoutinesRequest(profiles.routinesToCopy())
+            }
+            .accessibilityIdentifier("today.copyFromProfile")
+        }
     }
 
     private func quietAction(_ title: String, systemImage: String,
@@ -610,14 +633,6 @@ struct TodayView: View {
                     builder = .firstRun
                 }
 
-                if canCopyRoutines {
-                    SecondaryGlassButton(title: String(localized: "Copy routines"),
-                                         systemImage: "square.on.square", fullWidth: true) {
-                        copyRequest = CopyRoutinesRequest(profiles.routinesToCopy())
-                    }
-                    .accessibilityIdentifier("today.copyRoutines")
-                }
-
                 otherWaysIn
 
                 if !device.state.isConnected {
@@ -629,7 +644,6 @@ struct TodayView: View {
             }
         }
         .matchedTransitionSource(id: "build-routine", in: zoom)
-        .onAppear { canCopyRoutines = !profiles.routinesToCopy().isEmpty }
     }
 
     // MARK: - Bottom chrome

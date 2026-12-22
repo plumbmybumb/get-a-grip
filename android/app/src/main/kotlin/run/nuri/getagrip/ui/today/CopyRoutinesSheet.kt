@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.util.UUID
 import kotlinx.coroutines.launch
 import run.nuri.getagrip.store.Profiles
 import run.nuri.getagrip.engine.RoutineSummary
@@ -52,7 +53,12 @@ import run.nuri.getagrip.ui.theme.Metrics
 /// Which routines to copy: a tap ticks one, and Copy adds the ticked ones.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CopyRoutinesSheet(sources: List<Profiles.RoutineSource>, onClose: () -> Unit) {
+internal fun CopyRoutinesSheet(
+    sources: List<Profiles.RoutineSource>,
+    /// The first routine copied, for Today to turn to.
+    onCopied: (UUID) -> Unit = {},
+    onClose: () -> Unit,
+) {
     val palette = LocalGripPalette.current
     val templates = LocalTemplateStore.current
     val scope = rememberCoroutineScope()
@@ -86,6 +92,14 @@ internal fun CopyRoutinesSheet(sources: List<Profiles.RoutineSource>, onClose: (
                 color = palette.inkPrimary,
                 modifier = Modifier.semantics { heading() },
             )
+            if (sources.isEmpty()) {
+                Text(
+                    tr("No routines to copy yet."),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = palette.inkSecondary,
+                    modifier = Modifier.padding(bottom = 24.dp),
+                )
+            }
             var first = 0
             sources.forEach { source ->
                 val start = first
@@ -115,7 +129,7 @@ internal fun CopyRoutinesSheet(sources: List<Profiles.RoutineSource>, onClose: (
             }
         }
 
-        Column(
+        if (sources.isNotEmpty()) Column(
             Modifier.fillMaxWidth().padding(horizontal = Metrics.hPadding).padding(top = 10.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -136,7 +150,9 @@ internal fun CopyRoutinesSheet(sources: List<Profiles.RoutineSource>, onClose: (
                 copying = true
                 scope.launch {
                     try {
-                        if (templates.addCopies(routines.filterIndexed { index, _ -> index in picked })) {
+                        val copied = templates.addCopies(routines.filterIndexed { index, _ -> index in picked })
+                        if (copied != null) {
+                            onCopied(copied)
                             onClose()
                         } else {
                             // Said here, so the app-wide message does not say it a second time.

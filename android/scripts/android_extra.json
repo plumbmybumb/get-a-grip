@@ -9,11 +9,6 @@
       "//": "The app name never translates. The manifest label."
     },
     {
-      "en": "Scan a shared routine",
-      "fr": "Scanner une routine partagée",
-      "//": "The same door on the EMPTY card, which has no menu to hang it off."
-    },
-    {
       "en": "Couldn't scan",
       "fr": "Scan impossible"
     },

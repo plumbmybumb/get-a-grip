@@ -387,6 +387,7 @@
     <string name="s_control_point_is_not_writable">Le point de contrôle n\'est pas inscriptible</string>
     <string name="s_copied">Copié</string>
     <string name="s_copy">Copier</string>
+    <string name="s_copy_from_a_profile">Copier d\'un profil</string>
     <string name="s_copy_instructions">Copier les instructions</string>
     <string name="s_copy_of">Copie de %s</string>
     <string name="s_copy_routines">Copier des routines</string>
@@ -780,6 +781,7 @@
     <string name="s_no_pulls_recorded_tare_the_gauge_and_pull_through_it">Aucun tirage enregistré. Tare le capteur et tire à travers lui.</string>
     <string name="s_no_pulls_with_this_hand">Aucun tirage avec cette main.</string>
     <string name="s_no_readings_from_the_gauge_check_it_s_on_then_tap_wake">Aucune valeur du capteur. Vérifie qu\'il est allumé, puis touche Réveiller.</string>
+    <string name="s_no_routines_to_copy_yet">Aucune routine à copier pour l\'instant.</string>
     <string name="s_no_scale_found">Aucune balance trouvée</string>
     <string name="s_no_session_done_today">Aucune séance faite aujourd\'hui</string>
     <plurals name="s_no_sessions_done_today_lld_planned">

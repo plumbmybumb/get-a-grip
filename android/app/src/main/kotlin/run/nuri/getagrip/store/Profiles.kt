@@ -226,9 +226,12 @@ class Profiles(
 
     data class RoutineSource(val id: ProfileID, val name: String, val routines: List<RoutineDraft>)
 
-    /// Everybody else's routines, for whoever is on screen to start from. Asked only by a
-    /// Today with none on it, because it opens everybody. Somebody with none is left out, and
-    /// so is somebody who cannot be read: nobody asked for them.
+    /// Somebody besides whoever is on screen.
+    val hasOthers: Boolean get() = people.any { it != active.id }
+
+    /// Everybody else's routines, for whoever is on screen to copy. It opens everybody, so
+    /// only a tap asks. Somebody with none is left out, and so is somebody who cannot be
+    /// read: nobody asked for them.
     suspend fun routinesToCopy(): List<RoutineSource> =
         people.filter { it != active.id }.mapNotNull { id ->
             val routines = world(id).gateway.allRoutines().orEmpty().map { it.draft }

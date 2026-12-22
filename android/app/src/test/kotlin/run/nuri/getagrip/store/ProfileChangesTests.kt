@@ -164,9 +164,10 @@ class ProfileChangesTests {
         assertEquals(ProfileID.own, source.id, "Zoe has none to give")
         assertEquals(listOf("Morning", "Evening"), source.routines.map { it.plan.name }, "in your order")
 
-        assertTrue(alex.templates.addCopies(source.routines.takeLast(1)))
+        val first = assertNotNull(alex.templates.addCopies(source.routines.takeLast(1)))
+        assertEquals(listOf(first), alex.templates.routines.map { it.id }, "the one Today turns to")
         assertEquals(listOf("Evening"), alex.templates.routines.map { it.name }, "only what was chosen")
-        assertTrue(alex.templates.addCopies(source.routines))
+        assertNotNull(alex.templates.addCopies(source.routines))
         assertEquals(listOf("Evening", "Morning", "Evening 2"), alex.templates.routines.map { it.name }, "no two alike")
         assertNotNull(alex.templates.delete(alex.templates.routines.first()))
         val theirs = alex.templates.routines

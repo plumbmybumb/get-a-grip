@@ -3817,6 +3817,16 @@
         }
       }
     },
+    "Copy from a profile": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier d'un profil"
+          }
+        }
+      }
+    },
     "Copy instructions": {
       "localizations": {
         "fr": {
@@ -7999,6 +8009,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucune valeur du capteur. Vérifie qu'il est allumé, puis touche Réveiller."
+          }
+        }
+      }
+    },
+    "No routines to copy yet.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune routine à copier pour l'instant."
           }
         }
       }

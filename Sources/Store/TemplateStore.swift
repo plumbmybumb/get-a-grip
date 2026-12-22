@@ -828,21 +828,25 @@ final class TemplateStore {
     }
 
     /// Somebody else's routines as this person's own, in one save. New ids, a name nobody
-    /// here has yet and reminders off, as in `importRoutine`.
-    func addCopies(of drafts: [RoutineDraft]) -> Bool {
+    /// here has yet and reminders off, as in `importRoutine`. The first of them, or nil when
+    /// they could not be saved.
+    func addCopies(of drafts: [RoutineDraft]) -> UUID? {
         guard let existing = fetchRoutines() else {
             saveError = String(localized: "Couldn't load your routines, so the new one wasn't saved.")
-            return false
+            return nil
         }
-        let first = (existing.map(\.sortIndex).max() ?? -1) + 1
-        for (index, source) in drafts.enumerated() {
+        let last = existing.map(\.sortIndex).max() ?? -1
+        var added: [UUID] = []
+        for source in drafts {
             var draft = RoutineDraft.copying(source)
             draft.plan.name = uniqueName(source.plan.name)
             draft.remindersEnabled = false
-            context.insert(SessionTemplate(draft: storable(draft), sortIndex: first + index))
+            let template = SessionTemplate(draft: storable(draft), sortIndex: last + 1 + added.count)
+            context.insert(template)
+            added.append(template.id)
         }
         persistAndSync(maxesChanged: false)
-        return saveError == nil
+        return saveError == nil ? added.first : nil
     }
 
     // MARK: - The share-link inbox

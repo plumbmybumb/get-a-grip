@@ -8,6 +8,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -57,10 +61,13 @@ import run.nuri.getagrip.ui.share.RoutineImportSheet
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.LocalGripPalette
 import run.nuri.getagrip.ui.today.CopyRoutinesSheet
+import run.nuri.getagrip.ui.today.EmptyRoutineCard
+import run.nuri.getagrip.ui.today.RoutineDeck
 import run.nuri.getagrip.ui.units.WeightUnits
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /// The narrowest phones, in the longer language, at the largest text: what a screen is for has to
@@ -132,6 +139,25 @@ class SmallScreenTests {
                 else listOf("Add to my routines", "Edit before adding", "Not now")) {
                 compose.onNode(hasText(answer) and hasClickAction()).assertIsWhole()
             }
+        }
+    }
+
+    @Test fun theWaysToANewRoutineStayWhole() {
+        for (look in looks) for (first in listOf(true, false)) {
+            val activity = show(look) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 20.dp)) {
+                    if (first) EmptyRoutineCard(Modifier.padding(horizontal = 20.dp),
+                        onBuild = {}, onScan = {}, onCreateWithAI = {}, onCopy = {})
+                    else RoutineDeck(routines = emptyList(), templates = store, onCopy = {})
+                }
+            }
+            for (way in if (look.french) listOf("Scanner une routine", "Créer avec l'IA", "Copier d'un profil")
+                else listOf("Scan a routine", "Create with AI", "Copy from a profile")) {
+                val text = hasText(way)
+                compose.onNode(text and hasClickAction()).performScrollTo().assertIsWhole()
+                assertFalse(compose.isCut(text), "$look: $way")
+            }
+            compose.picture(activity, "small/7-new-$look-${if (first) "first" else "another"}")
         }
     }
 
@@ -283,9 +309,14 @@ class SmallScreenTests {
 }
 
 /// How many lines the text is drawn on.
-private fun ComposeTestRule.lines(text: SemanticsMatcher): Int {
+private fun ComposeTestRule.lines(text: SemanticsMatcher) = layout(text).lineCount
+
+/// Ended in "…".
+private fun ComposeTestRule.isCut(text: SemanticsMatcher) = layout(text).let { it.isLineEllipsized(it.lineCount - 1) }
+
+private fun ComposeTestRule.layout(text: SemanticsMatcher): TextLayoutResult {
     val layouts = mutableListOf<TextLayoutResult>()
     onNode(text and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
         .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-    return layouts.single().lineCount
+    return layouts.single()
 }
