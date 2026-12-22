@@ -17,6 +17,10 @@ extension WeightUnit {
     func binding(_ kilograms: Binding<Double>) -> Binding<Double> {
         Binding(get: { fromKg(kilograms.wrappedValue) }, set: { kilograms.wrappedValue = toKg($0) })
     }
+
+    /// For a value axis that fits itself. Swift Charts ends the app over a scale that stops
+    /// next to the smallest number there is, which no gauge measures but a file can hold.
+    func plotted(_ kg: Double) -> Double { abs(kg) < 0.01 ? 0 : fromKg(kg) }
 }
 
 extension WeightUnit {

@@ -241,12 +241,12 @@ struct CriticalForcePullChart: View {
                 // No `width: .ratio`: on a NUMERIC axis a ratio has no band to be a
                 // fraction of and the bars drew zero wide (measured, 2026-09-25).
                 BarMark(x: .value("Pull", index + 1),
-                        y: .value("Average", weightUnit.fromKg(mean ?? 0)))
+                        y: .value("Average", weightUnit.plotted(mean ?? 0)))
                     .foregroundStyle(summary.criticalForceReps.contains(index + 1)
                                      ? StatusTint.engaged : Ink.tertiary.opacity(0.45))
                     .cornerRadius(2)
             }
-            RuleMark(y: .value("Critical force", weightUnit.fromKg(summary.criticalForceKg)))
+            RuleMark(y: .value("Critical force", weightUnit.plotted(summary.criticalForceKg)))
                 .foregroundStyle(StatusTint.engaged)
                 .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
         }

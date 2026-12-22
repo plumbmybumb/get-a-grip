@@ -585,30 +585,62 @@ final class TemplateStore {
         template.map(\.draft) ?? .blank()
     }
 
-    func summary(for template: SessionTemplate) -> RoutineSummary {
+    /// What a summary takes from the plan alone. Kept, because Today asks for every routine's
+    /// on every rebuild and most of that was decoding the sets again.
+    private struct PlanFold {
+        let key: SessionTemplate.PlanKey
+        let maxes: MaxTable
+        let criticalForces: CriticalForceTable
+        let ladder: [LadderRung]
+        let setCount: Int
+        let totalReps: Int
+        let sharedEdgeMM: Int?
+        let estimatedSeconds: Int
+        let peakIntensity: Double?
+    }
+    @ObservationIgnored private var planFolds: [PersistentIdentifier: PlanFold] = [:]
+
+    private func planFold(of template: SessionTemplate) -> PlanFold {
+        // Read every time, so whoever draws the summary is still told when one changes.
+        let (key, maxes, criticalForces) = (template.planKey, maxTable, currentCriticalForces)
+        let id = template.persistentModelID
+        if let fold = planFolds[id], fold.key == key, fold.maxes == maxes,
+           fold.criticalForces == criticalForces { return fold }
         let plan = template.plan
-        let ladder = plan.executable.sets.enumerated().map { index, set in
-            LadderRung(id: index, grip: set.grip, repsPerSide: set.repsPerSide)
-        }
-        return RoutineSummary(
-            id: template.id,
-            name: template.name,
-            ladder: ladder,
+        let fold = PlanFold(
+            key: key, maxes: maxes, criticalForces: criticalForces,
+            ladder: plan.executable.sets.enumerated().map { index, set in
+                LadderRung(id: index, grip: set.grip, repsPerSide: set.repsPerSide)
+            },
             setCount: PlanMath.setCount(plan),
             totalReps: PlanMath.totalReps(plan),
             sharedEdgeMM: PlanMath.sharedEdgeMM(plan),
             estimatedSeconds: PlanMath.totalSeconds(plan),
+            // Against the live max table, so recording a max recolours the rung on the
+            // next summary rebuild — intensity is a fact about TODAY's prescription,
+            // unlike the runner's freeze-at-start rule for what a session displays.
+            peakIntensity: PlanMath.peakIntensity(of: plan, maxes: maxes, criticalForces: criticalForces))
+        planFolds[id] = fold
+        return fold
+    }
+
+    func summary(for template: SessionTemplate) -> RoutineSummary {
+        let fold = planFold(of: template)
+        return RoutineSummary(
+            id: template.id,
+            name: template.name,
+            ladder: fold.ladder,
+            setCount: fold.setCount,
+            totalReps: fold.totalReps,
+            sharedEdgeMM: fold.sharedEdgeMM,
+            estimatedSeconds: fold.estimatedSeconds,
             sessionsPerDay: template.sessionsPerDay,
             completedToday: completed(template),
             nextReminder: nextReminder(for: template),
             climbedToday: climbToday,
             benchmarkedToday: benchmarkedToday,
             isOnDemand: template.isOnDemand,
-            // Against the live max table, so recording a max recolours the rung on the
-            // next summary rebuild — intensity is a fact about TODAY's prescription,
-            // unlike the runner's freeze-at-start rule for what a session displays.
-            peakIntensity: PlanMath.peakIntensity(of: plan, maxes: maxTable,
-                                                  criticalForces: currentCriticalForces)
+            peakIntensity: fold.peakIntensity
         )
     }
 

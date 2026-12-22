@@ -60,6 +60,10 @@ struct TrendModel: Equatable, Sendable {
     /// Most recently trained first: the FRONT card is the routine you are mid-way through.
     let routines: [Routine]
 
+    /// Cards in the deck, and grips on a card. Every one of them is built at once, and an
+    /// imported history can hold thousands.
+    static let limit = 20
+
     /// Where the chart's date labels go, by SESSION, not by calendar (Nuri, 2026-10-04): the x
     /// axis spaces sessions evenly, so two weeks off is not a two-week hole in the line, and
     /// every session ever logged stays in view for the long trend. Up to `desired` indices,
@@ -107,6 +111,7 @@ struct TrendModel: Equatable, Sendable {
         for row in rows {
             if Task.isCancelled { return TrendModel(routines: []) }
             let key = routineKey(templateID: row.templateID, templateName: row.templateName)
+            guard groups[key] != nil || order.count < limit else { continue }
             var group = groups[key] ?? Group()
             // One pass per session: grip counts, each grip's time-weighted mean — a rep
             // dropped after a second must not weigh like a full hang (as in
@@ -144,7 +149,7 @@ struct TrendModel: Equatable, Sendable {
             groups[key] = group
         }
 
-        let routines = order.compactMap { key -> Routine? in
+        let routines = order.prefix(limit).compactMap { key -> Routine? in
             guard let group = groups[key], let name = group.name else { return nil }
             // The annotation is load-bearing: without it this chain exceeds the type
             // checker's time budget.
@@ -152,7 +157,7 @@ struct TrendModel: Equatable, Sendable {
                 .map { GripOption(key: $0.key, grip: $0.value.grip, count: $0.value.count) }
                 // Count descending, then key, so ties do not shuffle between launches.
                 .sorted { $0.count == $1.count ? $0.key < $1.key : $0.count > $1.count }
-            return Routine(key: key, name: name, grips: grips,
+            return Routine(key: key, name: name, grips: Array(grips.prefix(limit)),
                            series: group.series.mapValues { Array($0.reversed()) })
         }
         return TrendModel(routines: routines)

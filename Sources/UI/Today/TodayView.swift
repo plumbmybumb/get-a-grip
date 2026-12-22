@@ -383,16 +383,41 @@ struct TodayView: View {
     /// strip, with the lower half of the screen empty — a phone layout in a bigger frame,
     /// which is the complaint this screen is answering. Reading order stays the phone's:
     /// what you do, how it went, make another.
+    @ViewBuilder
     private func routineGrid(_ deck: Deck) -> some View {
-        CardGrid {
-            ForEach(deck.cards) { card in
-                routineCard(card, deck: deck)
+        if deck.cards.count > Self.builtAtOnce {
+            LazyVStack(spacing: Metrics.spacing) {
+                // Two by two, so that a row is a whole one in either number of columns.
+                ForEach(Array(stride(from: 0, to: deck.cards.count, by: 2)), id: \.self) { start in
+                    CardGrid {
+                        ForEach(deck.cards[start..<min(start + 2, deck.cards.count)]) { card in
+                            routineCard(card, deck: deck)
+                        }
+                    }
+                }
+                CardGrid { afterTheRoutines }
             }
-            consistencyCard
-            newRoutineGhost
-                .id(Self.ghostID)
+        } else {
+            CardGrid {
+                ForEach(deck.cards) { card in
+                    routineCard(card, deck: deck)
+                }
+                afterTheRoutines
+            }
         }
     }
+
+    @ViewBuilder
+    private var afterTheRoutines: some View {
+        consistencyCard
+        newRoutineGhost
+            .id(Self.ghostID)
+    }
+
+    /// Up to here every card is built with the screen, so the tallest gives them all its
+    /// height and paging builds nothing. Nobody trains more; a file can bring two hundred,
+    /// and those held the screen for seconds.
+    private static let builtAtOnce = 20
 
     private var consistencyCard: some View {
         ConsistencyCard(days: templates.consistency,
@@ -408,20 +433,13 @@ struct TodayView: View {
     /// need a swipe, which at two or three routines the peek and done-dots cover.
     private func routineDeck(_ deck: Deck) -> some View {
         ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 8) {
-                ForEach(deck.cards) { card in
-                    routineCard(card, deck: deck)
-                        .containerRelativeFrame(.horizontal)
-                        .inertInSideColumn { bringForward(card.id) }
-                }
-                // The quiet door at the end of the deck: the next thing waits BEHIND the
-                // things you have, so creating never weighs the same as the ritual.
-                newRoutineGhost
-                    .containerRelativeFrame(.horizontal)
-                    .inertInSideColumn { bringForward(Self.ghostID) }
-                    .id(Self.ghostID)
+            if deck.cards.count > Self.builtAtOnce {
+                LazyHStack(alignment: .top, spacing: 8) { deckCards(deck) }
+                    .scrollTargetLayout()
+            } else {
+                HStack(alignment: .top, spacing: 8) { deckCards(deck) }
+                    .scrollTargetLayout()
             }
-            .scrollTargetLayout()
         }
         // `.always`: one card per gesture, however hard the flick. This is a CHOOSER
         // where every settle is a pick (a pin and a haptic), not a browsing carousel.
@@ -463,6 +481,21 @@ struct TodayView: View {
             selectTick += 1
             chosenOnDay = clock.today
         }
+    }
+
+    @ViewBuilder
+    private func deckCards(_ deck: Deck) -> some View {
+        ForEach(deck.cards) { card in
+            routineCard(card, deck: deck)
+                .containerRelativeFrame(.horizontal)
+                .inertInSideColumn { bringForward(card.id) }
+        }
+        // The quiet door at the end of the deck: the next thing waits BEHIND the
+        // things you have, so creating never weighs the same as the ritual.
+        newRoutineGhost
+            .containerRelativeFrame(.horizontal)
+            .inertInSideColumn { bringForward(Self.ghostID) }
+            .id(Self.ghostID)
     }
 
     /// A tap on the neighbour beside a side column: the settle a swipe would have made, so
