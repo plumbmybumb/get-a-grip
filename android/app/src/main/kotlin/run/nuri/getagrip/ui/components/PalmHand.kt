@@ -147,11 +147,17 @@ fun PalmHand(
         // Growth uses the existing 22dp header clearance; no layout or metric moves.
         scale(scale = if (reduceMotion) 1f else maxOf(restScale, 1f + 0.25f * emphasis.value),
             pivot = Offset(size.width / 2f, fingerTop)) {
-        for (slot in 0 until 4) {
+        val radius = CornerRadius(barWidth / 2f)
+        if (grip.fingers.isEmpty) {
+            // An exercise has no fingers: one block where the hand would hang.
+            val block = Size(PalmGeometry.handWidthDp().dp.toPx(), PalmGeometry.BAR_LENGTH.dp.toPx())
+            val at = Offset(originX, fingerTop)
+            drawRoundRect(ink.copy(alpha = activeAlpha), at, block, radius)
+            if (hairline != Color.Transparent) drawRoundRect(hairline, at, block, radius, Stroke(strokeWidth))
+        } else for (slot in 0 until 4) {
             val anatomical = PalmGeometry.anatomical(slot, shown)
             val length = PalmGeometry.fingerLengthDp(anatomical).dp.toPx()
             val x = originX + slot * pitch
-            val radius = CornerRadius(barWidth / 2f)
             val fill = onness[slot].value
             // ON is solid ink (orange during a change); OFF keeps its 0.12 ghost plus, in DARK mode, a
             // hairline — which fingers are OFF is half the grip's meaning.
@@ -304,6 +310,14 @@ object PalmGeometry {
 private fun PalmHandLeftPreview() {
     GetAGripTheme(darkTheme = false) {
         PalmHand(grip = GripSpec(20, FingerSet.frontTwo, GripPosition.halfCrimp), side = Side.left)
+    }
+}
+
+@Preview(name = "Palm · exercise · dark", showBackground = true, heightDp = 140)
+@Composable
+private fun PalmHandExercisePreview() {
+    GetAGripTheme(darkTheme = true) {
+        PalmHand(grip = GripSpec(position = GripPosition.exercise("Wrist flexion")!!), side = Side.left)
     }
 }
 

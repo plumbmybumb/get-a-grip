@@ -91,6 +91,8 @@ import run.nuri.getagrip.ui.maxes.MaxMeasureScreen
 import run.nuri.getagrip.ui.maxes.newCriticalForceTest
 import run.nuri.getagrip.ui.maxes.MaxesTabScreen
 import run.nuri.getagrip.ui.runner.RunnerHost
+import run.nuri.getagrip.ui.settings.BackupExportAlert
+import run.nuri.getagrip.ui.settings.BackupImportSheet
 import run.nuri.getagrip.ui.settings.SettingsScreen
 import run.nuri.getagrip.ui.theme.LocalGripPalette
 import run.nuri.getagrip.ui.theme.rememberReduceMotion
@@ -187,7 +189,7 @@ fun RootTabView() {
     /// to the next one: a workout would be saved to them.
     val isFree = { workouts.active == null && !presentation.isPresenting && !liveGauge }
     val profiles = LocalProfiles.current
-    AnswerWhenFree(profiles, isFree)
+    AnswerWhenFree(profiles) { isFree() && !presentation.isExporting }
 
     val request = workouts.active
     // ABOVE the early return: the rating ask compares the save counter across the runner.
@@ -444,9 +446,9 @@ fun RootTabView() {
                     onShowHistory = { current = Tab.History },
                     onLogSession = { loggingSession = true },
                     onOpenGauge = { liveGauge = true },
-                    // The two presentations Today cannot see (both hosted here, Today composed beneath), so the
+                    // The presentations Today cannot see (hosted here, Today composed beneath), so the
                     // guard has to be told.
-                    canPresentImport = !loggingSession,
+                    canPresentImport = !loggingSession && presentation.importing == null,
                     canChangePerson = isFree,
                 )
                 Tab.History -> HistoryScreen(onLogSession = { loggingSession = true })
@@ -456,7 +458,11 @@ fun RootTabView() {
                     onMeasure = { grip, side, seconds -> measuring = MeasureRequest(grip, side, seconds = seconds) },
                     onCriticalForce = ::openCriticalForce,
                 )
-                Tab.Settings -> SettingsScreen()
+                Tab.Settings -> SettingsScreen(
+                    exporting = presentation.exporting?.step,
+                    onExport = { file -> presentation.exporting = profiles?.exportBackup(file) },
+                    onImport = { file -> presentation.importing = profiles?.importBackup(file) },
+                )
             }
         }
         }
@@ -466,6 +472,14 @@ fun RootTabView() {
     if (loggingSession) {
         SessionLogSheet(onClose = { loggingSession = false })
     }
+
+    presentation.importing?.let { backup ->
+        BackupImportSheet(backup, onClose = {
+            backup.close()
+            presentation.importing = null
+        })
+    }
+    BackupExportAlert(presentation.exporting)
 
     // Below the runner's early return, so it never appears over a workout still going.
     UnsavedSessionPrompt()

@@ -154,6 +154,11 @@ class TemplateStore(
     var currentMaxes: Map<String, MaxRecordEntity> by mutableStateOf(emptyMap())
         private set
 
+    /// `currentMaxes` with the timed ones still in. For what has been measured at all, never
+    /// for how strong anybody is.
+    var newestMaxes: Map<String, MaxRecordEntity> by mutableStateOf(emptyMap())
+        private set
+
     /// The same maxes as the engine consumes them: by grip AND hand, in kilograms. STORED
     /// and rebuilt with `currentMaxes`, never computed per access: the builder reads it on
     /// every drag frame.
@@ -327,6 +332,7 @@ class TemplateStore(
         routineNames = ordered.associate { it.id to it.name }
         if (maxes != null) {
             val newest = newestPerGrip(maxes)
+            newestMaxes = newest
             // `currentMaxes` stays PEAK maxes only — every reader of it predates timed maxes
             // and means the peak. The table carries both, in separate slots.
             currentMaxes = newest.filterValues { it.isPeak }
@@ -1430,9 +1436,24 @@ class TemplateStore(
         return committed
     }
 
+    /// A backup's rows, all of them or none, through the same writer as every other change.
+    ///
+    /// THROWS what stopped it instead of setting `saveError`: a file that went bad on the way
+    /// is not a save that failed, and only whoever is reading it can tell them apart.
+    ///
+    /// What was deleted a moment ago may be back with the file, and newer. An Undo still on
+    /// offer would put the old one over it.
+    suspend fun takeInBackup(work: suspend (StoreWriter) -> Unit) {
+        gateway.write { writer -> work(AuditingWriter(writer, ::kept)) }
+        dismissUndo()
+        dismissSessionUndo()
+        dismissCriticalForceUndo()
+        syncDerived()
+    }
+
     /// A routine as this store keeps it. An extra's never reminds, so its switch goes off
-    /// on EVERY way in — create, edit, duplicate, import, undo, reorder, rescale — because
-    /// all of them write through `persistAndSync`. Left on, it would promise times that
+    /// on EVERY way in — create, edit, duplicate, import, backup, undo, reorder, rescale —
+    /// because all of them write through this writer. Left on, it would promise times that
     /// never ring.
     private fun kept(row: SessionTemplateEntity): SessionTemplateEntity =
         if (scheduler != null || !row.remindersEnabled) row else row.copy(remindersEnabled = false)
@@ -1539,6 +1560,13 @@ private class AuditingWriter(
 
     override suspend fun putCriticalForce(row: CriticalForceRecordEntity) = inner.putCriticalForce(row)
     override suspend fun removeCriticalForce(id: UUID) = inner.removeCriticalForce(id)
+    override suspend fun addLog(row: WorkoutLogEntity) = inner.addLog(row)
+    override suspend fun addMax(row: MaxRecordEntity): Boolean {
+        touchedMax = true
+        return inner.addMax(row)
+    }
+
+    override suspend fun addCriticalForce(row: CriticalForceRecordEntity) = inner.addCriticalForce(row)
 }
 
 /// See `LocalDeviceStore` for why this is `staticCompositionLocalOf`.

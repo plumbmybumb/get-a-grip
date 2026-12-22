@@ -59,6 +59,11 @@ fun HandMark(
         val handWidth = bar * 4 + gapPx * 3
         val handLeft = if (mirrored) 0f else size.width - handWidth
 
+        if (fingers.isEmpty) {
+            // `PlainMark`, for an exercise: no fingers, and the same for either hand.
+            drawRoundRect(tint, Offset(handLeft, 0f), Size(handWidth, length), radius)
+            return@Canvas
+        }
         for (slot in 0 until 4) {
             val anatomical = PalmGeometry.anatomical(slot, side)
             val height = length * PalmGeometry.LENGTH_FACTOR[anatomical]
@@ -115,6 +120,7 @@ private fun HandMarkPreview() {
                 side = Side.left,
                 barWidth = 10.dp,
             )
+            HandMark(GripSpec(position = GripPosition.exercise("Wrist flexion")!!).fingers, barWidth = 10.dp)
         }
     }
 }

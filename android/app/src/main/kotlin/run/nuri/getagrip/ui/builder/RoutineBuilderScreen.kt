@@ -91,6 +91,7 @@ import run.nuri.getagrip.store.TemplateStore
 import run.nuri.getagrip.ui.LocalExtraName
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.components.SecondaryButton
+import run.nuri.getagrip.ui.components.rememberUsedExercises
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.InstrumentSurface
 import run.nuri.getagrip.ui.theme.LocalGripPalette
@@ -530,6 +531,7 @@ fun RoutineBuilderHost(
             if (editing != null) {
                 GripPanel(
                     grip = editing.grip,
+                    exercises = rememberUsedExercises(alsoUsed = draft.plan.sets.map { it.grip.position }),
                     onChange = { grip ->
                         update { d ->
                             d.withSets { sets -> sets.map { if (it.id == editingID) it.copy(grip = grip) else it } }

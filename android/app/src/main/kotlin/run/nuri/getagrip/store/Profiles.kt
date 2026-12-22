@@ -4,6 +4,7 @@
 package run.nuri.getagrip.store
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -297,6 +298,14 @@ class Profiles(
 
     private fun isKnown(id: ProfileID): Boolean =
         id.extra?.let(settings.profileList::extra) != null || context.getDatabasePath(id.databaseName).exists()
+
+    // MARK: - Backups
+    //
+    // Both belong to whoever is on screen now, for as long as they take.
+
+    fun importBackup(from: Uri) = BackupImport(context, from, active, name(active.id), scope)
+
+    fun exportBackup(to: Uri) = BackupExport(context, to, active, givenName(active.id), scope)
 
     // MARK: - Their stores
 

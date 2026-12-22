@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -107,6 +108,31 @@ class TwoHandsRunnerTests {
         everyMoment("large-small", fontScale = 1.3f, stacked = false)
     @Test fun everyMomentPinch() = everyMoment("pinch",
         secondGrip = GripSpec(30, FingerSet.four.union(FingerSet.thumb), GripPosition.pinch))
+    /// An exercise somebody named: one plain mark a side, and as long a name as there can be.
+    @Test fun everyMomentExercise() = everyMoment("exercise", firstGrip = exercise("Wrist flexion"),
+        secondGrip = exercise("Biceps curl"))
+    @Test @Config(qualifiers = "fr-w360dp-h640dp-xhdpi") fun everyMomentExerciseLongFrenchSmall() =
+        everyMoment("exercise-long-french-small", dark = true, firstGrip = exercise(LONGEST), secondGrip = exercise(LONGEST_NEXT))
+    @Test @Config(qualifiers = "fr-w360dp-h740dp-xhdpi") fun everyMomentExerciseLongLarge() =
+        everyMoment("exercise-long-large", fontScale = 1.3f, firstGrip = exercise(LONGEST), secondGrip = exercise(LONGEST_NEXT))
+    @Test @Config(qualifiers = "fr-w360dp-h740dp-xhdpi") fun everyMomentExerciseLongLargest() =
+        everyMoment("exercise-long-largest", fontScale = 2f, firstGrip = exercise(LONGEST), secondGrip = exercise(LONGEST_NEXT))
+    @Test @Config(qualifiers = "w820dp-h393dp-land-xhdpi") fun everyMomentExerciseLongSideways() =
+        everyMoment("sideways-exercise-long", firstGrip = exercise(LONGEST), secondGrip = exercise(LONGEST_NEXT))
+
+    @Test @Config(qualifiers = "fr-w360dp-h640dp-xhdpi") fun oneHandExerciseLong() = oneHandAtATime("one-hand-exercise-long")
+    @Test @Config(qualifiers = "fr-w360dp-h740dp-xhdpi") fun oneHandExerciseLongLarge() =
+        oneHandAtATime("one-hand-exercise-long-large", fontScale = 1.3f)
+    @Test @Config(qualifiers = "fr-w360dp-h740dp-xhdpi") fun oneHandExerciseLongLargest() =
+        oneHandAtATime("one-hand-exercise-long-largest", fontScale = 2f)
+    @Test @Config(qualifiers = "fr-w360dp-h640dp-xhdpi") fun oneHandExerciseLongNoGauge() =
+        oneHandAtATime("one-hand-exercise-long-no-gauge", timerOnly = true)
+    @Test @Config(qualifiers = "fr-w360dp-h740dp-xhdpi") fun oneHandExerciseLongNoGaugeLarge() =
+        oneHandAtATime("one-hand-exercise-long-no-gauge-large", fontScale = 1.3f, timerOnly = true)
+    @Test @Config(qualifiers = "fr-w360dp-h740dp-xhdpi") fun oneHandExerciseLongNoGaugeLargest() =
+        oneHandAtATime("one-hand-exercise-long-no-gauge-largest", fontScale = 2f, timerOnly = true)
+
+    private fun exercise(name: String) = GripSpec(position = GripPosition.exercise(name)!!)
 
     @Test fun noGauge() = noGauge("no-gauge")
     @Test @Config(qualifiers = "fr-w360dp-h640dp-xhdpi") fun noGaugeFrenchSmall() = noGauge("no-gauge-french-small")
@@ -114,11 +140,13 @@ class TwoHandsRunnerTests {
     @Test @Config(qualifiers = "fr-w360dp-h640dp-xhdpi") fun noGaugeLargerSmall() = noGauge("no-gauge-larger-small", fontScale = 1.15f)
     @Test @Config(qualifiers = "fr-w360dp-h640dp-xhdpi") fun noGaugeLargeSmall() = noGauge("no-gauge-large-small", fontScale = 1.3f)
     @Test fun noGaugeLargest() = noGauge("no-gauge-largest", fontScale = 2f)
+    @Test @Config(qualifiers = "fr-w360dp-h640dp-xhdpi") fun noGaugeExerciseLongSmall() =
+        noGauge("no-gauge-exercise-long-small", grip = exercise(LONGEST))
 
     /// The two small hands and the grip stand above the ring in every phase, the word is inside
     /// it, and nothing waits for a hand to let go.
-    private fun noGauge(name: String, fontScale: Float = 1f) {
-        TwoHandsSession(timerOnly = true).use { h ->
+    private fun noGauge(name: String, fontScale: Float = 1f, grip: GripSpec = TwoHandsSession.FOUR) {
+        TwoHandsSession(timerOnly = true, firstGrip = grip).use { h ->
             show(h, fontScale = fontScale)
             val ring = mutableListOf<Rect>()
             fun moment(step: String, word: String, nextHand: String?) {
@@ -149,11 +177,36 @@ class TwoHandsRunnerTests {
         }
     }
 
+    /// Every other hand mode names the exercise in one row, beside its target.
+    private fun oneHandAtATime(name: String, fontScale: Float = 1f, timerOnly: Boolean = false) {
+        TwoHandsSession(handMode = HandMode.alternateEachRep, timerOnly = timerOnly,
+            firstGrip = exercise(LONGEST), secondGrip = exercise(LONGEST_NEXT)).use { h ->
+            show(h, fontScale = fontScale)
+            compose.runOnIdle { if (timerOnly) h.tick(9.0) else { h.advance(5.5, 0.0); h.advance(5.0, 13.3) } }
+            compose.waitForIdle()
+            assertTrue(h.session.snapshot.phase is RunnerPhase.Working, "${h.session.snapshot.phase}")
+            compose.assertWordsFit("runner.gripName")
+            capture("$name-1-pull")
+            compose.runOnIdle { if (timerOnly) h.tick(8.0) else { h.pullOut(); h.advance(1.0, 0.0) } }
+            compose.waitForIdle()
+            assertTrue(h.session.snapshot.phase is RunnerPhase.Resting, "${h.session.snapshot.phase}")
+            compose.assertWordsFit(if (timerOnly) "runner.gripName" else "runner.restFocus")
+            capture("$name-2-rest")
+            if (!timerOnly) return
+            compose.runOnIdle { while (h.session.snapshot.setNumber != 2) h.tick(0.1) }
+            compose.waitForIdle()
+            compose.assertWordsFit("runner.gripName")
+            // The largest text shortens it in the notice, right under the whole name.
+            if (fontScale < 1.5f) compose.assertWordsFit("runner.gripNotice")
+            capture("$name-3-new-grip")
+        }
+    }
+
     /// One pass through every state of the screen. Each says its word on the layout it belongs to,
     /// in a panel that never changes size, and the image is kept for looking at.
-    private fun everyMoment(name: String, dark: Boolean = false, fontScale: Float = 1f, secondGrip: GripSpec? = null,
-        stacked: Boolean = !name.startsWith("sideways")) {
-        TwoHandsSession(connected = false, secondGrip = secondGrip ?: TwoHandsSession.FRONT_TWO).use { h ->
+    private fun everyMoment(name: String, dark: Boolean = false, fontScale: Float = 1f, firstGrip: GripSpec = TwoHandsSession.FOUR,
+        secondGrip: GripSpec = TwoHandsSession.FRONT_TWO, stacked: Boolean = !name.startsWith("sideways")) {
+        TwoHandsSession(connected = false, firstGrip = firstGrip, secondGrip = secondGrip).use { h ->
             show(h, dark, fontScale)
             val places = mutableMapOf<String, List<Rect>>()
             fun moment(step: String, word: String, nextHand: String? = null, rep: String, card: Boolean = nextHand != null) {
@@ -211,25 +264,7 @@ class TwoHandsRunnerTests {
         }
     }
 
-    /// Every word above the dock is whole: no ellipsis, no clipped line, no word broken in two.
-    private fun assertWordsFit(within: String) {
-        // On its side a phone has no room for the counters under the panel, in any hand mode.
-        val nodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and
-            hasAnyAncestor(hasTestTag(within)) and SemanticsMatcher("is laid out") { it.size.height > 0 }, useUnmergedTree = true)
-        val count = nodes.fetchSemanticsNodes().size
-        assertTrue(count > 0, within)
-        repeat(count) { index ->
-            val layouts = mutableListOf<TextLayoutResult>()
-            nodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-            val result = layouts.single()
-            val text = result.layoutInput.text.text
-            assertFalse(result.didOverflowHeight || (0 until result.lineCount).any(result::isLineEllipsized), "clipped: $text")
-            for (line in 1 until result.lineCount) {
-                val at = result.getLineStart(line)
-                assertTrue(text[at - 1].isWhitespace() || text[at - 1] in "·—-–", "broken inside a word: $text")
-            }
-        }
-    }
+    private fun assertWordsFit(within: String) = compose.assertWordsFit(within)
 
     /// The grip row between the two hands is where a grip is named, so it carries the news of one.
     @Test fun withNoGaugeTheGripRowAnnouncesANewGrip() {
@@ -421,7 +456,7 @@ class TwoHandsRunnerTests {
         val mark = handShapes(FingerSet(0), Side.left).single()
         assertTrue(mark.second)
         assertEquals(mark, handShapes(FingerSet(0), Side.right).single())
-        assertTrue(mark.first.height > 0 && mark.first.right <= PalmGeometry.handWidthDp())
+        assertEquals(Rect(0f, 0f, PalmGeometry.handWidthDp(), PalmGeometry.BAR_LENGTH), mark.first, "the size of a hand")
     }
 
     private fun tr(text: String, vararg args: Any) = L10n.tr(text, *args)
@@ -462,11 +497,36 @@ class TwoHandsRunnerTests {
     }
 }
 
+/// Every word in there is whole: no ellipsis, no clipped line, no word broken in two.
+internal fun ComposeTestRule.assertWordsFit(within: String) {
+    // On its side a phone has no room for the counters under the panel, in any hand mode.
+    val nodes = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and
+        hasAnyAncestor(hasTestTag(within)) and SemanticsMatcher("is laid out") { it.size.height > 0 }, useUnmergedTree = true)
+    val count = nodes.fetchSemanticsNodes().size
+    assertTrue(count > 0, within)
+    repeat(count) { index ->
+        val layouts = mutableListOf<TextLayoutResult>()
+        nodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val result = layouts.single()
+        val text = result.layoutInput.text.text
+        assertFalse(result.didOverflowHeight || (0 until result.lineCount).any(result::isLineEllipsized), "clipped: $text")
+        for (line in 1 until result.lineCount) {
+            val at = result.getLineStart(line)
+            assertTrue(text[at - 1].isWhitespace() || text[at - 1] in "·—-–", "broken inside a word: $text")
+        }
+    }
+}
+
+/// Thirty-two characters each, the most a name can have.
+private const val LONGEST = "Flexion du poignet avec un halte"
+private const val LONGEST_NEXT = "Rotation externe épaule élastiqu"
+
 /// A routine that rests after both hands, driven by samples: 10 s on, 20 s after the pair, a 60 s
 /// break with a 5 s lead-in, and a second set on another grip.
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class TwoHandsSession(
     handMode: HandMode = HandMode.alternateRounds,
+    firstGrip: GripSpec = FOUR,
     secondGrip: GripSpec = FRONT_TWO,
     timerOnly: Boolean = false,
     connected: Boolean = true,
@@ -481,7 +541,7 @@ internal class TwoHandsSession(
         .also { if (connected) client.connect() }
     val session = RunnerSession(
         plan = SessionPlan(name = "Two hands", sets = listOf(
-            SetPlan(grip = GripSpec(20, FingerSet.four, GripPosition.halfCrimp), repsPerSide = reps,
+            SetPlan(grip = firstGrip, repsPerSide = reps,
                 targetLoKg = 12.5, targetHiKg = 14.0),
             SetPlan(grip = secondGrip, repsPerSide = reps, targetLoKg = 8.0, targetHiKg = 9.5),
         ), handMode = handMode, holdSeconds = 10, restSeconds = 20, setBreakSeconds = 60, leadInSeconds = 5),
@@ -524,6 +584,7 @@ internal class TwoHandsSession(
     override fun close() { session.end(); scope.cancel() }
 
     companion object {
+        val FOUR = GripSpec(20, FingerSet.four, GripPosition.halfCrimp)
         val FRONT_TWO = GripSpec(15, FingerSet.frontTwo, GripPosition.halfCrimp)
     }
 }

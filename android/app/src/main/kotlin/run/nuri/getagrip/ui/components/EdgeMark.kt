@@ -57,6 +57,7 @@ fun PlanMath.IntensityBand.tint(palette: GripPalette): Color = when (this) {
 /// row still states the percentage in words.
 @Composable
 fun EdgeMark(
+    /// Empty for an exercise somebody named, which is drawn as one plain block.
     fingers: FingerSet = FingerSet.four,
     modifier: Modifier = Modifier,
     barWidth: Dp = 5.5.dp,
@@ -77,7 +78,7 @@ fun EdgeMark(
     ) {
         // Bottom-aligned: the varying lengths meet at a common fingertip line, because the
         // tips are what is ON the edge below.
-        Row(
+        if (fingers.isEmpty) PlainMark(barWidth, gap, tallest, palette.graphite) else Row(
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -133,6 +134,7 @@ private fun EdgeMarkPreview() {
             verticalAlignment = Alignment.Bottom,
         ) {
             EdgeMark(FingerSet.four, barWidth = 10.dp)
+            EdgeMark(FingerSet.of(emptyList()), barWidth = 10.dp)
             EdgeMark(
                 FingerSet.frontTwo,
                 barWidth = 10.dp,

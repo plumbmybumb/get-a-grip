@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.Side
+import run.nuri.getagrip.store.BackupExport
+import run.nuri.getagrip.store.BackupImport
 import run.nuri.getagrip.ui.builder.BuilderMode
 import run.nuri.getagrip.ui.criticalforce.CriticalForceTestRequest
 import run.nuri.getagrip.ui.maxes.LiveMaxSession
@@ -63,6 +65,14 @@ internal class RootPresentation : ViewModel() {
     /// The log sheet — one sheet, two doors (History's row and Today's consistency card).
     var loggingSession: Boolean by mutableStateOf(false)
 
+    /// A backup on its way in. Its sheet cannot be closed while it writes.
+    var importing: BackupImport? by mutableStateOf(null)
+
+    /// The last backup on its way out. Nothing of it is on screen but its row in Settings, so
+    /// a change of person may go ahead; a reminder waits.
+    var exporting: BackupExport? by mutableStateOf(null)
+    val isExporting: Boolean get() = exporting?.step == BackupExport.Step.Writing
+
     /// The critical force test, from setup to saved. Held HERE, not remembered, for the
     /// runner's reason: a test cannot pause, so a rotation that dropped its state would void
     /// a maximal effort. See `CriticalForceTestRequest`.
@@ -75,10 +85,12 @@ internal class RootPresentation : ViewModel() {
     /// grip, their draft, the store it saves to.
     val isPresenting: Boolean
         get() = building != null || newMax != null || editingMax != null || editingSharedMax != null ||
-            measuring != null || criticalForce != null || loggingSession
+            measuring != null || criticalForce != null || loggingSession || importing != null
 
-    /// The task went away with a test open: whatever it switched on goes off with it.
+    /// The task went away with a test open: whatever it switched on goes off with it. A backup
+    /// nobody confirmed leaves nothing behind.
     override fun onCleared() {
+        importing?.close()
         criticalForce?.teardown()
         criticalForce = null
     }

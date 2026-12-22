@@ -9,6 +9,7 @@ import run.nuri.getagrip.ui.components.Chip
 
 import run.nuri.getagrip.ui.components.LocalFloatingTabBarInset
 import android.icu.text.ListFormatter
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -99,6 +100,7 @@ import java.util.Locale
 import run.nuri.getagrip.engine.GaugeKind
 import run.nuri.getagrip.engine.GaugeProtocolSource
 import run.nuri.getagrip.engine.L10n
+import run.nuri.getagrip.store.BackupExport
 import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.store.LocalPersonSettings
 import run.nuri.getagrip.store.LocalSettingsStore
@@ -127,6 +129,10 @@ private const val ROUTE_GAUGE_PICKER = "gauge-picker"
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
+    /// How far the backup going out has got; null while there is none.
+    exporting: BackupExport.Step? = null,
+    onExport: (Uri) -> Unit = {},
+    onImport: (Uri) -> Unit = {},
 ) {
     val nav = rememberNavController()
     // Explicit, from the Motion ladder: Navigation Compose's default is a 700 ms cross-fade
@@ -145,6 +151,7 @@ fun SettingsScreen(
                 onOpenGaugePicker = dropUnlessResumed {
                     nav.navigate(ROUTE_GAUGE_PICKER) { launchSingleTop = true }
                 },
+                backup = { BackupCard(exporting, onExport, onImport) },
             )
         }
         composable(ROUTE_GAUGE_PICKER) {
@@ -161,6 +168,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsRoot(
     onOpenGaugePicker: () -> Unit,
+    backup: @Composable () -> Unit,
 ) {
     val palette = LocalGripPalette.current
     val device = LocalDeviceStore.current
@@ -232,6 +240,7 @@ private fun SettingsRoot(
 
             // The live gauge is a button on Today's bar (2026-09-20): one door, not two.
 
+            backup()
             SupportCard(
                 // No demo suffix: there is no user-facing demo mode any more (2026-10-31), and the
                 // debug-only mock never reaches a release build's support mail.
