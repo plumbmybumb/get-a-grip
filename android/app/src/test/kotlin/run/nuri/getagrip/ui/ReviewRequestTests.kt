@@ -236,4 +236,33 @@ class ReviewRequestTests {
         session(save = true)
         assertEquals(0, prompts(), "never twice")
     }
+
+    /// The counter is the STORE's. Somebody shown after five saves of their own has not just
+    /// saved one, nor has a session they then discard.
+    @Test fun changingWhoIsOnScreenIsNotASavedSession() {
+        val first = store()
+        val second = store()
+        runBlocking { repeat(5) { second.saveRunnerSession() } }
+        val settings = SettingsStore(context, owner)
+        settings.setReviewRequested(false)
+        finishWrites()
+        var shown by mutableStateOf(first)
+        var runnerOpen by mutableStateOf(false)
+        compose.setContent {
+            CompositionLocalProvider(LocalTemplateStore provides shown, LocalSettingsStore provides settings) {
+                GetAGripTheme { ReviewRequestDialog(rememberReviewRequest(runnerOpen)) }
+            }
+        }
+        fun settled() {
+            compose.mainClock.advanceTimeBy(REVIEW_PROMPT_DELAY_MILLIS + 100)
+            compose.waitForIdle()
+            assertFalse(settings.reviewRequested)
+        }
+        compose.runOnIdle { shown = second }
+        settled()
+        compose.runOnIdle { runnerOpen = true }
+        compose.waitForIdle()
+        compose.runOnIdle { runnerOpen = false }
+        settled()
+    }
 }
