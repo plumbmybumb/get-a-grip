@@ -9,7 +9,7 @@
 // on the edge for Today, sessions as a calendar's days, a force peak under its record
 // line for Benchmarks.
 //
-// One pen for all eleven:
+// One pen for all twelve:
 //   - ONE line weight (`W`), measured from SF Symbols: Regular-M circle = 8.2 units,
 //     plus = 8; this set uses 7.4 so it sits a hair under the system glyphs, never over.
 //   - Round caps and round joins everywhere; containers share one corner radius.
@@ -476,6 +476,24 @@ func export(_ w: Double) -> [Shape] {
     return s
 }
 
+/// PROFILE: head and shoulders, the shape every iPhone user reads as a person. A hollow
+/// head ring over an open shoulder arc closed by a base line, all in the one pen, so it
+/// sits beside the gauge dial at the same weight. The head and the shoulders never touch:
+/// the knockout between them is what keeps it a person at 20 pt.
+func profile(_ w: Double) -> [Shape] {
+    let head = P(x: 0, y: -23), rH = 19.0
+    var s: [Shape] = [solid(circle(head, rH + w / 2)), hole(circle(head, rH - w / 2))]
+    // Shoulders: a half ellipse-like dome from the left foot to the right one.
+    let foot = 41.0, base = 41.0
+    let top = head.y + rH + w + Pen.gap(w)
+    let half = bezier(P(x: -foot, y: base), P(x: -foot, y: base - 26), P(x: -23, y: top),
+                      P(x: 0, y: top), samples: 14)
+    let dome = half + half.dropLast().reversed().map { P(x: -$0.x, y: $0.y) }
+    s.append(curveStroke(dome, w))
+    s.append(segment(P(x: -foot, y: base), P(x: foot, y: base), w))
+    return s
+}
+
 // MARK: - Template emission
 
 let capMidY = 311.0
@@ -618,6 +636,8 @@ let symbols: [(name: String, make: (Double) -> [Shape], layer: (Int) -> Int)] = 
     ("glyph.export", { export($0) }, { $0 < 9 ? 0 : 1 }),
     // Page frame (3), then the plus (2).
     ("glyph.log", { log($0) }, { $0 < 3 ? 0 : 1 }),
+    // Head (ring + hole), then the shoulders and their base line.
+    ("glyph.profile", { profile($0) }, { $0 < 2 ? 0 : 1 }),
 ]
 
 // ANDROID: the same drawings as Material vector drawables, so the two platforms cannot
