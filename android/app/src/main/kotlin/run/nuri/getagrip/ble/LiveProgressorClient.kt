@@ -597,7 +597,7 @@ class LiveProgressorClient(
             onMain {
                 if (releasedQuarantine()) return@onMain
                 if (!isCurrent(device)) return@onMain
-                failAttempt(reasonText(reason), cancelling = false)
+                failAttempt(reasonText(reason, wasUp = remembered.isAwaitingReturn), cancelling = false)
             }
         }
 
@@ -638,7 +638,9 @@ class LiveProgressorClient(
             return
         }
 
-        state = ProgressorConnectionState.Disconnected(reasonText(reason))
+        state = ProgressorConnectionState.Disconnected(
+            reasonText(reason, wasUp = wasEstablished || remembered.isAwaitingReturn),
+        )
         if (!wantsConnection) return
 
         if (wasEstablished) {
@@ -685,13 +687,8 @@ class LiveProgressorClient(
         scope.launch(Dispatchers.Main.immediate) { block() }
     }
 
-    private fun reasonText(reason: Int): String = when (reason) {
-        ConnectionObserver.REASON_TIMEOUT -> L10n.tr("Connection timed out")
-        ConnectionObserver.REASON_NOT_SUPPORTED -> L10n.tr("Not a Progressor")
-        ConnectionObserver.REASON_LINK_LOSS -> L10n.tr("Lost the gauge")
-        ConnectionObserver.REASON_SUCCESS -> L10n.tr("Disconnected")
-        else -> L10n.tr("Couldn't connect")
-    }
+    private fun reasonText(reason: Int, wasUp: Boolean): String =
+        linkDownText(reason, wasUp, notSupported = L10n.tr("Not a Progressor"))
 
     // MARK: - The control-point transport
 
