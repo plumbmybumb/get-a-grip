@@ -595,10 +595,7 @@ struct CriticalForceTestView: View {
                     FingerPips(fingers: $visit.grip.fingers, position: grip.position)
                 }
             }
-            VStack(alignment: .leading, spacing: 8) {
-                CapsLabel(String(localized: "POSITION"))
-                PositionChipRow(grip: $visit.grip)
-            }
+            PositionChipRow(heading: String(localized: "POSITION"), grip: $visit.grip)
         }
         .transition(.opacity)
     }

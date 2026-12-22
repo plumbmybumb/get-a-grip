@@ -54,10 +54,7 @@ struct NewMaxSheet: View {
                             FingerPips(fingers: $grip.fingers, position: grip.position)
                         }
                     }
-                    VStack(alignment: .leading, spacing: 8) {
-                        CapsLabel(String(localized: "GRIP"))
-                        PositionChipRow(grip: $grip)
-                    }
+                    PositionChipRow(heading: String(localized: "GRIP"), grip: $grip)
                     VStack(spacing: 12) {
                         PrimaryGlassButton(title: String(localized: "Measure on the gauge"), tint: Accent.graphite) {
                             choosingMode = grip

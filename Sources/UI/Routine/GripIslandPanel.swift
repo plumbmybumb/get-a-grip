@@ -113,9 +113,8 @@ struct GripIslandPanel: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 12) {
             name
-            block(String(localized: "GRIP")) {
-                PositionChipRow(grip: $grip, alsoUsed: alsoUsed, alertScheme: colorScheme)
-            }
+            PositionChipRow(heading: String(localized: "GRIP"), grip: $grip,
+                            alsoUsed: alsoUsed, alertScheme: colorScheme)
             if !grip.position.isExercise {
                 IntValueRow(title: String(localized: "Edge"), unit: String(localized: "mm"), value: $grip.edgeMM,
                             range: 4...45, limit: GripSpec.edgeRange,

@@ -5,7 +5,7 @@ import SwiftData
 import XCTest
 @testable import Doigt
 
-/// The names on offer beside "Other…", and what an exercise is left out of.
+/// The names on offer beside the six grips, and what an exercise is left out of.
 @MainActor
 final class UsedExercisesTests: XCTestCase {
     private var container: ModelContainer!

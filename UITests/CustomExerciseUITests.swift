@@ -110,6 +110,29 @@ final class CustomExerciseUITests: XCTestCase {
         XCTAssertTrue(chip("Biceps curl", in: app).exists, "A name typed here stays on offer")
     }
 
+    /// "Other exercise…" stands right above the first row of chips. Its reach ends where they
+    /// begin, and the six grips fill two rows.
+    func testTheTopEdgeOfAChipUnderTheHeadingPicksTheChip() {
+        let app = launchApp(arguments: ["-mockDevice", "-seedTwoRoutines", "-seedHistory", "-previewBuilderNew",
+                                        "-builderSeedSets", "1", "-builderPage", "2", "-builderExpandSet", "1",
+                                        "-previewGripPanel"])
+        defer { app.terminate() }
+        let other = app.buttons["grip.other"]
+        XCTAssertTrue(other.waitForExistence(timeout: 8))
+        let grips = ["Half crimp", "Open", "Full crimp", "Drag", "Pinch", "Finger curl"].map { chip($0, in: app) }
+        XCTAssertEqual(Set(grips.map { Int($0.frame.minY.rounded()) }).count, 2)
+        XCTAssertGreaterThanOrEqual(other.frame.height, 44)
+        // Every chip that starts under the choice, at the first point that is its own.
+        let under = grips.filter { $0.frame.minY < grips[3].frame.minY && $0.frame.maxX > other.frame.minX }
+        XCTAssertFalse(under.isEmpty)
+        for chip in under {
+            chip.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: chip.frame.width / 2, dy: 1)).tap()
+            waitFor(chip, NSPredicate(format: "isSelected == true"), timeout: 3)
+            XCTAssertFalse(app.alerts.firstMatch.exists)
+        }
+    }
+
     /// A long list of names in the largest text is taller than the screen: the panel scrolls,
     /// and Done stays in reach.
     func testDoneStaysInReachUnderManyNamesInTheLargestText() {
