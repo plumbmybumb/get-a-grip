@@ -34,9 +34,33 @@ object TrainingLoad {
     /// Foster's session-RPE: intensity × minutes, in arbitrary units.
     fun sessionLoad(cr10: Double, minutes: Int): Double = cr10 * minutes
 
-    /// Left beside right for one session, or null unless BOTH hands pulled.
-    @Suppress("UNUSED_PARAMETER")
-    fun handTotals(reps: List<RepSummary>): HandTotalsPair? = null
+    /// Left beside right for one session, or null unless BOTH hands pulled: held the edge
+    /// for any time at all, however the pull ended. A pull with both hands together belongs
+    /// to neither.
+    ///
+    /// Counted the way the finish screen counts the session, so the two rows add up to its
+    /// cards. `pulls` is COMPLETED pulls only: skipped, stopped and released early happened
+    /// but do not count. Time, average and peak take every pull whatever its outcome,
+    /// because the time was held and the load was real. The average is weighted by held
+    /// time. No load read (no gauge) is null, never a zero.
+    /// `Fixtures/trend/hand-totals.json` pins it on both engines.
+    fun handTotals(reps: List<RepSummary>): HandTotalsPair? {
+        fun totals(side: Side): HandTotals? {
+            val own = reps.filter { it.side == side }
+            val seconds = own.sumOf { it.heldSeconds }
+            if (!(seconds > 0)) return null
+            val peak = own.maxOf { it.peakKg }
+            return HandTotals(
+                pulls = own.count { it.outcome == RepOutcome.completed },
+                seconds = seconds,
+                avgKg = if (peak > 0) own.sumOf { it.avgKg * it.heldSeconds } / seconds else null,
+                peakKg = if (peak > 0) peak else null,
+            )
+        }
+        val left = totals(Side.left) ?: return null
+        val right = totals(Side.right) ?: return null
+        return HandTotalsPair(left, right)
+    }
 
     data class DayLoad(
         val day: DayStamp,

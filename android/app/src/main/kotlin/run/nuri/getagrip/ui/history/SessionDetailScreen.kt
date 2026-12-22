@@ -61,6 +61,7 @@ import run.nuri.getagrip.data.WorkoutLogEntity
 import run.nuri.getagrip.engine.DayStamp
 import run.nuri.getagrip.engine.FingerStrain
 import run.nuri.getagrip.engine.GripSpec
+import run.nuri.getagrip.engine.HandTotalsPair
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.MaxSource
 import run.nuri.getagrip.engine.PlanMath
@@ -69,6 +70,7 @@ import run.nuri.getagrip.engine.RepOutcome
 import run.nuri.getagrip.engine.RepSummary
 import run.nuri.getagrip.engine.SessionKind
 import run.nuri.getagrip.engine.Side
+import run.nuri.getagrip.engine.TrainingLoad
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.FingerGlyph
 import run.nuri.getagrip.ui.components.LocalFloatingTabBarInset
@@ -76,6 +78,7 @@ import run.nuri.getagrip.ui.l10n.LocalizedPattern
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.runner.PeakFigure
 import run.nuri.getagrip.ui.runner.RoutinePills
+import run.nuri.getagrip.ui.runner.SessionHandsCard
 import run.nuri.getagrip.ui.runner.SessionProgressModel
 import run.nuri.getagrip.ui.runner.SessionSummaryHeader
 import run.nuri.getagrip.ui.runner.SessionSummaryStats
@@ -113,6 +116,8 @@ data class SessionDetailContent(
     val fingerStrain: FingerStrain?,
     val notes: String,
     val savedMaxes: List<SavedMax>,
+    /// Left beside right, when both hands pulled.
+    val hands: HandTotalsPair?,
 ) {
     /// A max this session recorded (or, on a benchmark day, that the day measured).
     data class SavedMax(val grip: GripSpec, val side: Side, val kg: Double, val seconds: Int) {
@@ -179,6 +184,7 @@ data class SessionDetailContent(
             fingerStrain = log.fingerStrain,
             notes = log.notes.trim(),
             savedMaxes = savedMaxes(log.kind, log.day, log.finishedAt, reps, records, zone),
+            hands = TrainingLoad.handTotals(reps),
         )
 
         /// Which max records belong to this session. No column links a max to the session
@@ -310,6 +316,7 @@ fun SessionDetailScreen(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp), thickness = 8.dp)
                     }
                 }
+                content.hands?.let { SessionHandsCard(it) }
             }
             Facts(content)
             if (content.savedMaxes.isNotEmpty()) SavedMaxes(content)

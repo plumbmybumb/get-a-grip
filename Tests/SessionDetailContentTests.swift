@@ -87,6 +87,18 @@ final class SessionDetailContentTests: XCTestCase {
         XCTAssertEqual(progress.setSizes.reduce(0, +), PlanMath.totalReps(plan.executable))
         XCTAssertEqual(progress.finished, [true, false])
         XCTAssertNil(progress.current)
+        XCTAssertNil(content.hands, "both hands together have no left and right")
+    }
+
+    func testBothHandsPulledStandSideBySide() throws {
+        let plan = SessionPlan(name: "R", sets: [SetPlan(grip: grip, repsPerSide: 2)])
+        let reps = [rep(.left, peak: 31), rep(.right, peak: 0), rep(.left, peak: 33)]
+        let log = WorkoutLog(plan: plan, templateID: nil, templateName: "R", sessionsPerDayTarget: 1,
+                             reps: reps, startedAt: finished, finishedAt: finished,
+                             day: DayStamp(trainingDayOf: finished))
+        let hands = try XCTUnwrap(SessionDetailContent(log: log, name: "R", reps: reps, records: []).hands)
+        XCTAssertEqual(hands.left, HandTotals(pulls: 2, seconds: 20, avgKg: 31, peakKg: 33))
+        XCTAssertEqual(hands.right, HandTotals(pulls: 1, seconds: 10, avgKg: nil, peakKg: nil))
     }
 
     func testIdentityIsTheLogs() {
