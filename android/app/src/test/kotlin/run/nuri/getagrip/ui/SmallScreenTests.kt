@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.text.TextLayoutResult
 import kotlinx.coroutines.*
 import org.junit.After
 import org.junit.Rule
@@ -38,6 +41,7 @@ import run.nuri.getagrip.ui.runner.SessionSummaryScreen
 import run.nuri.getagrip.ui.share.RoutineImportSheet
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.LocalGripPalette
+import run.nuri.getagrip.ui.units.WeightUnits
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -176,4 +180,27 @@ class SmallScreenTests {
             compose.picture(activity, "small/3-measure-$look")
         }
     }
+
+    @Test fun aReviewedPullKeepsItsNumberInOnePiece() {
+        for (look in looks) {
+            val activity = pulledOnce(look)
+            // Only the smallest phone at the largest text has to scroll to it.
+            compose.onNodeWithTag("max.measure.save").apply { if (look.phone == Phone.Small && look.text > 1) performScrollTo() }
+                .performClick()
+            compose.mainClock.advanceTimeBy(500)
+            compose.waitForIdle()
+            for (words in listOf(WeightUnits.text(34.5), if (look.french) "Tirage 2" else "Pull 2", if (look.french) "MEILLEUR" else "BEST")) {
+                assertEquals(1, compose.lines(hasText(words)), "$look: $words")
+            }
+            compose.picture(activity, "small/4-review-$look")
+        }
+    }
+}
+
+/// How many lines the text is drawn on.
+private fun ComposeTestRule.lines(text: SemanticsMatcher): Int {
+    val layouts = mutableListOf<TextLayoutResult>()
+    onNode(text and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+        .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    return layouts.single().lineCount
 }
