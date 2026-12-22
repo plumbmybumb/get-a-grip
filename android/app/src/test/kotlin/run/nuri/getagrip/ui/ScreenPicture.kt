@@ -8,9 +8,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.unit.toSize
 import java.io.File
+import kotlin.test.assertEquals
 
 /// The screen with every window over it, each where the phone puts it, as
 /// `build/review/<name>.png`.
@@ -37,4 +40,11 @@ internal fun ComposeTestRule.picture(activity: Activity, name: String, dialog: V
     val file = File("../../build/review/$name.png").canonicalFile
     file.parentFile!!.mkdirs()
     file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+}
+
+/// All of it on the screen, with nothing to scroll first.
+internal fun SemanticsNodeInteraction.assertIsWhole(): SemanticsNodeInteraction {
+    val node = fetchSemanticsNode()
+    assertEquals(node.size.toSize(), node.boundsInRoot.size, node.config.toString())
+    return this
 }

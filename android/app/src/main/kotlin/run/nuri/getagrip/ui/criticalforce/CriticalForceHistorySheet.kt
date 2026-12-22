@@ -28,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -58,6 +57,7 @@ import run.nuri.getagrip.engine.Side
 import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.ui.components.LocalFloatingTabBarInset
 import run.nuri.getagrip.ui.components.SwipeActionRow
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.components.UndoSnackbar
 import run.nuri.getagrip.ui.components.UndoSnackbarEffect
 import run.nuri.getagrip.ui.l10n.tr

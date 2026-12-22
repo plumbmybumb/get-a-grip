@@ -29,7 +29,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +64,7 @@ import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.ui.LocalExtraName
 import run.nuri.getagrip.ui.LocalProfiles
 import run.nuri.getagrip.ui.components.DeviceChip
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.components.UndoSnackbar
 import run.nuri.getagrip.ui.components.UndoSnackbarEffect
 import run.nuri.getagrip.ui.l10n.tr

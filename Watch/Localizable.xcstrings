@@ -476,7 +476,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez une heure différente pour chaque rappel quotidien."
+            "value" : "Choisis une heure différente pour chaque rappel quotidien."
           }
         }
       }
@@ -1056,7 +1056,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La jauge n’a pas confirmé la commande. Reconnectez-la et réessayez."
+            "value" : "Le capteur n’a pas confirmé la commande. Reconnecte-le et réessaie."
           }
         }
       }

@@ -117,7 +117,7 @@ class DoubleSaveTests {
                 GetAGripTheme { RoutineImportSheet(shared, onEdit = { edited = it }) {} }
             }
         }
-        compose.onNodeWithText("Edit before adding").performScrollTo().performClick()
+        compose.onNodeWithText("Edit before adding").assertIsDisplayed().performClick()
         compose.waitForIdle()
         assertEquals("From a friend", edited?.plan?.name)
         assertEquals(0, routineCount())
@@ -154,7 +154,7 @@ class DoubleSaveTests {
             }
         }
         val add = compose.onNodeWithText("Add to my routines")
-        add.performScrollTo().performClick()
+        add.assertIsDisplayed().performClick()
         add.assertIsNotEnabled()
         add.performClick()
         releaseAndSettle()
