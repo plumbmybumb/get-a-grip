@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -39,11 +40,15 @@ import run.nuri.getagrip.engine.*
 import run.nuri.getagrip.inertScope
 import run.nuri.getagrip.runner.*
 import run.nuri.getagrip.store.*
+import run.nuri.getagrip.ui.builder.BuilderMode
+import run.nuri.getagrip.ui.builder.RoutineBuilderHost
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.components.SecondaryButton
 import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.maxes.MaxMeasureScreen
+import run.nuri.getagrip.ui.maxes.NewMaxDraft
+import run.nuri.getagrip.ui.maxes.NewMaxSheet
 import run.nuri.getagrip.ui.runner.SessionSummaryScreen
 import run.nuri.getagrip.ui.share.RoutineImportSheet
 import run.nuri.getagrip.ui.theme.GetAGripTheme
@@ -225,6 +230,35 @@ class SmallScreenTests {
             // On the first line, where its text may start.
             val (x, y) = 2 * 16 to 2 * 12
             assertEquals(button.getPixel(button.width / 2, y / 2), button.getPixel(x, y), tag)
+        }
+    }
+
+    @Test fun theBuildersWordsAndFingersStayWhole() {
+        for (look in looks) {
+            store.stashDraft(RoutineDraft.starter)
+            val activity = show(look) { RoutineBuilderHost(mode = BuilderMode.AddAnother, onDone = {}) }
+            fun title(text: String) = assertEquals(1, compose.lines(hasText(text)), "$look: $text")
+            title(if (look.french) "Rythme" else "Rhythm")
+            compose.onNode(hasText(if (look.french) "Charge cible" else "Target load") and hasClickAction()).performScrollTo().performClick()
+            compose.waitForIdle()
+            val custom = hasText(if (look.french) "Personnalisé" else "Custom")
+            compose.onNode(custom and hasClickAction()).performScrollTo()
+            assertEquals(1, compose.lines(custom), "$look: Custom")
+            compose.picture(activity, "small/6-builder-$look-target")
+            compose.onNodeWithText(if (look.french) "Suivant" else "Next").performClick()
+            compose.waitForIdle()
+            title(if (look.french) "Séries" else "Sets")
+            compose.picture(activity, "small/6-builder-$look-sets")
+
+            val fingers = show(look) {
+                NewMaxSheet(remember { NewMaxDraft() }, onMeasure = { _, _, _ -> }, onEnter = {}, onShared = {}, onClose = {})
+            }
+            val pips = hasContentDescription(if (look.french) "inclus" else "included", substring = true) and hasClickAction()
+            compose.onAllNodes(pips).onFirst().performScrollTo()
+            val bars = compose.onAllNodes(pips).fetchSemanticsNodes().map { it.boundsInRoot }.filter { it.height > it.width }
+            assertEquals(4, bars.size)
+            bars.zipWithNext { one, next -> assertTrue(next.left - one.right >= 2 * 8, "$look: $bars") }
+            compose.picture(fingers, "small/6-fingers-$look")
         }
     }
 }
