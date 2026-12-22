@@ -82,6 +82,9 @@ struct RoutineTargetRow: View, Equatable {
     let basisOptions: [Int]
     /// What the band is a percentage OF: the max, or critical force. See `TargetBasis`.
     let targetBasis: TargetBasis
+    /// Some grip in the routine has a critical force on file. Without one the band is of the
+    /// max, and there is nothing to choose.
+    let hasCriticalForce: Bool
     /// Writes the routine band and clears every set's own target: one band for all.
     let onChange: (ClosedRange<Double>?) -> Void
     let onBasisChange: (Int?) -> Void
@@ -90,7 +93,7 @@ struct RoutineTargetRow: View, Equatable {
     nonisolated static func == (a: Self, b: Self) -> Bool {
         a.band == b.band && a.setsVary == b.setsVary
             && a.basis == b.basis && a.basisOptions == b.basisOptions
-            && a.targetBasis == b.targetBasis
+            && a.targetBasis == b.targetBasis && a.hasCriticalForce == b.hasCriticalForce
     }
 
     private var ofCriticalForce: Bool { targetBasis == .criticalForce }
@@ -137,7 +140,7 @@ struct RoutineTargetRow: View, Equatable {
                                 limit: 1...100, control: .stepper)
                 }
                 // What the percentage is OF — kilograms stay per set, so two choices here.
-                if band != nil {
+                if band != nil, hasCriticalForce || ofCriticalForce {
                     ChipGrid(base: 2) {
                         Chip(title: String(localized: "% of max"), isSelected: !ofCriticalForce) {
                             onTargetBasisChange(.max)

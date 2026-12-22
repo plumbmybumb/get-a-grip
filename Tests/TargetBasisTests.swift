@@ -204,6 +204,15 @@ final class TargetBasisTests: XCTestCase {
         XCTAssertTrue(junk.isEmpty)
     }
 
+    /// Any hand on file offers "% of critical force" for the grip; another grip's never does.
+    func testAnyHandOnFileCountsForItsOwnGripOnly() {
+        XCTAssertFalse(CriticalForceTable().hasAny(grip: key))
+        for side in Side.allCases {
+            XCTAssertTrue(cfTable([(side, 14)]).hasAny(grip: key))
+            XCTAssertFalse(cfTable([(side, 14)]).hasAny(grip: "15|IMRL|halfCrimp"))
+        }
+    }
+
     func testTheFoldTakesTheNewestValidStandardTestPerGripAndHand() {
         let t0 = Date(timeIntervalSinceReferenceDate: 1_000)
         func entry(_ side: Side, _ kg: Double, _ dt: TimeInterval, proto: String = "7:3x24") -> CriticalForceTable.Entry {

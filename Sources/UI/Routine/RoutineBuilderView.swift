@@ -676,6 +676,9 @@ extension BuilderDocument {
                     basis: draft.plan.targetMaxSeconds,
                     basisOptions: routineBasisOptions,
                     targetBasis: draft.plan.targetBasis,
+                    hasCriticalForce: draft.plan.sets.contains {
+                        templates.currentCriticalForces.hasAny(grip: $0.grip.key)
+                    },
                     onChange: { band in
                         access.mutate { draft in
                             draft.plan.targetLoPercent = band?.lowerBound
