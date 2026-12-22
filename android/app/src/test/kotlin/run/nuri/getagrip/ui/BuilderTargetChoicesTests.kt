@@ -15,10 +15,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -54,8 +58,16 @@ class BuilderTargetChoicesTests {
     private val db = GetAGripDatabase.inMemory(RuntimeEnvironment.getApplication())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-    private val settings = SettingsStore(RuntimeEnvironment.getApplication(), settingsScope)
+    private val settings = SettingsStore(RuntimeEnvironment.getApplication(), settingsScope, MemoryPreferences())
     private val store = TemplateStore(RoomStoreGateway(db), DayClock(), settings, RecordingAlarmScheduler(), scope)
+
+    /// The settings file is one for the whole test run, and a draft left in it opens in the next
+    /// test that builds a routine.
+    private class MemoryPreferences : DataStore<Preferences> {
+        override val data = MutableStateFlow(emptyPreferences())
+        override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+            transform(data.value).also { data.value = it }
+    }
 
     /// The Schedule page's threshold check reads the gauge; a disconnected one.
     private val device = DeviceStore(client = RecordingProgressorClient(), scope = inertScope(), clock = FakeClock())
