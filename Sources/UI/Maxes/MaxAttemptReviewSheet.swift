@@ -32,11 +32,9 @@ struct MaxAttemptReviewSheet: View {
             .scrollContentBackground(.hidden)
             .background { AppBackground() }
             .safeAreaBar(edge: .bottom) { footer(draft) }
-            .navigationTitle("Review pulls")
             // A timed visit's figures are averages, not peaks — say so once, up top.
-            .navigationSubtitle(draft.windowSeconds > 0
-                                ? String(localized: "\(draft.windowSeconds) s averages") : "")
-            .navigationBarTitleDisplayMode(.inline)
+            .numberTitle("Review pulls", line: draft.windowSeconds > 0
+                         ? String(localized: "\(draft.windowSeconds) s averages") : "")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Keep pulling", action: onClose)

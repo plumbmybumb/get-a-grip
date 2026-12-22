@@ -22,6 +22,7 @@ struct CriticalForceTestView: View {
     @Environment(TemplateStore.self) private var templates
     @Environment(PersonalSettings.self) private var personal
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.extraName) private var extraName
     @Environment(\.weightUnit) private var weightUnit
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -145,8 +146,7 @@ struct CriticalForceTestView: View {
                     .frame(maxWidth: Metrics.maxContentWidth)
                     .frame(maxWidth: .infinity)
             }
-            .navigationTitle("Critical force")
-            .navigationBarTitleDisplayMode(.inline)
+            .numberTitle("Critical force")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if stage == .setup {
@@ -205,7 +205,7 @@ struct CriticalForceTestView: View {
             Group {
                 if summaries.count > 1 {
                     VStack(spacing: 14) {
-                        CapsLabel(String(localized: "CRITICAL FORCE"))
+                        NamedLine(name: extraName, line: String(localized: "CRITICAL FORCE")) { CapsLabel($0) }
                         HStack(spacing: 8) {
                             ForEach(summaries, id: \.side) { item in
                                 CriticalForceHandColumn(side: item.side, summary: item.summary,
@@ -217,7 +217,7 @@ struct CriticalForceTestView: View {
                         if let shown { CriticalForceStatsRow(summary: shown.summary) }
                     }
                 } else if let shown {
-                    CriticalForceHeadline(summary: shown.summary)
+                    CriticalForceHeadline(summary: shown.summary, name: extraName)
                 }
             }
             .padding(16)
@@ -704,6 +704,7 @@ struct CriticalForcePanel: View {
     var nextHandWord: String? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.extraName) private var extraName
 
     /// The runner's own hero proportions, so the two screens match.
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 76
@@ -712,7 +713,9 @@ struct CriticalForcePanel: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            CapsLabel(side == .both ? grip.shortName : "\(grip.shortName) · \(side.name)")
+            NamedLine(name: extraName, line: side == .both ? grip.shortName : "\(grip.shortName) · \(side.name)") {
+                CapsLabel($0)
+            }
             Text(word)
                 .font(.system(size: promptSize, weight: .heavy))
                 .foregroundStyle(CriticalForceTint.of(session.phase))
