@@ -97,6 +97,7 @@ import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.InstrumentSurface
 import run.nuri.getagrip.ui.theme.LocalGripPalette
 import run.nuri.getagrip.ui.theme.Metrics
+import run.nuri.getagrip.ui.theme.armedText
 import run.nuri.getagrip.ui.theme.Motion
 import run.nuri.getagrip.ui.theme.rememberReduceMotion
 
@@ -588,19 +589,10 @@ private fun RoutineLoadBlock(
                 onTargetBasisChange = { new -> update { BuilderDraft.withRoutineTargetBasis(it, new) } },
             ) { band -> update { BuilderDraft.withRoutineBand(it, band) } }
         }
-        // Under a routine band of critical force: WHICH grips and hands have no test, by name.
-        // Named rather than counted because the fix is a test per grip and hand, and a count
-        // does not say which. Two at most, then how many more: page 1 has to stay one screen.
+        // Each set names what it lacks; here it is said once.
         if (missingCriticalForce.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                missingCriticalForce.take(2).forEach { item ->
-                    Advisory(missingCriticalForceText(item), Icons.Outlined.WarningAmber)
-                }
-                if (missingCriticalForce.size > 2) {
-                    AdvisoryNote(tr("and %d more without a critical force test.", missingCriticalForce.size - 2))
-                }
-                AdvisoryNote(tr("Their sets have no target until you test them in Benchmarks."))
-            }
+            Advisory(tr("Some grips have no critical force test yet, so their sets have no target."),
+                Icons.Outlined.WarningAmber)
         }
         if (missingMaxes) {
             Advisory(
@@ -612,25 +604,12 @@ private fun RoutineLoadBlock(
     }
 }
 
-/// "No critical force for 20 mm · 3 fingers · Half crimp · left" — no hand for both hands.
-internal fun missingCriticalForceText(item: PlanMath.MissingReference): String =
-    if (item.side == Side.both) L10n.tr("No critical force for %s", item.grip.displayName)
-    else L10n.tr("No critical force for %s · %s", item.grip.displayName, item.side.displayName.lowercase())
-
-/// A line under the advisories, in the same amber, aligned with their text.
-@Composable
-private fun AdvisoryNote(text: String) {
-    val palette = LocalGripPalette.current
-    Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = palette.armed,
-        modifier = Modifier.padding(start = 22.dp))
-}
-
 @Composable
 private fun Advisory(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
     val palette = LocalGripPalette.current
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
-        Icon(icon, null, tint = palette.armed, modifier = Modifier.size(16.dp).padding(top = 2.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = palette.armed)
+        Icon(icon, null, tint = palette.armedText, modifier = Modifier.size(16.dp).padding(top = 2.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = palette.armedText)
     }
 }
 

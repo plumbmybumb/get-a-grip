@@ -560,13 +560,22 @@ struct SessionSetBreakdown: View {
     }
 
     private func setHeader(_ row: SetRow) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            setLine(row)
+            // Under the count at the largest sizes: beside it the name broke inside its words.
+            if typeSize.isAccessibilitySize, let grip = row.reps.first?.grip { setGrip(grip) }
+        }
+    }
+
+    private func setGrip(_ grip: GripSpec) -> some View {
+        Text(grip.line).font(.system(.subheadline)).foregroundStyle(Ink.secondary)
+    }
+
+    private func setLine(_ row: SetRow) -> some View {
         HStack(spacing: 10) {
             if let grip = row.reps.first?.grip {
                 FingerGlyph(fingers: grip.fingers, position: grip.position, dot: 8, gap: 3)
-                Text(grip.line)
-                    .font(.system(.subheadline))
-                    .foregroundStyle(Ink.secondary)
-                    .lineLimit(showsReps || typeSize.isAccessibilitySize ? nil : 1)
+                if !typeSize.isAccessibilitySize { setGrip(grip).lineLimit(showsReps ? nil : 1) }
             }
             Spacer(minLength: 8)
             // The grip gives way, never the count: "11/12" broke after its first 1.

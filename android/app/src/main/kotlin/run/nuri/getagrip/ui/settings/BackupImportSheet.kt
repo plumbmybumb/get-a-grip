@@ -97,7 +97,7 @@ internal fun BackupImportSheet(backup: BackupImport, onClose: () -> Unit) {
             when (step) {
                 Step.Reading, Step.Ready, Step.Writing -> {
                     if (step == Step.Ready) {
-                        PrimaryButton(backup.receiver?.let { tr("Import into %s", it) } ?: tr("Import"), onClick = {
+                        PrimaryButton(backup.receiver?.let { if (backup.isYours) tr("Import into my profile") else tr("Import into %s", it) } ?: tr("Import"), onClick = {
                             // Not from a sheet already on its way out: it would write unseen.
                             if (sheetState.targetValue != SheetValue.Hidden) backup.confirm()
                         })

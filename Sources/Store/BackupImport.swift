@@ -23,16 +23,18 @@ final class BackupImport: Identifiable {
     private(set) var problem: BackupProblem?
     /// Who receives it; nil while there is nobody else it could be.
     let receiver: String?
+    let isYours: Bool
 
     @ObservationIgnored private let profile: Profile
     @ObservationIgnored private let limit: Duration
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var assertion = UIBackgroundTaskIdentifier.invalid
 
-    init(_ picked: URL, into profile: Profile, named receiver: String?,
+    init(_ picked: URL, into profile: Profile, named receiver: String?, isYours: Bool = false,
          limit: Duration = ICloudArrival.limit) {
         self.profile = profile
         self.receiver = receiver
+        self.isYours = isYours
         self.limit = limit
         task = Task {
             do {

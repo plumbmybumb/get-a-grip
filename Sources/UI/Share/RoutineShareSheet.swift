@@ -65,12 +65,12 @@ struct RoutineShareSheet: View {
                     Button("Close") { onClose() }
                 }
             }
-            // In the safe area, not at the foot of the scroll: at the `.medium` detent
-            // an in-document button sat 33 pt into the home-indicator strip, and
-            // dragging resized the sheet instead of scrolling to it.
+            // In the safe area, not at the foot of the scroll, where it could end up in the
+            // home-indicator strip.
             .safeAreaInset(edge: .bottom) { shareAction }
         }
-        .presentationDetents([.medium, .large])
+        // Never half height: on a short phone the button covered half the code to scan.
+        .presentationDetents([.large])
         .task {
             // After the slide-up, never during it — see `ShareRenderTiming`.
             guard rendered == nil, !renderFailed,

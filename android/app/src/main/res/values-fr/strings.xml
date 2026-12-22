@@ -486,7 +486,7 @@
     <string name="s_edge">Réglette</string>
     <string name="s_edit">Modifier</string>
     <string name="s_edit_before_adding">Modifier avant d\'ajouter</string>
-    <string name="s_edit_maxes">Modifier les max</string>
+    <string name="s_edit_maxes">Tes max</string>
     <string name="s_edit_maxes_for">Modifier les max pour %s</string>
     <string name="s_edit_routine">Modifier la routine</string>
     <string name="s_edit_shared_max">Modifier le max commun</string>
@@ -617,6 +617,7 @@
     <string name="s_import">Importer</string>
     <string name="s_import_a_backup">Importer une sauvegarde</string>
     <string name="s_import_into">Importer dans %s</string>
+    <string name="s_import_into_my_profile">Importer dans mon profil</string>
     <string name="s_in_fact_frez_dyno_was_made_possible_by_our_early_pro_sub">In fact, Frez Dyno was made possible by our early Pro subscribers.</string>
     <string name="s_include_gauge_diagnostics_4522a0">Inclure les diagnostics du capteur</string>
     <string name="s_include_gauge_diagnostics_9ac65b">Inclure les diagnostics du capteur ?</string>
@@ -760,8 +761,6 @@
     <string name="s_no_lld_s_max_for_this_grip_yet_measure_one_in_benchmarks">Pas encore de max sur %d s pour cette prise. Mesures-en un dans Tests.</string>
     <string name="s_no_lld_s_max_for_your_hand_yet_measure_one_in_benchmarks">Pas encore de max sur %1$d s pour ta main %2$s. Mesures-en un dans Tests.</string>
     <string name="s_no_bluetooth">Pas de Bluetooth</string>
-    <string name="s_no_critical_force_for_0f99f8">Pas de force critique pour %s</string>
-    <string name="s_no_critical_force_for_fadcfc">Pas de force critique pour %1$s · %2$s</string>
     <string name="s_no_critical_force_for_this_grip_yet_test_it_in_benchmark">Pas encore de force critique pour cette prise. Teste-la dans Tests.</string>
     <string name="s_no_critical_force_for_your_hand_yet_test_it_in_benchmark">Pas encore de force critique pour ta main %s. Teste-la dans Tests.</string>
     <string name="s_no_daily_target">Pas d\'objectif quotidien</string>
@@ -1053,6 +1052,7 @@
     <string name="s_some_apps_may_flatten_the_transparent_background">Certaines apps peuvent aplatir le fond transparent.</string>
     <string name="s_some_fixed_weight_targets_moved">Certaines cibles de poids fixes ont changé</string>
     <string name="s_some_grips_have_no_lld_s_max_yet_so_their_sets_have_no_t">Certaines prises n\'ont pas encore de max sur %d s, leurs séries n\'ont donc pas de cible.</string>
+    <string name="s_some_grips_have_no_critical_force_test_yet_so_their_sets">Certaines prises n\'ont pas encore de test de force critique, leurs séries n\'ont donc pas de cible.</string>
     <string name="s_some_grips_have_no_max_yet_so_their_sets_have_no_target">Certaines prises n\'ont pas encore de max, leurs séries n\'ont donc pas de cible.</string>
     <string name="s_some_kilogram_targets_were_set_by_the_sender_review_them">Certaines cibles en kilogrammes viennent de l’expéditeur. Vérifie qu’elles conviennent à ton entraînement.</string>
     <string name="s_some_sets_carry_kilogram_targets_typed_by_whoever_shared">Certaines séries portent des cibles en kilos saisies par la personne qui a partagé ceci.</string>
@@ -1141,7 +1141,6 @@
     <string name="s_the_sender_set_some_fixed_weight_targets_check_they_suit">L\'expéditeur a fixé certaines cibles de poids. Vérifie qu\'elles te conviennent.</string>
     <string name="s_the_target_range_never_pauses_the_clock">La plage cible ne met jamais le chrono en pause</string>
     <string name="s_the_test_starts_when_you_pull_pull_as_hard_as_you_can">Le test commence quand tu tires. Tire aussi fort que possible.</string>
-    <string name="s_their_sets_have_no_target_until_you_test_them_in_benchma">Leurs séries n\'ont pas de cible tant que tu ne les as pas testées dans Tests.</string>
     <string name="s_there_is_nothing_to_export_yet_finish_a_session_or_recor">Il n\'y a encore rien à exporter. Termine une séance ou enregistre un max, et ça atterrira ici.</string>
     <string name="s_there_s_on_the_gauge_taring_now_counts_it_as_zero">Il y a %1$s %2$s sur le capteur. Tarer maintenant le compte comme zéro.</string>
     <string name="s_there_s_kg_on_the_gauge_zero_it">Il y a %s kg sur le capteur. Le mettre à zéro ?</string>
@@ -1253,10 +1252,6 @@
     <string name="s_your_routines_and_sessions_stay_on_this_device_and_in_yo">Tes routines et tes séances restent sur cet appareil et dans ton iCloud privé. Personne d\'autre ne peut les lire — nous non plus.</string>
     <string name="s_your_sessions_will_show_up_here">Tes séances apparaîtront ici.</string>
     <string name="s_zero_the_gauge">Mettre le capteur à zéro</string>
-    <plurals name="s_and_lld_more_without_a_critical_force_test">
-        <item quantity="one">et %d autre sans test de force critique.</item>
-        <item quantity="other">et %d autres sans test de force critique.</item>
-    </plurals>
     <string name="s_at_the_climbing_gym_df87dc">à la salle d\'escalade</string>
     <string name="s_at_the_gym">à la salle</string>
     <string name="s_at_the_gym_lld_hangs">à la salle · %d suspensions</string>

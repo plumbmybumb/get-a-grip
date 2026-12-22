@@ -106,6 +106,7 @@ import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.store.LocalPersonSettings
 import run.nuri.getagrip.store.LocalSettingsStore
 import run.nuri.getagrip.store.LocalTemplateStore
+import run.nuri.getagrip.ui.LocalExtraName
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.components.pressFeedback
@@ -803,6 +804,7 @@ internal fun WeightUnitSetting(settings: run.nuri.getagrip.store.SettingsStore) 
 internal fun BodyWeightSetting(settings: run.nuri.getagrip.store.PersonSettings) {
     val palette = LocalGripPalette.current
     Card {
+        LocalExtraName.current?.let { CapsLabel(it) }
         // Typed, never a slider — see `BodyWeightField`. Titled like every card title here.
         run.nuri.getagrip.ui.components.BodyWeightField(
             kilograms = settings.bodyWeightKg,

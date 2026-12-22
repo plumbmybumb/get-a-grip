@@ -92,6 +92,7 @@ struct SettingsView: View {
         @Bindable var personal = personal
         return MaterialCard(surface: .flat) {
             VStack(alignment: .leading, spacing: 8) {
+                if let extraName { CapsLabel(extraName) }
                 // Typed, never a slider — see `BodyWeightField`.
                 BodyWeightField(kilograms: $personal.bodyWeightKg,
                                 titleFont: .system(.headline, weight: .semibold))

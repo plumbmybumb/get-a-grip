@@ -322,7 +322,8 @@ class Profiles(
     // Both belong to whoever is on screen now, for as long as they take.
 
     fun importBackup(from: Uri) =
-        BackupImport(context, from, active, name(active.id).takeIf { people.size > 1 }, scope)
+        BackupImport(context, from, active, name(active.id).takeIf { people.size > 1 }, scope,
+            isYours = active.id.isOwn)
 
     fun exportBackup(to: Uri) = BackupExport(context, to, active, givenName(active.id), scope)
 

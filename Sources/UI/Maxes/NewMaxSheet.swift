@@ -6,6 +6,7 @@ import SwiftUI
 /// Choose a grip once, then measure or type its hand values. The grip remains a value;
 /// opening or cancelling this screen never creates a record or a library entry.
 struct NewMaxSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(TemplateStore.self) private var templates
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var grip: GripSpec
@@ -56,6 +57,7 @@ struct NewMaxSheet: View {
                             FingerPips(fingers: $grip.fingers, position: grip.position)
                         }
                     }
+                    if typeSize.isAccessibilitySize { buttons }
                 }
                 .padding(.horizontal, Metrics.hPadding)
                 .padding(.vertical, 20)
@@ -65,7 +67,7 @@ struct NewMaxSheet: View {
             .background { AppBackground() }
             .scrollBounceBehavior(.basedOnSize)
             .scrollEdgeEffectStyle(.soft, for: .bottom)
-            .safeAreaBar(edge: .bottom) { actions }
+            .safeAreaBar(edge: .bottom) { if !typeSize.isAccessibilitySize { actions } }
             .navigationTitle("New max")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -108,8 +110,18 @@ struct NewMaxSheet: View {
         }
     }
 
-    /// Fixed, so neither way to record the max hides under the fold.
+    /// Fixed, so neither way to record the max hides under the fold. At the largest sizes they
+    /// would cover half the page, so there they end it.
     private var actions: some View {
+        buttons
+            .padding(.horizontal, Metrics.hPadding)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
+            .frame(maxWidth: Metrics.maxContentWidth)
+            .frame(maxWidth: .infinity)
+    }
+
+    private var buttons: some View {
         VStack(spacing: 10) {
             PrimaryGlassButton(title: String(localized: "Measure on the gauge"), tint: Accent.graphite) {
                 choosingMode = grip
@@ -119,11 +131,6 @@ struct NewMaxSheet: View {
                 editing = true
             }
         }
-        .padding(.horizontal, Metrics.hPadding)
-        .padding(.top, 10)
-        .padding(.bottom, 6)
-        .frame(maxWidth: Metrics.maxContentWidth)
-        .frame(maxWidth: .infinity)
     }
 
     /// These are the grips already present in routines, used only to seed this form.

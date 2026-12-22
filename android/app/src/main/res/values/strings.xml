@@ -618,6 +618,7 @@
     <string name="s_import">Import</string>
     <string name="s_import_a_backup">Import a backup</string>
     <string name="s_import_into">Import into %s</string>
+    <string name="s_import_into_my_profile">Import into my profile</string>
     <string name="s_in_fact_frez_dyno_was_made_possible_by_our_early_pro_sub">In fact, Frez Dyno was made possible by our early Pro subscribers.</string>
     <string name="s_include_gauge_diagnostics_4522a0">Include gauge diagnostics</string>
     <string name="s_include_gauge_diagnostics_9ac65b">Include gauge diagnostics?</string>
@@ -762,8 +763,6 @@
     <string name="s_no_lld_s_max_for_this_grip_yet_measure_one_in_benchmarks">No %d s max for this grip yet. Measure one in Benchmarks.</string>
     <string name="s_no_lld_s_max_for_your_hand_yet_measure_one_in_benchmarks">No %1$d s max for your %2$s hand yet. Measure one in Benchmarks.</string>
     <string name="s_no_bluetooth">No Bluetooth</string>
-    <string name="s_no_critical_force_for_0f99f8">No critical force for %s</string>
-    <string name="s_no_critical_force_for_fadcfc">No critical force for %1$s · %2$s</string>
     <string name="s_no_critical_force_for_this_grip_yet_test_it_in_benchmark">No critical force for this grip yet. Test it in Benchmarks.</string>
     <string name="s_no_critical_force_for_your_hand_yet_test_it_in_benchmark">No critical force for your %s hand yet. Test it in Benchmarks.</string>
     <string name="s_no_daily_target">No daily target</string>
@@ -1055,6 +1054,7 @@
     <string name="s_some_apps_may_flatten_the_transparent_background">Some apps may flatten the transparent background.</string>
     <string name="s_some_fixed_weight_targets_moved">Some fixed weight targets moved</string>
     <string name="s_some_grips_have_no_lld_s_max_yet_so_their_sets_have_no_t">Some grips have no %d s max yet, so their sets have no target.</string>
+    <string name="s_some_grips_have_no_critical_force_test_yet_so_their_sets">Some grips have no critical force test yet, so their sets have no target.</string>
     <string name="s_some_grips_have_no_max_yet_so_their_sets_have_no_target">Some grips have no max yet, so their sets have no target.</string>
     <string name="s_some_kilogram_targets_were_set_by_the_sender_review_them">Some kilogram targets were set by the sender. Review them for your own training.</string>
     <string name="s_some_sets_carry_kilogram_targets_typed_by_whoever_shared">Some sets carry kilogram targets typed by whoever shared this.</string>
@@ -1143,7 +1143,6 @@
     <string name="s_the_sender_set_some_fixed_weight_targets_check_they_suit">The sender set some fixed weight targets. Check they suit you.</string>
     <string name="s_the_target_range_never_pauses_the_clock">The target range never pauses the clock</string>
     <string name="s_the_test_starts_when_you_pull_pull_as_hard_as_you_can">The test starts when you pull. Pull as hard as you can.</string>
-    <string name="s_their_sets_have_no_target_until_you_test_them_in_benchma">Their sets have no target until you test them in Benchmarks.</string>
     <string name="s_there_is_nothing_to_export_yet_finish_a_session_or_recor">There is nothing to export yet. Finish a session or record a max, and it lands here.</string>
     <string name="s_there_s_on_the_gauge_taring_now_counts_it_as_zero">There\'s %1$s %2$s on the gauge. Taring now counts it as zero.</string>
     <string name="s_there_s_kg_on_the_gauge_zero_it">There\'s %s kg on the gauge. Zero it?</string>
@@ -1255,10 +1254,6 @@
     <string name="s_your_routines_and_sessions_stay_on_this_device_and_in_yo">Your routines and sessions stay on this device and in your private iCloud. Nobody else can read them — not even us.</string>
     <string name="s_your_sessions_will_show_up_here">Your sessions will show up here.</string>
     <string name="s_zero_the_gauge">Zero the gauge</string>
-    <plurals name="s_and_lld_more_without_a_critical_force_test">
-        <item quantity="one">and %d more without a critical force test.</item>
-        <item quantity="other">and %d more without a critical force test.</item>
-    </plurals>
     <string name="s_at_the_climbing_gym_df87dc">at the climbing gym</string>
     <string name="s_at_the_gym">at the gym</string>
     <string name="s_at_the_gym_lld_hangs">at the gym · %d hangs</string>

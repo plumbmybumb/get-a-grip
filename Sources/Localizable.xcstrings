@@ -4848,7 +4848,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modifier les max"
+            "value": "Tes max"
           }
         }
       }
@@ -6288,6 +6288,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Importer dans %@"
+          }
+        }
+      }
+    },
+    "Import into my profile": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer dans mon profil"
           }
         }
       }
@@ -7791,26 +7801,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pas de Bluetooth"
-          }
-        }
-      }
-    },
-    "No critical force for %@": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pas de force critique pour %@"
-          }
-        }
-      }
-    },
-    "No critical force for %@ · %@": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pas de force critique pour %1$@ · %2$@"
           }
         }
       }
@@ -10838,6 +10828,16 @@
         }
       }
     },
+    "Some grips have no critical force test yet, so their sets have no target.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certaines prises n'ont pas encore de test de force critique, leurs séries n'ont donc pas de cible."
+          }
+        }
+      }
+    },
     "Some grips have no max yet, so their sets have no target.": {
       "localizations": {
         "fr": {
@@ -11764,16 +11764,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le test commence quand tu tires. Tire aussi fort que possible."
-          }
-        }
-      }
-    },
-    "Their sets have no target until you test them in Benchmarks.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leurs séries n'ont pas de cible tant que tu ne les as pas testées dans Tests."
           }
         }
       }
@@ -12929,46 +12919,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mettre le capteur à zéro"
-          }
-        }
-      }
-    },
-    "and %lld more without a critical force test.": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "and %lld more without a critical force test."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "and %lld more without a critical force test."
-                }
-              }
-            }
-          }
-        },
-        "fr": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "et %lld autre sans test de force critique."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "et %lld autres sans test de force critique."
-                }
-              }
-            }
           }
         }
       }

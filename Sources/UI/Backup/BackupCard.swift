@@ -125,7 +125,8 @@ struct BackupCard: View {
     private func read(_ file: URL) {
         let profile = profiles.active
         incoming = BackupImport(file, into: profile,
-                                named: profiles.people.count > 1 ? profiles.person(profile.id)?.name : nil)
+                                named: profiles.people.count > 1 ? profiles.person(profile.id)?.name : nil,
+                                isYours: profile === profiles.own)
     }
 
     private func refuse(_ problem: BackupProblem) {

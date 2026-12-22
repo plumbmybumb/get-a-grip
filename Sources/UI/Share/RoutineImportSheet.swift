@@ -77,6 +77,7 @@ struct RoutineImportSheet: View {
                     rhythmCard
                     fineTuningCard
                     notes
+                    if typeSize.isAccessibilitySize { buttons }
                 }
                 .padding(.horizontal, Metrics.hPadding)
                 .padding(.top, 12)
@@ -96,7 +97,8 @@ struct RoutineImportSheet: View {
             // A BAR, not an inset (the builder's rule): content scrolling under it gets
             // the system's scroll edge treatment, where an inset left the last footnote
             // showing through the buttons.
-            .safeAreaBar(edge: .bottom) { actions }
+            // At the largest sizes it covered what it was asking about, so there it ends the page.
+            .safeAreaBar(edge: .bottom) { if !typeSize.isAccessibilitySize { actions } }
         }
     }
 
@@ -429,6 +431,14 @@ struct RoutineImportSheet: View {
     // MARK: - The decision
 
     private var actions: some View {
+        buttons
+            .padding(.horizontal, Metrics.hPadding)
+            .padding(.bottom, 4)
+            .frame(maxWidth: Metrics.maxContentWidth)
+            .frame(maxWidth: .infinity)
+    }
+
+    private var buttons: some View {
         VStack(spacing: 4) {
             if saveFailed {
                 // STAYS OPEN on a rollback: dismissing loses the code too, and rescanning
@@ -459,10 +469,6 @@ struct RoutineImportSheet: View {
                 quietAction(String(localized: "Not now")) { dismiss() }
             }
         }
-        .padding(.horizontal, Metrics.hPadding)
-        .padding(.bottom, 4)
-        .frame(maxWidth: Metrics.maxContentWidth)
-        .frame(maxWidth: .infinity)
     }
 
     private func quietAction(_ title: String, action: @escaping () -> Void) -> some View {

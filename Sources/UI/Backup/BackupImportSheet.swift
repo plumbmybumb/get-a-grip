@@ -132,8 +132,9 @@ struct BackupImportSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    PrimaryGlassButton(title: backup.receiver.map { String(localized: "Import into \($0)") }
-                                       ?? String(localized: "Import")) {
+                    PrimaryGlassButton(title: backup.receiver.map {
+                        backup.isYours ? String(localized: "Import into my profile") : String(localized: "Import into \($0)")
+                    } ?? String(localized: "Import")) {
                         backup.confirm()
                     }
                     .accessibilityIdentifier("backup.confirm")

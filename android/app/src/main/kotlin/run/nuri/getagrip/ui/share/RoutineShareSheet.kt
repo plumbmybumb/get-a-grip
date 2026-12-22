@@ -77,7 +77,7 @@ fun RoutineShareSheet(request: RoutineShareRequest, onClose: () -> Unit) {
     val palette = LocalGripPalette.current
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var copied by remember { mutableStateOf(false) }
     // Keyed to the link, so a second presentation never opens on a stale "Link copied".

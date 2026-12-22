@@ -34,6 +34,7 @@ class BackupImport internal constructor(
     /// Who receives it. Null while there is only you, and nobody to tell apart.
     val receiver: String?,
     private val scope: CoroutineScope,
+    val isYours: Boolean = false,
 ) {
     sealed interface Step {
         data object Reading : Step

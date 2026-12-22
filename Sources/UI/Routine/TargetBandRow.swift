@@ -68,7 +68,7 @@ struct TargetBandRow: View {
                 // row opens. The set would run without a target.
                 Text(caption)
                     .font(.system(.caption, weight: .medium))
-                    .foregroundStyle(StatusTint.armed)
+                    .foregroundStyle(GlassTint.armed.text)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -139,7 +139,7 @@ struct TargetBandRow: View {
     /// Amber when a hand will go untargeted — the collapsed row's only way to say the
     /// number beside it will not survive to the session.
     private var valueTint: Color {
-        if unresolved { return StatusTint.armed }
+        if unresolved { return GlassTint.armed.text }
         return hasTarget ? Ink.primary : Ink.tertiary
     }
 
@@ -207,7 +207,7 @@ struct TargetBandRow: View {
                     // Amber only when a hand will go untargeted; a per-hand breakdown is
                     // information, not a warning.
                     .foregroundStyle(sides.contains { resolved($0) == nil } && band != nil
-                                     ? StatusTint.armed : Ink.tertiary)
+                                     ? GlassTint.armed.text : Ink.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

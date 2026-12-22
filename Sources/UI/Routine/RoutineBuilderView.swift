@@ -716,50 +716,28 @@ extension BuilderDocument {
                     })
                     .equatable()
             }
-            if draft.plan.targetPercentBand != nil, draft.plan.targetBasis == .criticalForce {
-                missingCriticalForceNote
-            } else if draft.plan.targetPercentBand != nil,
-               PlanMath.missingBenchmarkGripCount(draft.plan, maxes: templates.maxTable) > 0 {
-                Label(draft.plan.targetMaxSeconds.map {
-                          String(localized: "Some grips have no \($0) s max yet, so their sets have no target.")
-                      } ?? String(localized: "Some grips have no max yet, so their sets have no target."),
-                      systemImage: "exclamationmark.circle")
+            // Each set names what it lacks; here it is said once.
+            if let missing = missingTargetNote {
+                Label(missing, systemImage: "exclamationmark.circle")
                     .font(.system(.footnote, weight: .medium))
-                    .foregroundStyle(StatusTint.armed)
+                    .foregroundStyle(GlassTint.armed.text)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
-    /// Under a routine band of critical force: WHICH grips and hands have no test, by name
-    /// ("No critical force for 20 mm · 3 fingers · Half crimp · left"). Named rather than
-    /// counted because the fix is a test per grip and hand, and a count does not say which.
-    /// Two lines at most, then how many more: page 1 has to stay close to one screen.
-    @ViewBuilder
-    private var missingCriticalForceNote: some View {
-        let missing = PlanMath.missingReferences(draft.plan, maxes: templates.maxTable,
-                                                 criticalForces: templates.currentCriticalForces)
-            .filter { $0.basis == .criticalForce }
-        if !missing.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(Array(missing.prefix(2).enumerated()), id: \.offset) { _, item in
-                    Label(Self.missingCriticalForceText(item), systemImage: "exclamationmark.circle")
-                }
-                if missing.count > 2 {
-                    Text("and \(missing.count - 2) more without a critical force test.")
-                }
-                Text("Their sets have no target until you test them in Benchmarks.")
-            }
-            .font(.system(.footnote, weight: .medium))
-            .foregroundStyle(StatusTint.armed)
-            .fixedSize(horizontal: false, vertical: true)
+    private var missingTargetNote: String? {
+        guard draft.plan.targetPercentBand != nil else { return nil }
+        if draft.plan.targetBasis == .criticalForce {
+            let missing = PlanMath.missingReferences(draft.plan, maxes: templates.maxTable,
+                                                     criticalForces: templates.currentCriticalForces)
+            return missing.contains { $0.basis == .criticalForce }
+                ? String(localized: "Some grips have no critical force test yet, so their sets have no target.") : nil
         }
-    }
-
-    static func missingCriticalForceText(_ item: PlanMath.MissingReference) -> String {
-        item.side == .both
-            ? String(localized: "No critical force for \(item.grip.displayName)")
-            : String(localized: "No critical force for \(item.grip.displayName) · \(item.side.name.lowercased())")
+        guard PlanMath.missingBenchmarkGripCount(draft.plan, maxes: templates.maxTable) > 0 else { return nil }
+        return draft.plan.targetMaxSeconds.map {
+            String(localized: "Some grips have no \($0) s max yet, so their sets have no target.")
+        } ?? String(localized: "Some grips have no max yet, so their sets have no target.")
     }
 
     // MARK: Page 2 — Sets
@@ -867,7 +845,7 @@ extension BuilderDocument {
         if PlanMath.totalSeconds(draft.plan) > 3600 {
             Label("This routine runs over an hour.", systemImage: "clock")
                 .font(.system(.footnote, weight: .medium))
-                .foregroundStyle(StatusTint.armed)
+                .foregroundStyle(GlassTint.armed.text)
         }
     }
 
