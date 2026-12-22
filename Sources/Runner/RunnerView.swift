@@ -1096,8 +1096,14 @@ struct RunnerView: View {
                     // Reserve the rest badge's height in every phase, or its padding
                     // moves the graph a few points when REST becomes PULL.
                     restBadge(session).hidden().accessibilityHidden(true)
-                    HStack(spacing: 8) {
-                        if isResting(session) {
+                    // Beside its target at accessibility sizes, the grip lost its last word. The
+                    // two-hands panel scrolls there, so each takes a line of its own.
+                    let stacks = session.snapshot.showsTwoHands && typeSize.isAccessibilitySize
+                    let row = stacks ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
+                    row {
+                        // Both hands have a rest card of their own over this row, which stays the
+                        // pulling one: a badge nobody sees would wrap the target at larger text.
+                        if isResting(session), !session.snapshot.showsTwoHands {
                             restBadge(session)
                         }
                         Text(gripDisplayName(session, grip: grip))

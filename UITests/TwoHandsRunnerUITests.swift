@@ -22,13 +22,27 @@ final class TwoHandsRunnerUITests: XCTestCase {
     /// The large resting hands fit the pulling card's own height: nothing below them moves
     /// from one moment of a set to the next.
     func testNothingBelowTheHandsMovesBetweenMoments() {
+        checkNothingMoves(["armed", "pulling", "letGo", "switching", "rest", "setBreak", "ready", "pausedRest"],
+                          ids: ["runner.panel", "runner.counters", "runner.graph", "runner.dock"])
+    }
+
+    /// The largest text that still draws the screen on one page. Without the counters: the
+    /// phase word gets a line of its own there, which their frame counts only when it is drawn.
+    func testNothingBelowTheHandsMovesAtTheLargestOrdinaryText() {
+        checkNothingMoves(["armed", "pulling", "switching", "rest", "setBreak", "pausedRest"],
+                          ids: ["runner.panel", "runner.graph", "runner.dock"],
+                          textSize: "UICTContentSizeCategoryXXXL")
+    }
+
+    private func checkNothingMoves(_ moments: [String], ids: [String],
+                                   textSize: String = "UICTContentSizeCategoryL") {
         var expected: [String: CGRect] = [:]
-        for moment in ["armed", "pulling", "letGo", "switching", "rest", "setBreak", "ready", "pausedRest"] {
-            let app = launch(moment)
+        for moment in moments {
+            let app = launch(moment, textSize: textSize)
             let resting = ["switching", "rest", "setBreak", "ready", "pausedRest"].contains(moment)
             XCTAssertEqual(element("runner.restFocus", in: app).waitForExistence(timeout: resting ? 5 : 1), resting, moment)
             XCTAssertEqual(element("runner.prompt", in: app).exists, !resting, moment)
-            for id in ["runner.panel", "runner.counters", "runner.graph", "runner.dock"] {
+            for id in ids {
                 let frame = element(id, in: app).frame
                 XCTAssertGreaterThan(frame.height, 0, "\(moment): \(id)")
                 if let first = expected[id] {
@@ -38,7 +52,7 @@ final class TwoHandsRunnerUITests: XCTestCase {
                     expected[id] = frame
                 }
             }
-            attachScreenshot(app, name: "Two hands — \(moment)")
+            attachScreenshot(app, name: "Two hands — \(moment)\(textSize.hasSuffix("XXXL") ? ", larger text" : "")")
             app.terminate()
         }
     }
