@@ -100,6 +100,7 @@ import run.nuri.getagrip.engine.GaugeKind
 import run.nuri.getagrip.engine.GaugeProtocolSource
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.store.LocalDeviceStore
+import run.nuri.getagrip.store.LocalPersonSettings
 import run.nuri.getagrip.store.LocalSettingsStore
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.pressFeedback
@@ -226,7 +227,7 @@ private fun SettingsRoot(
             }
 
             WeightUnitSetting(LocalSettingsStore.current)
-            BodyWeightSetting(LocalSettingsStore.current)
+            BodyWeightSetting(LocalPersonSettings.current)
             SoundSetting(LocalSettingsStore.current)
 
             // The live gauge is a button on Today's bar (2026-09-20): one door, not two.
@@ -781,7 +782,7 @@ internal fun WeightUnitSetting(settings: run.nuri.getagrip.store.SettingsStore) 
 /// Asked once by the first critical force test; this is the only place it changes afterwards.
 /// Each test froze its own copy, so a change here never rewrites a result.
 @Composable
-internal fun BodyWeightSetting(settings: run.nuri.getagrip.store.SettingsStore) {
+internal fun BodyWeightSetting(settings: run.nuri.getagrip.store.PersonSettings) {
     val palette = LocalGripPalette.current
     Card {
         // Typed, never a slider — see `BodyWeightField`. Titled like every card title here.

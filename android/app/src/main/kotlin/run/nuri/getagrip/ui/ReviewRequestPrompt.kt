@@ -44,8 +44,10 @@ fun rememberReviewRequest(runnerOpen: Boolean): ReviewRequestState {
     val templates = LocalTemplateStore.current
     val settings = LocalSettingsStore.current
     val state = remember { ReviewRequestState() }
-    var baseline by remember { mutableIntStateOf(templates.sessionsSavedThisLaunch) }
-    LaunchedEffect(runnerOpen) {
+    // The STORE's count, never zero: with somebody else's store it starts where theirs is, or
+    // a session discarded after a switch would read as one just saved.
+    var baseline by remember(templates) { mutableIntStateOf(templates.sessionsSavedThisLaunch) }
+    LaunchedEffect(templates, runnerOpen) {
         val saved = templates.sessionsSavedThisLaunch
         if (runnerOpen) {
             baseline = saved

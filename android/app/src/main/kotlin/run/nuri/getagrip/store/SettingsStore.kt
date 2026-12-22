@@ -6,6 +6,7 @@ package run.nuri.getagrip.store
 import android.content.Context
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalWithComputedDefaultOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -37,35 +38,80 @@ interface GaugeKindStore {
     fun save(kind: GaugeKind)
 }
 
-/// The slice of settings `TemplateStore` and `AndroidAlarmScheduler` write to — its own
-/// interface so the hub is testable without a `Context`, a DataStore file, or cross-test
-/// preference bleed (iOS resets `UserDefaults` keys in `makeWorld()`).
+/// **One person's own values.** Yours are stored under the keys every version has used,
+/// everybody else's under the same keys with their id — see `ProfileID.settingsKey`.
 ///
 /// TRANSLATION NOTE: `val` plus `setX(…)` rather than `var`, which would force a public
 /// setter; every write must go through the one cached-then-persisted door.
-interface RoutineSettings {
+@Stable
+interface PersonSettings {
+    /// Rung 2 of Today's selection rule: the routine started today on THIS device.
     val lastStartedRoutineID: UUID?
+
+    /// `DayStamp.raw` of the day `lastStartedRoutineID` was written, so the suggestion
+    /// expires at midnight. 0 is 1970-01-01, never today, so a fresh install suggests
+    /// nothing.
     val lastStartedDayRaw: Int
+
+    /// A debounced rescue copy of an in-progress draft — create/first-run only, cleared on
+    /// BOTH Save and Cancel. Restoring a stale draft into an EDIT could overwrite a merge
+    /// the user never saw.
+    ///
+    /// TRANSLATION NOTE: `Data?` on iOS; a String here because `BlobCodec` produces JSON
+    /// TEXT and DataStore has no byte-array type.
     val draftStash: String?
+
+    /// Body weight in kilograms, asked once, the first time a critical force test runs,
+    /// and changed from then on only in Settings. It is what "% of body weight" divides
+    /// by, the strongest published predictor of sport grade (Giles 2021). Every test
+    /// freezes its own copy, so changing this later never rewrites an old result.
+    /// Device-local like the rest of this store; the frozen copies are what persist.
+    val bodyWeightKg: Double?
+
+    fun setLastStartedRoutineID(value: UUID?)
+    fun setLastStartedDayRaw(value: Int)
+    fun setDraftStash(value: String?)
+
+    /// null removes it. A non-positive or non-finite value is no weight at all.
+    fun setBodyWeightKg(value: Double?)
+}
+
+/// What this DEVICE has already asked or done, whoever is training on it.
+interface DeviceFlags {
+    /// One-shot: the permission ask happens once, on the first Save with reminders on.
+    /// Never at launch, never gating anything.
     val didAskNotificationPermission: Boolean
 
     /// What the answer WAS: `didAskNotificationPermission` says the dialog was raised, this
     /// says it came back no — "you will be asked when you save" versus "reminders cannot
-    /// fire". The live system check cannot tell them apart.
+    /// fire". The live system check cannot tell them apart, and overrides this once granted
+    /// in Settings — see `EveryDaySection`. Never cleared by the app.
     val deniedNotifications: Boolean
-    val scheduledReminderIdentifiers: Set<String>
 
     /// Which version of the one-shot training-day repair has run on this device; 0 = never.
     /// See `TemplateStore.repairTrainingDaysOnce`.
     val trainingDayRepairVersion: Int
 
-    fun setLastStartedRoutineID(value: UUID?)
-    fun setLastStartedDayRaw(value: Int)
-    fun setDraftStash(value: String?)
     fun setDidAskNotificationPermission(value: Boolean)
     fun setDeniedNotifications(value: Boolean)
-    fun setScheduledReminderIdentifiers(value: Set<String>)
     fun setTrainingDayRepairVersion(value: Int)
+}
+
+/// The slice of settings a `TemplateStore` writes to — its own interface so the hub is
+/// testable without a `Context`, a DataStore file, or cross-test preference bleed (iOS
+/// resets `UserDefaults` keys in `makeWorld()`).
+///
+/// The reminder ledger is deliberately NOT in it: every person's store receives one of
+/// these, and only yours may touch your alarms.
+interface RoutineSettings : PersonSettings, DeviceFlags
+
+/// The reminder identifiers this app believes it has scheduled. `AlarmManager` alarms
+/// cannot be enumerated, so the planner's "note, add, THEN drop the remainder" rule needs
+/// this note to survive process death, or a relaunch could not cancel an alarm the new plan
+/// dropped. Handed to `AndroidAlarmScheduler` and to nothing else.
+interface ReminderLedger {
+    val scheduledReminderIdentifiers: Set<String>
+    fun setScheduledReminderIdentifiers(value: Set<String>)
 }
 
 /// The in-memory counterpart, for tests. A fresh one is exactly a fresh install.
@@ -73,29 +119,30 @@ class InMemoryRoutineSettings : RoutineSettings {
     private var routineID: UUID? = null
     private var dayRaw: Int = 0
     private var stash: String? = null
+    private var weight: Double? = null
     private var asked: Boolean = false
     private var denied: Boolean = false
-    private var scheduled: Set<String> = emptySet()
     private var repairVersion: Int = 0
 
     override val lastStartedRoutineID: UUID? get() = routineID
     override val lastStartedDayRaw: Int get() = dayRaw
     override val draftStash: String? get() = stash
+    override val bodyWeightKg: Double? get() = weight
     override val didAskNotificationPermission: Boolean get() = asked
     override val deniedNotifications: Boolean get() = denied
-    override val scheduledReminderIdentifiers: Set<String> get() = scheduled
     override val trainingDayRepairVersion: Int get() = repairVersion
 
     override fun setLastStartedRoutineID(value: UUID?) { routineID = value }
     override fun setLastStartedDayRaw(value: Int) { dayRaw = value }
     override fun setDraftStash(value: String?) { stash = value }
+    override fun setBodyWeightKg(value: Double?) { weight = value?.takeIf { it > 0 && it.isFinite() } }
     override fun setDidAskNotificationPermission(value: Boolean) { asked = value }
     override fun setDeniedNotifications(value: Boolean) { denied = value }
-    override fun setScheduledReminderIdentifiers(value: Set<String>) { scheduled = value }
     override fun setTrainingDayRepairVersion(value: Int) { repairVersion = value }
 }
 
-private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
+/// Internal for the test that pins the key names; `SettingsStore` is its one owner.
+internal val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "getagrip.settings",
 )
 
@@ -120,26 +167,23 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 class SettingsStore(
     context: Context,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-) : GaugeKindStore, RoutineSettings {
+) : GaugeKindStore, RoutineSettings, ReminderLedger {
 
     private val dataStore = context.applicationContext.settingsDataStore
 
     private companion object {
         /// **These keys and raw values are a STORAGE FORMAT**: renaming one silently resets
-        /// a chosen gauge or re-asks for notification permission.
+        /// a chosen gauge or re-asks for notification permission. A person's own four are in
+        /// `StoredPersonSettings`.
         val weightUnitKey = stringPreferencesKey("weightUnit")
         val gaugeKindKey = stringPreferencesKey("gauge.kind")
         val didAskNotificationPermissionKey = booleanPreferencesKey("didAskNotificationPermission")
         val deniedNotificationsKey = booleanPreferencesKey("deniedNotifications")
-        val lastStartedRoutineIDKey = stringPreferencesKey("lastStartedRoutineID")
-        val lastStartedDayRawKey = intPreferencesKey("lastStartedDayRaw")
-        val draftStashKey = stringPreferencesKey("draftStash")
         val frezIntroSeenKey = booleanPreferencesKey("frezIntroSeen")
         /// iOS's key: the once-only review ask — see `ReviewRequestPolicy`.
         val reviewRequestedKey = booleanPreferencesKey("reviewRequested")
         val scheduledRemindersKey = stringPreferencesKey("reminders.scheduled")
         val trainingDayRepairKey = intPreferencesKey("repair.trainingDays.version")
-        val bodyWeightKgKey = doublePreferencesKey("bodyWeightKg")
         /// iOS's keys: Settings' Sound card — see `CueSoundLevel`.
         val cueSoundEnabledKey = booleanPreferencesKey("cueSoundEnabled")
         val cueVolumeKey = doublePreferencesKey("cueVolume")
@@ -199,11 +243,6 @@ class SettingsStore(
     // persisting.
     private var asked: Boolean by mutableStateOf(loaded[didAskNotificationPermissionKey] ?: false)
     private var denied: Boolean by mutableStateOf(loaded[deniedNotificationsKey] ?: false)
-    private var routineID: UUID? by mutableStateOf(
-        loaded[lastStartedRoutineIDKey]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
-    )
-    private var dayRaw: Int by mutableStateOf(loaded[lastStartedDayRawKey] ?: 0)
-    private var stash: String? by mutableStateOf(loaded[draftStashKey])
     private var frezIntro: Boolean by mutableStateOf(loaded[frezIntroSeenKey] ?: false)
     private var reviewAsked: Boolean = loaded[reviewRequestedKey] ?: false
     private var scheduled: Set<String> by mutableStateOf(
@@ -211,32 +250,20 @@ class SettingsStore(
             ?: emptySet()
     )
     private var repairVersion: Int = loaded[trainingDayRepairKey] ?: 0
-    private var bodyWeight: Double? by mutableStateOf(loaded[bodyWeightKgKey]?.takeIf { it > 0 && it.isFinite() })
 
-    /// One-shot: the permission ask happens once, on the first Save with reminders on.
-    /// Never at launch, never gating anything.
+    /// Your own values. Everybody else's come from `forProfile`.
+    private val own = StoredPersonSettings(ProfileID.own, loaded, ::write)
+
+    override val lastStartedRoutineID: UUID? get() = own.lastStartedRoutineID
+    override val lastStartedDayRaw: Int get() = own.lastStartedDayRaw
+    override val draftStash: String? get() = own.draftStash
+    override val bodyWeightKg: Double? get() = own.bodyWeightKg
+
     override val didAskNotificationPermission: Boolean get() = asked
 
-    /// The dialog came back NO. Observable, because the builder's reminder rows are on
-    /// screen when the answer arrives. Never cleared by the app: the system check overrides
-    /// it once granted in Settings — see `EveryDaySection`.
+    /// Observable, because the builder's reminder rows are on screen when the answer
+    /// arrives.
     override val deniedNotifications: Boolean get() = denied
-
-    /// Rung 2 of Today's selection rule: the routine started today on THIS device.
-    override val lastStartedRoutineID: UUID? get() = routineID
-
-    /// `DayStamp.raw` of the day `lastStartedRoutineID` was written, so the suggestion
-    /// expires at midnight. 0 is 1970-01-01, never today, so a fresh install suggests
-    /// nothing.
-    override val lastStartedDayRaw: Int get() = dayRaw
-
-    /// A debounced rescue copy of an in-progress draft — create/first-run only, cleared on
-    /// BOTH Save and Cancel. Restoring a stale draft into an EDIT could overwrite a merge
-    /// the user never saw.
-    ///
-    /// TRANSLATION NOTE: `Data?` on iOS; a String here because `BlobCodec` produces JSON
-    /// TEXT and DataStore has no byte-array type.
-    override val draftStash: String? get() = stash
 
     /// One-shot: the note Frez asks to show the first time the Dyno is selected has been
     /// read on this device. Never shown for any other gauge.
@@ -247,20 +274,19 @@ class SettingsStore(
     /// `ReviewRequestPolicy`.
     val reviewRequested: Boolean get() = reviewAsked
 
-    /// The reminder identifiers this app believes it has scheduled. `AlarmManager` alarms
-    /// cannot be enumerated, so the planner's "note, add, THEN drop the remainder" rule
-    /// needs this note to survive process death, or a relaunch could not cancel an alarm
-    /// the new plan dropped.
     override val scheduledReminderIdentifiers: Set<String> get() = scheduled
 
     override val trainingDayRepairVersion: Int get() = repairVersion
 
-    /// Body weight in kilograms, asked once, the first time a critical force test runs,
-    /// and changed from then on only in Settings. It is what "% of body weight" divides
-    /// by, the strongest published predictor of sport grade (Giles 2021). Every test
-    /// freezes its own copy, so changing this later never rewrites an old result.
-    /// Device-local like the rest of this store; the frozen copies are what persist.
-    val bodyWeightKg: Double? get() = bodyWeight
+    /// What that person's `TemplateStore` gets: their own values, and this device's flags.
+    ///
+    /// Read from the one load at launch, so ask ONCE per person and keep the answer —
+    /// `Profiles` does. A second copy would not know what the first has written since.
+    fun forProfile(id: ProfileID): RoutineSettings =
+        if (id.isOwn) this else ExtraSettings(StoredPersonSettings(id, loaded, ::write), this)
+
+    private class ExtraSettings(person: PersonSettings, device: DeviceFlags) :
+        RoutineSettings, PersonSettings by person, DeviceFlags by device
 
     // MARK: - Writes
     //
@@ -277,23 +303,10 @@ class SettingsStore(
         write { it[deniedNotificationsKey] = value }
     }
 
-    override fun setLastStartedRoutineID(value: UUID?) {
-        routineID = value
-        write {
-            if (value == null) it.remove(lastStartedRoutineIDKey)
-            else it[lastStartedRoutineIDKey] = value.toString()
-        }
-    }
-
-    override fun setLastStartedDayRaw(value: Int) {
-        dayRaw = value
-        write { it[lastStartedDayRawKey] = value }
-    }
-
-    override fun setDraftStash(value: String?) {
-        stash = value
-        write { if (value == null) it.remove(draftStashKey) else it[draftStashKey] = value }
-    }
+    override fun setLastStartedRoutineID(value: UUID?) = own.setLastStartedRoutineID(value)
+    override fun setLastStartedDayRaw(value: Int) = own.setLastStartedDayRaw(value)
+    override fun setDraftStash(value: String?) = own.setDraftStash(value)
+    override fun setBodyWeightKg(value: Double?) = own.setBodyWeightKg(value)
 
     fun setFrezIntroSeen(value: Boolean) {
         frezIntro = value
@@ -313,13 +326,6 @@ class SettingsStore(
     override fun setTrainingDayRepairVersion(value: Int) {
         repairVersion = value
         write { it[trainingDayRepairKey] = value }
-    }
-
-    /// null removes it. A non-positive or non-finite value is no weight at all.
-    fun setBodyWeightKg(value: Double?) {
-        val kg = value?.takeIf { it > 0 && it.isFinite() }
-        bodyWeight = kg
-        write { if (kg == null) it.remove(bodyWeightKgKey) else it[bodyWeightKgKey] = kg }
     }
 
     // MARK: - GaugeKindStore
@@ -344,6 +350,55 @@ class SettingsStore(
     }
 }
 
+/// One person's four values, cached and written the way every setting here is.
+private class StoredPersonSettings(
+    id: ProfileID,
+    loaded: Preferences,
+    private val write: ((MutablePreferences) -> Unit) -> Unit,
+) : PersonSettings {
+    /// A STORAGE FORMAT, like the keys above.
+    private val lastStartedRoutineIDKey = stringPreferencesKey(id.settingsKey("lastStartedRoutineID"))
+    private val lastStartedDayRawKey = intPreferencesKey(id.settingsKey("lastStartedDayRaw"))
+    private val draftStashKey = stringPreferencesKey(id.settingsKey("draftStash"))
+    private val bodyWeightKgKey = doublePreferencesKey(id.settingsKey("bodyWeightKg"))
+
+    private var routineID: UUID? by mutableStateOf(
+        loaded[lastStartedRoutineIDKey]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+    )
+    private var dayRaw: Int by mutableStateOf(loaded[lastStartedDayRawKey] ?: 0)
+    private var stash: String? by mutableStateOf(loaded[draftStashKey])
+    private var weight: Double? by mutableStateOf(loaded[bodyWeightKgKey]?.takeIf { it > 0 && it.isFinite() })
+
+    override val lastStartedRoutineID: UUID? get() = routineID
+    override val lastStartedDayRaw: Int get() = dayRaw
+    override val draftStash: String? get() = stash
+    override val bodyWeightKg: Double? get() = weight
+
+    override fun setLastStartedRoutineID(value: UUID?) {
+        routineID = value
+        write {
+            if (value == null) it.remove(lastStartedRoutineIDKey)
+            else it[lastStartedRoutineIDKey] = value.toString()
+        }
+    }
+
+    override fun setLastStartedDayRaw(value: Int) {
+        dayRaw = value
+        write { it[lastStartedDayRawKey] = value }
+    }
+
+    override fun setDraftStash(value: String?) {
+        stash = value
+        write { if (value == null) it.remove(draftStashKey) else it[draftStashKey] = value }
+    }
+
+    override fun setBodyWeightKg(value: Double?) {
+        val kg = value?.takeIf { it > 0 && it.isFinite() }
+        weight = kg
+        write { if (kg == null) it.remove(bodyWeightKgKey) else it[bodyWeightKgKey] = kg }
+    }
+}
+
 /// The in-memory gauge half, for tests and the "relaunch" round trip: two stores over one
 /// of these is what a fresh launch reads.
 class InMemoryGaugeKindStore(private var raw: String? = null) : GaugeKindStore {
@@ -364,3 +419,9 @@ class InMemoryGaugeKindStore(private var raw: String? = null) : GaugeKindStore {
 val LocalSettingsStore: ProvidableCompositionLocal<SettingsStore> = staticCompositionLocalOf {
     error("LocalSettingsStore was read outside a CompositionLocalProvider")
 }
+
+/// The values of whoever is on screen, body weight above all. `LocalSettingsStore` is the
+/// DEVICE's (units, sound, the gauge); a screen showing one person's value asks here. Yours,
+/// where nobody provides one: a preview, or a test of one screen.
+val LocalPersonSettings: ProvidableCompositionLocal<PersonSettings> =
+    compositionLocalWithComputedDefaultOf { LocalSettingsStore.currentValue }

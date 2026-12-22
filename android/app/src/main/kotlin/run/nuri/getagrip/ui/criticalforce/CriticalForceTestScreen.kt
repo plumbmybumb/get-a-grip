@@ -111,7 +111,7 @@ import run.nuri.getagrip.engine.Side
 import run.nuri.getagrip.runner.KeepScreenOn
 import run.nuri.getagrip.store.DeviceStore
 import run.nuri.getagrip.store.LocalDeviceStore
-import run.nuri.getagrip.store.LocalSettingsStore
+import run.nuri.getagrip.store.LocalPersonSettings
 import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.store.TemplateStore
 import run.nuri.getagrip.ui.components.AdaptiveActionRow
@@ -161,7 +161,7 @@ import run.nuri.getagrip.ui.units.WeightUnits
 fun CriticalForceTestScreen(request: CriticalForceTestRequest, onClose: () -> Unit) {
     val device = LocalDeviceStore.current
     val templates = LocalTemplateStore.current
-    val settings = LocalSettingsStore.current
+    val settings = LocalPersonSettings.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current
@@ -385,7 +385,7 @@ private fun Ended(message: String) {
 private fun Setup(request: CriticalForceTestRequest) {
     val palette = LocalGripPalette.current
     val templates = LocalTemplateStore.current
-    val settings = LocalSettingsStore.current
+    val settings = LocalPersonSettings.current
     val haptics = LocalHapticFeedback.current
 
     Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -799,7 +799,7 @@ private fun Plateau(means: List<Double?>, total: Int, current: Int?) {
 private fun ResultScreen(request: CriticalForceTestRequest, onDiscard: () -> Unit, onSave: () -> Unit) {
     val palette = LocalGripPalette.current
     val templates = LocalTemplateStore.current
-    val settings = LocalSettingsStore.current
+    val settings = LocalPersonSettings.current
     val summaries = request.results.map { hand ->
         hand.side to CriticalForceSummary.of(hand.result, templates.maxTable.max(request.grip.key, hand.side),
             settings.bodyWeightKg)

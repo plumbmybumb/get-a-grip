@@ -271,7 +271,7 @@ class WorkoutRecreationTests {
         lateinit var workout: ActiveWorkout
         compose.runOnIdle {
             val model = currentModel()
-            assertTrue(model.start(template) { retainedScope ->
+            assertTrue(model.start(template, application.profiles.own.sessionDrafts) { retainedScope ->
                 val device = DeviceStore(client, scope = retainedScope, clock = clock)
                 client.setState(ProgressorConnectionState.Connected)
                 RunnerSession(plan = template.plan, routineName = template.name, device = device,
