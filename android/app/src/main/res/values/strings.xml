@@ -366,7 +366,6 @@
     <string name="s_collapsed">Collapsed</string>
     <string name="s_column_names_and_the_data_guide_are_in_english">Column names and the data guide are in English.</string>
     <string name="s_comfortable">Comfortable</string>
-    <string name="s_compare_your_hands_after_a_session_and_in_the_max_chart">Compare your hands after a session and in the max chart.</string>
     <string name="s_connect">Connect</string>
     <string name="s_connect_a_gauge_and_pull_to_see_the_force">Connect a gauge and pull to see the force.</string>
     <string name="s_connect_and_start">Connect and start</string>
@@ -650,7 +649,6 @@
     <string name="s_lead_in_before_each_set_d6ca0a">Lead-in before each set</string>
     <string name="s_leave_them_as_they_are">Leave them as they are</string>
     <string name="s_left_8ae1c3">Left</string>
-    <string name="s_left_and_right">Left and right</string>
     <string name="s_left_first">Left first</string>
     <string name="s_left_hand">Left hand</string>
     <string name="s_left_hand_first_then_right_in_each_set">Left hand first, then right, in each set.</string>
@@ -658,7 +656,7 @@
     <string name="s_left_next">Left next</string>
     <string name="s_left_right_left_right">Left, right, left, right — %s</string>
     <string name="s_left_right_then_rest">Left, right, then rest.</string>
-    <string name="s_left_right_then_rest_choose_it_when_you_edit_a_routine">Left, right, then rest. Choose it when you edit a routine.</string>
+    <string name="s_left_right_then_rest_edit_a_routine_and_tap_rest_between">Left, right, then rest. Edit a routine and tap Rest between pulls.</string>
     <string name="s_let_go_f2de3c">Let go</string>
     <string name="s_let_go_of_the_edge_first">Let go of the edge first.</string>
     <string name="s_let_go_when_you_are_ready_to_finish">Let go when you are ready to finish.</string>
@@ -837,9 +835,8 @@
     <string name="s_opens_this_set_for_editing">Opens this set for editing</string>
     <string name="s_opens_this_workout">Opens this workout</string>
     <string name="s_optional_it_s_what_tells_you_later_whether_to_add_load">Optional. It\'s what tells you later whether to add load.</string>
-    <string name="s_other_6e6a6f">Other</string>
+    <string name="s_other">Other</string>
     <string name="s_other_exercise">Other exercise…</string>
-    <string name="s_other_10cf91">Other…</string>
     <string name="s_out_of_range">Out of range</string>
     <string name="s_paused_cd5d07">PAUSED</string>
     <string name="s_pn">PN</string>
@@ -1015,6 +1012,7 @@
     <string name="s_set_lld_of_lld_pull_lld_of_lld_hand">Set %1$d of %2$d, pull %3$d of %4$d, %5$s hand, %6$s</string>
     <string name="s_set_lld_of_lld_rep_lld_of_lld_hand">Set %1$d of %2$d, rep %3$d of %4$d, %5$s hand, %6$s</string>
     <string name="s_set_lld_a2a06d">Set %1$d · %2$s</string>
+    <string name="s_set_breaks_now_include_the_get_ready_countdown">Set breaks now include the get-ready countdown.</string>
     <string name="s_set_removed">Set removed</string>
     <string name="s_sets_2ab262">Sets</string>
     <string name="s_sets_the_reading_to_zero">Sets the reading to zero.</string>
@@ -1126,7 +1124,6 @@
     <string name="s_testing_day_today_plus_lld_hang_sessions">Testing day today, plus %d hang sessions</string>
     <string name="s_testing_day_today_plus_a_hang_session">Testing day today, plus a hang session</string>
     <string name="s_thank_you">Thank you,</string>
-    <string name="s_the_break_between_sets_now_includes_the_lead_in">The break between sets now includes the lead-in.</string>
     <string name="s_the_camera_isn_t_available_try_again_later_or_open_the_r">The camera isn\'t available. Try again later, or open the routine link.</string>
     <string name="s_the_clock">The clock</string>
     <string name="s_the_clock_never_waits">The clock never waits</string>
@@ -1229,7 +1226,6 @@
     <string name="s_workouts_lld_pulls_lld_maxes_lld_critical_force_tests_ll">Workouts: %1$d · Pulls: %2$d · Maxes: %3$d · Critical force tests: %4$d</string>
     <string name="s_wrecked">Wrecked</string>
     <string name="s_wrists_biceps_anything_tap_other_exercise_when_you_pick">Wrists, biceps, anything. Tap Other exercise… when you pick a grip.</string>
-    <string name="s_wrists_biceps_anything_tap_other_when_you_pick_a_grip">Wrists, biceps, anything. Tap Other… when you pick a grip.</string>
     <string name="s_write_failed_twice_for">Write failed twice for %1$s: %2$s</string>
     <string name="s_your_max_on_this_grip">YOUR MAX ON THIS GRIP</string>
     <string name="s_your_maxes">YOUR MAXES</string>

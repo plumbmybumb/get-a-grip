@@ -4,7 +4,7 @@
 import SwiftUI
 import UIKit
 
-/// The news of this release: five things, a line each. The next release that has news
+/// The news of this release: four things, a line each. The next release that has news
 /// replaces the rows and raises `WhatsNew.current`.
 struct WhatsNewSheet: View {
     var onClose: () -> Void
@@ -38,16 +38,14 @@ struct WhatsNewSheet: View {
                 .foregroundStyle(Ink.primary)
                 .accessibilityAddTraits(.isHeader)
             row(.hand, String(localized: "Rest after both hands"),
-                String(localized: "Left, right, then rest. Choose it when you edit a routine."))
+                String(localized: "Left, right, then rest. Edit a routine and tap Rest between pulls."))
             row(.symbol("glyph.profile"), String(localized: "Profiles"),
                 String(localized: "Train and test other people, each with their own history."))
             row(.handle, String(localized: "Your own exercises"),
                 String(localized: "Wrists, biceps, anything. Tap Other exercise… when you pick a grip."))
-            row(.pair, String(localized: "Left and right"),
-                String(localized: "Compare your hands after a session and in the max chart."))
             row(.symbol("glyph.export"), String(localized: "Backup"),
                 String(localized: "Move your training to another device, from Settings."))
-            Text("The break between sets now includes the lead-in.")
+            Text("Set breaks now include the get-ready countdown.")
                 .font(.system(.footnote))
                 .foregroundStyle(Ink.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -66,7 +64,7 @@ struct WhatsNewSheet: View {
     }
 
     /// Close to the real one, so the sheet does not open tall and then shrink.
-    private static let estimatedHeight: CGFloat = 560
+    private static let estimatedHeight: CGFloat = 500
 
     private func row(_ mark: WhatsNewMark.Drawing, _ name: String, _ line: String) -> some View {
         HStack(alignment: .top, spacing: 14) {
@@ -92,8 +90,6 @@ private struct WhatsNewMark: View {
         case hand
         /// An exercise with a name of its own.
         case handle
-        /// Left filled, right hollow, as in the builder's strip.
-        case pair
         case symbol(String)
     }
 
@@ -129,11 +125,6 @@ private struct WhatsNewMark: View {
         case .handle:
             let box = HandGeometry.handleBox(finger: finger, gap: gap)
             HandleMark().frame(width: box.width, height: box.height)
-        case .pair:
-            HStack(spacing: gap) {
-                Capsule().frame(width: finger * 1.5, height: finger * 3)
-                Capsule().strokeBorder(lineWidth: 1.5).frame(width: finger * 1.5, height: finger * 3)
-            }
         case .symbol(let name):
             Image(name).font(.system(size: tile * 0.5))
         }
