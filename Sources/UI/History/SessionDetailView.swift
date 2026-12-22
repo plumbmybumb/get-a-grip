@@ -46,7 +46,8 @@ struct SessionDetailContent: Identifiable, Hashable {
     let minutes: Int?
     let reps: [RepSummary]
     /// Pull counts per set from the frozen PLAN, so pulls never reached still draw as
-    /// track. Empty when the plan did not decode; the pills then fold the reps instead.
+    /// track and count in their set's row. Empty when the plan did not decode; both then
+    /// go by the reps instead.
     let setSizes: [Int]
     let plannedReps: Int
     let completedReps: Int
@@ -87,9 +88,7 @@ struct SessionDetailContent: Identifiable, Hashable {
         startedAt = log.startedAt
         minutes = log.sessionMinutes
         self.reps = reps
-        setSizes = log.kind == .hang
-            ? log.plan.map { Self.setSizes(of: PlanMath.sequence(for: $0).map(\.setIndex)) } ?? []
-            : []
+        setSizes = log.kind == .hang ? log.plan.map(PlanMath.setReps) ?? [] : []
         plannedReps = log.plannedReps
         completedReps = log.completedReps
         heldSeconds = Int(saturating: log.totalHeldSeconds.rounded())
@@ -205,7 +204,7 @@ struct SessionDetailView: View {
                 facts
                 if !content.savedMaxes.isEmpty { maxes }
                 if !content.reps.isEmpty {
-                    SessionSetBreakdown(reps: content.reps, expanded: $showsSets,
+                    SessionSetBreakdown(reps: content.reps, planned: content.setSizes, expanded: $showsSets,
                                         showsReps: true, measured: content.measured)
                 }
             }

@@ -54,7 +54,7 @@ struct SessionSummaryView: View {
                                         heldSeconds: heldSeconds, peakKg: peakKg > 0 ? peakKg : nil)
                     if didAnyWork { newMaxCard }
                     if didAnyWork { gradeCard }
-                    SessionSetBreakdown(reps: reps, expanded: $showsSets,
+                    SessionSetBreakdown(reps: reps, planned: PlanMath.setReps(plan), expanded: $showsSets,
                                         hands: TrainingLoad.handTotals(of: reps))
                 }
                 .padding(.horizontal, Metrics.hPadding)
@@ -490,6 +490,8 @@ struct SessionHandsCard: View {
 /// summary keeps one line per set: it is a moment, not a record to read back.
 struct SessionSetBreakdown: View {
     var reps: [RepSummary]
+    /// Pulls per set in the plan, by the set's own index. Empty when the plan cannot be read.
+    var planned: [Int]
     @Binding var expanded: Bool
     var showsReps = false
     /// false for a timer-only session: no peak column, which would read "0.0 kg".
@@ -503,7 +505,7 @@ struct SessionSetBreakdown: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let grouped = groupedReps
+        let rows = Self.rows(of: reps, planned: planned)
         return VStack(alignment: .leading, spacing: 8) {
             Button {
                 withAnimation(Motion.state(reduceMotion)) { expanded.toggle() }
@@ -511,7 +513,7 @@ struct SessionSetBreakdown: View {
                 HStack {
                     Text("Sets").font(.system(.subheadline, weight: .semibold))
                     Spacer(minLength: 8)
-                    Text("\(grouped.order.count)").monospacedDigit()
+                    Text("\(rows.count)").monospacedDigit()
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                 }
                 .foregroundStyle(Ink.secondary)
@@ -525,44 +527,41 @@ struct SessionSetBreakdown: View {
             .accessibilityValue(expanded ? String(localized: "Expanded") : String(localized: "Collapsed"))
             if expanded {
                 if let hands { SessionHandsCard(totals: hands) }
-                ForEach(grouped.order, id: \.self) { index in
-                    setRow(grouped.byIndex[index] ?? [])
-                }
+                ForEach(rows) { setRow($0) }
             }
         }
     }
 
     @ViewBuilder
-    private func setRow(_ inSet: [RepSummary]) -> some View {
-        let done = inSet.filter { $0.outcome == .completed }.count
+    private func setRow(_ row: SetRow) -> some View {
         if showsReps {
             VStack(alignment: .leading, spacing: 0) {
-                setHeader(inSet, done: done)
+                setHeader(row)
                     .padding(.vertical, 10)
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(inSet.first?.grip.spoken ?? String(localized: "Set")): \(done) of \(inSet.count) completed")
-                ForEach(inSet.indices, id: \.self) { i in
+                    .accessibilityLabel("\(row.reps.first?.grip.spoken ?? String(localized: "Set")): \(row.done) of \(row.count) completed")
+                ForEach(row.reps.indices, id: \.self) { i in
                     Divider().overlay(Ink.tertiary.opacity(0.08))
-                    repLine(inSet[i])
+                    repLine(row.reps[i])
                 }
             }
             .padding(.horizontal, 14)
             .cardSurface(.flat,
                         in: RoundedRectangle(cornerRadius: Metrics.radiusInner, style: .continuous))
         } else {
-            setHeader(inSet, done: done)
+            setHeader(row)
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)
                 .cardSurface(.flat,
                             in: RoundedRectangle(cornerRadius: Metrics.radiusInner, style: .continuous))
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(inSet.first?.grip.spoken ?? String(localized: "Set")): \(done) of \(inSet.count) completed")
+                .accessibilityLabel("\(row.reps.first?.grip.spoken ?? String(localized: "Set")): \(row.done) of \(row.count) completed")
         }
     }
 
-    private func setHeader(_ inSet: [RepSummary], done: Int) -> some View {
+    private func setHeader(_ row: SetRow) -> some View {
         HStack(spacing: 10) {
-            if let grip = inSet.first?.grip {
+            if let grip = row.reps.first?.grip {
                 FingerGlyph(fingers: grip.fingers, position: grip.position, dot: 8, gap: 3)
                 Text(grip.line)
                     .font(.system(.subheadline))
@@ -570,10 +569,10 @@ struct SessionSetBreakdown: View {
                     .lineLimit(showsReps ? nil : 1)
             }
             Spacer(minLength: 8)
-            Text("\(done)/\(inSet.count)")
+            Text("\(row.done)/\(row.count)")
                 .font(.system(.subheadline, weight: .semibold))
                 .monospacedDigit()
-                .foregroundStyle(done == inSet.count ? Ink.primary : StatusTint.armed)
+                .foregroundStyle(row.done == row.count ? Ink.primary : StatusTint.armed)
         }
     }
 
@@ -645,14 +644,30 @@ struct SessionSetBreakdown: View {
         }
     }
 
-    private var groupedReps: (order: [Int], byIndex: [Int: [RepSummary]]) {
+    struct SetRow: Identifiable {
+        /// The set's place in the plan.
+        let id: Int
+        let reps: [RepSummary]
+        /// What it is counted against: its pulls in the plan, so that nine good ones of
+        /// twelve are not all of them. Never fewer than were reached.
+        let count: Int
+
+        var done: Int { reps.count { $0.outcome == .completed } }
+    }
+
+    /// The sets that were reached, in that order.
+    static func rows(of reps: [RepSummary], planned: [Int]) -> [SetRow] {
         var order: [Int] = []
         var byIndex: [Int: [RepSummary]] = [:]
         for rep in reps {
             if byIndex[rep.setIndex] == nil { order.append(rep.setIndex) }
             byIndex[rep.setIndex, default: []].append(rep)
         }
-        return (order, byIndex)
+        return order.map { index in
+            let reached = byIndex[index] ?? []
+            let inPlan = planned.indices.contains(index) ? planned[index] : 0
+            return SetRow(id: index, reps: reached, count: max(inPlan, reached.count))
+        }
     }
 }
 
