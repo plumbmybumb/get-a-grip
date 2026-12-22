@@ -72,6 +72,12 @@ final class ICloudArrival {
         return !Task.isCancelled
     }
 
+    /// Whether what is stored in a database opened this way goes on to other devices.
+    func takesOn(from mode: StorageMode) async -> Bool {
+        guard mode == .cloud else { return false }
+        return await !findsNoAccount()
+    }
+
     /// Not signed in, or not allowed to be. Anything else may still bring something.
     static func findsNoAccount() async -> Bool {
         let status = try? await CKContainer(identifier: AppGroup.cloudContainer).accountStatus()

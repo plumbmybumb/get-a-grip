@@ -22,6 +22,8 @@ struct ProfilePrompts: ViewModifier {
             }
             .alert("Add a profile", isPresented: asking(.add)) {
                 nameField { profiles.add(name) }
+            } message: {
+                Text("Stays on this device, not in iCloud.")
             }
             .alert("Rename", isPresented: asking(.rename)) {
                 nameField { profiles.rename(name) }

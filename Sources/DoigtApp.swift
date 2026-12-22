@@ -24,6 +24,7 @@ struct DoigtApp: App {
     init() {
         AppBackground.prepare()
         SessionActivityController.clearOrphanedActivities()
+        BackupTransfer.discardLeftovers()
         // Listening before there is a database for iCloud to bring anything to.
         #if DEBUG
         let iCloud = DebugBackup.arrival()

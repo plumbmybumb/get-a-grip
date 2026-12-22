@@ -32,7 +32,7 @@ enum StorageMode {
         case .isolated:
             String(localized: "Can't reach shared storage. Earlier routines may be missing.")
         case .deviceOnly:
-            String(localized: "Stored on this device only.")
+            String(localized: "Stored on this device and in its backups.")
         }
     }
 }

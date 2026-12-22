@@ -128,7 +128,7 @@ final class BackupTransferTests: XCTestCase {
         try fill(profile, with: [.max(BackupSample.peak), .max(BackupSample.peak), .workout(early)])
         let export = try await BackupTransfer.export(profile.container, header: BackupSample.header, named: "a.jsonl")
         XCTAssertEqual(export.leftOut, 2, "a second copy, and a date no file may hold")
-        let backup = try await BackupTransfer.check(export.file)
+        let backup = try await BackupTransfer.check(export.file, for: profile.container)
         XCTAssertEqual(backup.counts, BackupCounts(maxes: 1))
     }
 
@@ -144,6 +144,48 @@ final class BackupTransferTests: XCTestCase {
         let reader = try BackupReader(XCTUnwrap(InputStream(url: export.file)), now: .now)
         guard case .routine(let row)? = try reader.next() else { return XCTFail("no routine") }
         XCTAssertEqual(row.name, "Renamed")
+    }
+
+    /// It stays for as long as somebody may still be copying it, and not a moment longer.
+    func testTheExportGoesOnceItHasBeenHandedOver() async throws {
+        func share() async throws -> (URL, UIActivityViewController) {
+            let export = try await BackupTransfer.export(you("sharing").container, header: BackupSample.header, named: "a.jsonl")
+            var shared: URL? = export.file
+            let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            self.window = window
+            let host = UIHostingController(rootView: ShareSheet(file: Binding(get: { shared }, set: { shared = $0 })))
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            var sheet: UIActivityViewController?
+            try await waitUntil(timeout: .seconds(20)) {
+                sheet = host.presentedViewController as? UIActivityViewController
+                return sheet != nil
+            }
+            return (export.file, try XCTUnwrap(sheet))
+        }
+        let exists = { (file: URL) in FileManager.default.fileExists(atPath: file.path) }
+
+        let (sent, sheet) = try await share()
+        sheet.completionWithItemsHandler?(.airDrop, false, nil, nil)
+        XCTAssertTrue(exists(sent), "backed out of one app, with the others still to choose from")
+        sheet.completionWithItemsHandler?(.mail, true, nil, nil)
+        XCTAssertFalse(exists(sent))
+
+        let (kept, closed) = try await share()
+        closed.completionWithItemsHandler?(nil, false, nil, nil)
+        XCTAssertFalse(exists(kept), "closed without choosing anybody")
+    }
+
+    /// The app gone with its sheet still up, on the way out and on the way in.
+    func testALaunchClearsWhatAKilledRunLeft() async throws {
+        let profile = try you()
+        let export = try await BackupTransfer.export(profile.container, header: BackupSample.header, named: "a.jsonl")
+        _ = try await BackupTransfer.check(file(BackupSample.rows), for: profile.container)
+        let incoming = URL.temporaryDirectory.appending(path: "backup-import")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: incoming.path).count, 1)
+        BackupTransfer.discardLeftovers()
+        for url in [export.file, incoming] { XCTAssertFalse(FileManager.default.fileExists(atPath: url.path)) }
     }
 
     // MARK: - In
@@ -398,7 +440,7 @@ final class BackupTransferTests: XCTestCase {
     /// Our own copy, gone wrong between the two readings: rows went in, and none stay.
     func testAFailureHalfwayStoresNothing() async throws {
         let profile = try you()
-        let backup = try await BackupTransfer.check(file(BackupSample.rows))
+        let backup = try await BackupTransfer.check(file(BackupSample.rows), for: profile.container)
         let folder = URL.temporaryDirectory.appending(path: "backup-import")
         let copy = folder.appending(path: try XCTUnwrap(FileManager.default.contentsOfDirectory(atPath: folder.path).first))
         let whole = try Data(contentsOf: copy)
@@ -442,7 +484,123 @@ final class BackupTransferTests: XCTestCase {
         XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<WorkoutLog>()), 0)
     }
 
+    /// Before anything is written: a database that has filled the device does not open again.
+    func testWithoutRoomForItNothingIsWritten() async throws {
+        let profile = try you()
+        let file = try file(BackupSample.rows)
+        let size = Int64(try XCTUnwrap(file.resourceValues(forKeys: [.fileSizeKey]).fileSize))
+        func problem(_ free: Int64?) async throws -> BackupProblem? {
+            let backup = try await BackupTransfer.check(file, for: profile.container)
+            do {
+                _ = try await BackupTransfer.store(backup, in: profile.container, freeSpace: { _ in free })
+                return nil
+            } catch { return BackupProblem(error) }
+        }
+        for free in [0, 3 * size - 1] {
+            let refused = try await problem(free)
+            XCTAssertEqual(refused, .notEnoughSpace)
+            XCTAssertEqual(try ModelContext(profile.container).fetchCount(FetchDescriptor<WorkoutLog>()), 0)
+        }
+        XCTAssertEqual(BackupProblem.notEnoughSpace.message, "Not enough free space.")
+        for free in [3 * size, nil] {
+            let stored = try await problem(free)
+            XCTAssertNil(stored)
+        }
+        XCTAssertEqual(try ModelContext(profile.container).fetchCount(FetchDescriptor<WorkoutLog>()), 2)
+        XCTAssertNotNil(BackupTransfer.freeSpace(at: file))
+        // Copying the picked file can be what fills it.
+        XCTAssertEqual(BackupProblem(CocoaError(.fileWriteOutOfSpace)), .notEnoughSpace)
+    }
+
+    // MARK: - Said before the confirm
+
+    func testRoutinesTheFileHasANewerVersionOfAreCounted() async throws {
+        let (mine, theirs) = (try you(), try somebody())
+        let ours = BackupSample.routine
+        try fill(mine, with: [.routine(ours), .routine(BackupSample.bareRoutine)])
+        var (newer, older, new) = (ours, BackupSample.bareRoutine, ours)
+        newer.updatedAt = newer.updatedAt.addingTimeInterval(1)
+        older.updatedAt = older.updatedAt.addingTimeInterval(-1)
+        new.id = BackupSample.id(300)
+        let file = try file([.routine(newer), .routine(older), .routine(new), .max(BackupSample.peak)])
+        let updates = try await BackupTransfer.check(file, for: mine.container).updates
+        XCTAssertEqual(updates, 1)
+        let nobodys = try await BackupTransfer.check(file, for: theirs.container).updates
+        XCTAssertEqual(nobodys, 0, "nothing of theirs is replaced")
+        try await bring(file, into: mine)
+        let again = try await BackupTransfer.check(file, for: mine.container).updates
+        XCTAssertEqual(again, 0)
+    }
+
+    func testFieldsOfANewerAppAreCounted() async throws {
+        let profile = try you()
+        let file = try file(BackupSample.rows)
+        let known = try await BackupTransfer.check(file, for: profile.container).skippedFields
+        XCTAssertEqual(known, 0)
+        let text = try String(contentsOf: file, encoding: .utf8)
+        try text.replacingOccurrences(of: #""type":"max""#, with: #""type":"max","wobble":1"#)
+            .write(to: file, atomically: true, encoding: .utf8)
+        let checked = try await BackupTransfer.check(file, for: profile.container)
+        XCTAssertEqual(checked.skippedFields, 2)
+        XCTAssertEqual(checked.skipped, 0, "the rows themselves come in")
+    }
+
+    /// Yours, in a database that syncs, with somebody signed in: only then do the other
+    /// devices get it by themselves.
+    func testOnlyWhatICloudTakesOnIsSaidToReachTheOtherDevices() async throws {
+        func isSynced(_ profile: Profile) async throws -> Bool {
+            let backup = BackupImport(try file(BackupSample.rows), into: profile, named: nil)
+            try await waitUntil { backup.step == .ready }
+            try await Task.sleep(for: .milliseconds(100))
+            backup.close()
+            return backup.isSynced
+        }
+        let cloud = try await isSynced(you(storageMode: .cloud))
+        XCTAssertTrue(cloud)
+        for profile in [try you("local"), try somebody()] {
+            let synced = try await isSynced(profile)
+            XCTAssertFalse(synced)
+        }
+        let signedOut = await ICloudArrival(defaults: defaults, findsNoAccount: { true }).takesOn(from: .cloud)
+        XCTAssertFalse(signedOut)
+    }
+
     // MARK: - iCloud
+
+    /// Half a history is as wrong on the way out as on the way in. And nobody else comes on
+    /// screen while it is made, or the finished file would have no sheet to go to.
+    func testAnExportWaitsForICloudAndHoldsEverybodyElseBack() async throws {
+        let own = try you(storageMode: .cloud)
+        try fill(own, with: BackupSample.rows)
+        let profiles = Profiles(own: own, folders: ProfileFolders(root: root.appending(path: "Profiles")),
+                                clock: clock, settings: settings)
+        profiles.add("Alex")
+        let alex = profiles.active.id
+        profiles.deleteActive()
+        do {
+            _ = try await profiles.exportBackup(within: .milliseconds(200))
+            XCTFail("exported")
+        } catch { XCTAssertEqual(BackupProblem(error), .iCloudNotFinished) }
+        XCTAssertFalse(profiles.isExporting)
+
+        let export = Task { try await profiles.exportBackup() }
+        try await waitUntil { profiles.isExporting }
+        profiles.undoDelete()
+        XCTAssertEqual(profiles.active.id, .own)
+        XCTAssertEqual(profiles.lastDeleted?.id, alex, "still on offer")
+        profiles.add("Mia")
+        XCTAssertEqual(profiles.active.id, .own)
+        try post(.import, finished: true, succeeded: true)
+        let file = try await export.value.file
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+
+        profiles.undoDelete()
+        XCTAssertEqual(profiles.active.id, alex)
+        // Theirs has nothing to wait for, and what is made of it goes with them.
+        let theirs = try await profiles.exportBackup(within: .zero).file
+        profiles.deleteActive()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: theirs.path))
+    }
 
     func testYoursWaitsForICloudAndStoresNothingIfItNeverComes() async throws {
         let profile = try you(storageMode: .cloud)
@@ -598,5 +756,47 @@ final class BackupTransferTests: XCTestCase {
         // It takes a tenth of that, and the import itself several times it: enough room for a
         // machine that is busy with something else.
         XCTAssertLessThan(heart.longest, .milliseconds(500))
+    }
+
+    /// As many as a file may bring. Built all at once they held Today for nineteen seconds,
+    /// and for two more at every session saved.
+    func testTwoHundredRoutinesDoNotHoldTodayUp() async throws {
+        let own = try you()
+        try fill(own, with: (0..<200).map {
+            var row = BackupSample.routine
+            row.id = UUID()
+            row.name = "R\($0)"
+            row.sortIndex = $0
+            return .routine(row)
+        })
+        own.templates.syncDerived()
+        let profiles = Profiles(own: own, folders: ProfileFolders(root: root.appending(path: "Profiles")),
+                                clock: clock, settings: settings)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        // The phone's deck, then the two columns of a wide window.
+        for (isWide, size) in [(false, scene.screen.bounds.size), (true, CGSize(width: 834, height: 1194))] {
+            let window = UIWindow(windowScene: scene)
+            window.frame.size = size
+            self.window?.isHidden = true
+            self.window = window
+            let host = UIHostingController(rootView: AppRootView().environment(ReminderTaps())
+                .environment(profiles).environment(clock).environment(settings).environment(DeviceStore()))
+            host.traitOverrides.horizontalSizeClass = isWide ? .regular : .compact
+            window.rootViewController = host
+            func longestStop(_ work: () -> Void) async throws -> Duration {
+                let heart = Heartbeat()
+                heart.start()
+                try await Task.sleep(for: .milliseconds(20))
+                work()
+                try await Task.sleep(for: .seconds(1))
+                heart.stop()
+                return heart.longest
+            }
+            let shown = try await longestStop { window.makeKeyAndVisible() }
+            let saved = try await longestStop { _ = own.templates.recordLoggedSession(.hangManual) }
+            print("MEASURE 200 routines, wide \(isWide): shown \(shown), saved \(saved)")
+            XCTAssertLessThan(shown, .seconds(6))
+            XCTAssertLessThan(saved, .seconds(0.6))
+        }
     }
 }
