@@ -72,15 +72,18 @@ struct GripToken: View {
         FingerGlyph(fingers: grip.fingers, position: grip.position, dot: 7, gap: 3)
     }
 
+    /// An exercise is its name alone, as typed.
     private var words: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(grip.edgeMM) mm · \(grip.fingers.name)")
+            Text(grip.position.exerciseName ?? String(localized: "\(grip.edgeMM) mm · \(grip.fingers.name)"))
                 .font(.system(.body, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(Ink.primary)
-            Text(grip.position.name.lowercased())
-                .font(.system(.footnote))
-                .foregroundStyle(Ink.secondary)
+            if !grip.position.isExercise {
+                Text(grip.position.name.lowercased())
+                    .font(.system(.footnote))
+                    .foregroundStyle(Ink.secondary)
+            }
         }
     }
 
@@ -95,6 +98,7 @@ struct GripToken: View {
 #Preview {
     VStack(spacing: 20) {
         GripToken(grip: GripSpec(edgeMM: 20, fingers: .frontTwo, position: .openHand)) {}
+        GripToken(grip: GripSpec(position: .exercise(named: "Wrist flexion")!)) {}
     }
     .padding(20)
     .background { AppBackground() }

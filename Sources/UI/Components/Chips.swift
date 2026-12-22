@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Original contributions Copyright 2026 Nuri Bruner.
 
+import SwiftData
 import SwiftUI
 
 // Chips express categorical choices: position, hands and sessions per day.
@@ -127,39 +128,7 @@ struct IntChipRow: View {
     }
 }
 
-// MARK: - Grip position
-
-struct PositionChipRow: View {
-    @Binding var selection: GripPosition
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ChipGrid(base: 3) { chips }
-            if selection == .fingerCurl {
-                Text("Start in half crimp and curl your fingers into the edge.")
-                    .font(.system(.caption))
-                    .foregroundStyle(Ink.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .sensoryFeedback(.selection, trigger: selection)
-    }
-
-    @ViewBuilder
-    private var chips: some View {
-        ForEach(options, id: \.rawValue) { position in
-            Chip(title: position.name, isSelected: position == selection) {
-                selection = position
-            }
-        }
-    }
-
-    /// A position written by a newer build is not in `known` and still gets a chip — the
-    /// reason `GripPosition` is an open struct. Dropping it would let this build silently
-    /// rewrite the set.
-    private var options: [GripPosition] {
-        GripPosition.known.contains(selection) ? GripPosition.known : GripPosition.known + [selection]
-    }
-}
+// MARK: - Hands
 
 /// How a set is shared between hands.
 struct HandModeChipRow: View {
@@ -228,7 +197,7 @@ struct MaxSideChipRow: View {
 
 #Preview {
     @Previewable @State var hold = 10
-    @Previewable @State var position = GripPosition.halfCrimp
+    @Previewable @State var grip = GripSpec()
     @Previewable @State var hands = HandMode.alternateEachRep
     @Previewable @State var side = Side.both
 
@@ -237,7 +206,7 @@ struct MaxSideChipRow: View {
             CapsLabel("SESSIONS A DAY")
             IntChipRow(values: [1, 2, 3, 4], selection: $hold)
             CapsLabel("GRIP")
-            PositionChipRow(selection: $position)
+            PositionChipRow(grip: $grip)
             CapsLabel("HANDS")
             HandModeChipRow(selection: $hands)
             CapsLabel("THIS MAX IS FOR")
@@ -246,4 +215,5 @@ struct MaxSideChipRow: View {
         .padding(Metrics.hPadding)
     }
     .background { AppBackground() }
+    .modelContainer(for: SessionTemplate.self, inMemory: true)
 }

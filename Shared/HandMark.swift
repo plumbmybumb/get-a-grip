@@ -27,12 +27,19 @@ struct HandMark: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: gap) {
-            ForEach(0..<4, id: \.self) { slot in
-                let anatomical = mirrored ? 3 - slot : slot
+            if fingers.isEmpty {
+                let mark = HandGeometry.plainMark(finger: barWidth, gap: gap)
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(tint.opacity(fingers.contains(FingerSet.allFingers[anatomical]) ? 1 : 0.22))
-                    .frame(width: barWidth,
-                           height: barLength * HandGeometry.lengthFactor[anatomical])
+                    .fill(tint)
+                    .frame(width: mark.width, height: mark.height)
+            } else {
+                ForEach(0..<4, id: \.self) { slot in
+                    let anatomical = mirrored ? 3 - slot : slot
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .fill(tint.opacity(fingers.contains(FingerSet.allFingers[anatomical]) ? 1 : 0.22))
+                        .frame(width: barWidth,
+                               height: barLength * HandGeometry.lengthFactor[anatomical])
+                }
             }
         }
         // The thumb sits on the same side it does on the island, and only when the grip
