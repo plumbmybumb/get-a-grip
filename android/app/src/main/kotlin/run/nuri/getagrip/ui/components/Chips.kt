@@ -42,7 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import run.nuri.getagrip.engine.GripPosition
+import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.HandMode
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.ui.l10n.tr
@@ -222,48 +222,6 @@ fun IntChipRow(
     )
 }
 
-/// How the hand is SET on the edge — a genuinely categorical choice, so it stays chips.
-@Composable
-fun PositionChipRow(
-    selection: GripPosition,
-    modifier: Modifier = Modifier,
-    onSelect: (GripPosition) -> Unit,
-) {
-    val haptics = LocalHapticFeedback.current
-
-    /// A position from a newer build still gets a (selected) chip — why `GripPosition` is an
-    /// open value class. Dropping it would silently rewrite the set.
-    val options = if (GripPosition.known.contains(selection)) {
-        GripPosition.known
-    } else {
-        GripPosition.known + selection
-    }
-
-    fun choose(position: GripPosition) {
-        if (position == selection) return
-        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        onSelect(position)
-    }
-
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ChipGrid(
-            base = 3,
-            content = options.map { position ->
-                { cellModifier: Modifier ->
-                    Chip(position.name, position == selection, cellModifier) { choose(position) }
-                }
-            },
-        )
-        if (selection == GripPosition.fingerCurl) {
-            Text(
-                tr("Start in half crimp and curl your fingers into the edge."),
-                style = MaterialTheme.typography.bodySmall,
-                color = LocalGripPalette.current.inkSecondary,
-            )
-        }
-    }
-}
-
 /// How a set is shared between hands.
 @Composable
 fun HandModeChipRow(
@@ -294,7 +252,7 @@ fun HandModeChipRow(
 private fun ChipsPreview() {
     GetAGripTheme {
         var sessions by remember { mutableStateOf(2) }
-        var position by remember { mutableStateOf(GripPosition.halfCrimp) }
+        var grip by remember { mutableStateOf(GripSpec()) }
         var hands by remember { mutableStateOf(HandMode.alternateEachRep) }
         Column(
             Modifier.padding(20.dp).width(340.dp),
@@ -303,7 +261,7 @@ private fun ChipsPreview() {
             CapsLabel(tr("Sessions a day"))
             IntChipRow(listOf(1, 2, 3, 4), sessions) { sessions = it }
             CapsLabel(tr("GRIP"))
-            PositionChipRow(position) { position = it }
+            PositionChipRow(grip, emptyList()) { grip = it }
             CapsLabel(tr("HANDS"))
             HandModeChipRow(hands) { hands = it }
         }

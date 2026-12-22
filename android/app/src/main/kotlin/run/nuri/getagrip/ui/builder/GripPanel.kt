@@ -7,6 +7,7 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,14 +21,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -60,9 +71,11 @@ import run.nuri.getagrip.engine.GripPosition
 import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.ui.components.CapsLabel
+import run.nuri.getagrip.ui.components.FingerGripControls
 import run.nuri.getagrip.ui.components.IntValueRow
 import run.nuri.getagrip.ui.components.cameraHandOffset
 import run.nuri.getagrip.ui.components.PalmGeometry
+import run.nuri.getagrip.ui.components.PlainMark
 import run.nuri.getagrip.ui.components.PositionChipRow
 import run.nuri.getagrip.ui.components.ValueControl
 import run.nuri.getagrip.ui.l10n.tr
@@ -70,6 +83,7 @@ import run.nuri.getagrip.ui.theme.DarkPalette
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.LocalGripPalette
 import run.nuri.getagrip.ui.theme.Metrics
+import run.nuri.getagrip.ui.theme.Motion
 import run.nuri.getagrip.ui.theme.rememberReduceMotion
 
 /// **THE GRIP PICKER HANGS OFF THE TOP OF THE SCREEN**, with the app's own drawn palm.
@@ -93,6 +107,8 @@ import run.nuri.getagrip.ui.theme.rememberReduceMotion
 @Composable
 fun GripPanel(
     grip: GripSpec,
+    /// What `PositionChipRow` offers after the grips.
+    exercises: List<GripPosition>,
     modifier: Modifier = Modifier,
     onChange: (GripSpec) -> Unit,
     onClose: () -> Unit,
@@ -135,8 +151,16 @@ fun GripPanel(
         ) {
             // Scoped, never window-wide: adaptive tokens resolve near-white on black here only.
             CompositionLocalProvider(LocalGripPalette provides DarkPalette) {
-                Box(Modifier.fillMaxWidth()) {
-                    PanelCard(grip, onChange, onClose)
+                // A list of named exercises, or the largest text, can make the card taller than the
+                // screen, and Done must stay in reach.
+                Box(
+                    Modifier
+                        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .testTag("grip.panel"),
+                ) {
+                    PanelCard(grip, exercises, onChange, onClose)
                     GripPanelHand(grip) { onChange(grip.withFingers(it)) }
                 }
             }
@@ -147,10 +171,15 @@ fun GripPanel(
 @Composable
 private fun PanelCard(
     grip: GripSpec,
+    exercises: List<GripPosition>,
     onChange: (GripSpec) -> Unit,
     onClose: () -> Unit,
 ) {
     val palette = LocalGripPalette.current
+    val clearance by animateDpAsState(
+        if (grip.position.isExercise) MARK_CLEARANCE else HAND_CLEARANCE,
+        Motion.state(rememberReduceMotion()), label = "handClearance",
+    )
     Column(
         Modifier
             .fillMaxWidth()
@@ -160,43 +189,46 @@ private fun PanelCard(
                 RoundedCornerShape(bottomStart = 42.dp, bottomEnd = 42.dp),
             )
             // Clears the hand hanging above it.
-            .padding(top = HAND_CLEARANCE + cameraHandOffset(), bottom = 20.dp)
+            .padding(top = clearance + cameraHandOffset(), bottom = 20.dp)
             .padding(horizontal = Metrics.hPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // The grip in one line, proving the hand above means what you think.
         Text(
-            tr("%d mm · %s · %s", grip.edgeMM, grip.fingers.name, grip.position.name),
+            grip.displayName,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = palette.inkPrimary,
-            maxLines = 1,
         )
 
         CapsLabel(tr("GRIP"))
-        PositionChipRow(grip.position) { onChange(grip.withPosition(it)) }
+        Column {
+            PositionChipRow(grip, exercises, onChange = onChange)
 
-        IntValueRow(
-            title = tr("Edge"),
-            value = grip.edgeMM,
-            range = 4..45,
-            unit = tr("mm"),
-            // The typed LIMIT keeps the storage bound, so 22 mm and a 60 mm rail stay expressible.
-            limit = GripSpec.edgeRange,
-            control = ValueControl.Dial(
-                listOf(6.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 45.0),
-            ),
-        ) { onChange(grip.withEdgeMM(it)) }
+            FingerGripControls(grip, PaddingValues(top = 12.dp), spacing = 12.dp) { shown ->
+                IntValueRow(
+                    title = tr("Edge"),
+                    value = shown.edgeMM,
+                    range = 4..45,
+                    unit = tr("mm"),
+                    // The typed LIMIT keeps the storage bound, so 22 mm and a 60 mm rail stay expressible.
+                    limit = GripSpec.edgeRange,
+                    control = ValueControl.Dial(
+                        listOf(6.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 45.0),
+                    ),
+                ) { onChange(grip.withEdgeMM(it)) }
 
-        // Said in WORDS, as in `FingerPips`: the locked thumb bar refuses taps, and a control that
-        // looks live and refuses with no reason is what the hit-target rule prevents.
-        if (grip.position == GripPosition.pinch) {
-            Text(
-                tr("A pinch always includes the thumb."),
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium,
-                color = palette.inkTertiary,
-            )
+                // Said in WORDS, as in `FingerPips`: the locked thumb bar refuses taps, and a control
+                // that looks live and refuses with no reason is what the hit-target rule prevents.
+                if (shown.position == GripPosition.pinch) {
+                    Text(
+                        tr("A pinch always includes the thumb."),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.inkTertiary,
+                    )
+                }
+            }
         }
 
         Text(
@@ -208,10 +240,10 @@ private fun PanelCard(
             modifier = Modifier
                 .padding(top = 2.dp)
                 .fillMaxWidth()
-                .height(46.dp)
+                .heightIn(min = 46.dp)
                 .background(palette.inkPrimary, RoundedCornerShape(23.dp))
                 .clickable(onClick = onClose, role = Role.Button)
-                .padding(vertical = 12.dp),
+                .padding(vertical = 11.dp),
         )
     }
 }
@@ -243,6 +275,13 @@ private fun GripPanelHand(
         val mid = maxWidth / 2
         val handWidth = PITCH * 3 + BAR_WIDTH
         val originX = mid - handWidth / 2
+
+        // An exercise has no fingers to choose: one block in the hand's place.
+        if (grip.fingers.isEmpty) {
+            PlainMark(BAR_WIDTH, PITCH - BAR_WIDTH, BASE_LENGTH, Color.White,
+                Modifier.offset(x = originX, y = FINGERS_TOP + cameraOffset))
+            return@BoxWithConstraints
+        }
 
         FingerSet.allFingers.forEachIndexed { index, finger ->
             val isOn = grip.fingers.contains(finger)
@@ -382,6 +421,9 @@ private val THUMB_TOP: Dp = FINGERS_TOP + ROW_HEIGHT + 6.dp
 /// Everything above this belongs to the hand.
 private val HAND_CLEARANCE: Dp = THUMB_TOP + 44.dp + 12.dp
 
+/// The block an exercise has instead stops where the thumb would start.
+private val MARK_CLEARANCE: Dp = THUMB_TOP + 10.dp
+
 /// A `get()`, not a stored list — same note as `FingerPips.NAMES`.
 private val FINGER_NAMES: List<String>
     get() = listOf(L10n.tr("Index"), L10n.tr("Middle"), L10n.tr("Ring"), L10n.tr("Little"))
@@ -391,6 +433,6 @@ private val FINGER_NAMES: List<String>
 private fun GripPanelPreview() {
     GetAGripTheme {
         var grip by remember { mutableStateOf(GripSpec(20, FingerSet.frontTwo, GripPosition.halfCrimp)) }
-        GripPanel(grip, onChange = { grip = it }, onClose = {})
+        GripPanel(grip, listOfNotNull(GripPosition.exercise("Wrist flexion")), onChange = { grip = it }, onClose = {})
     }
 }

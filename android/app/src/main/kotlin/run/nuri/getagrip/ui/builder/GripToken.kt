@@ -98,13 +98,14 @@ fun GripToken(
                 gap = 3.dp,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // An exercise is its name alone, as typed.
                 Text(
-                    tr("%d mm · %s", grip.edgeMM, grip.fingers.name),
+                    grip.position.exerciseName ?: tr("%d mm · %s", grip.edgeMM, grip.fingers.name),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = palette.inkPrimary,
                 )
-                Text(
+                if (!grip.position.isExercise) Text(
                     grip.position.name.lowercase(),
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.inkSecondary,
@@ -127,6 +128,7 @@ private fun GripTokenPreview() {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             GripToken(GripSpec(20, FingerSet.frontTwo, GripPosition.openHand)) {}
             GripToken(GripSpec(22, FingerSet.four.union(FingerSet.thumb), GripPosition.pinch)) {}
+            GripToken(GripSpec(position = GripPosition.exercise("Wrist flexion")!!)) {}
         }
     }
 }

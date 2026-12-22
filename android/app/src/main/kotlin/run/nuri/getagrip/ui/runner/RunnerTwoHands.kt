@@ -328,10 +328,10 @@ private const val THUMB_HEIGHT = PalmGeometry.BAR_WIDTH * 0.62f
 private const val HAND_HEIGHT_WITH_THUMB = PalmGeometry.BAR_LENGTH + THUMB_GAP + THUMB_HEIGHT
 
 /// Every digit's box in `PalmGeometry`'s dp, left to right on screen, and whether it is on the
-/// edge. A grip with no fingers at all is one plain mark, the size of the hand.
+/// edge. An exercise has no fingers: one plain block the size of the hand, on either side.
 internal fun handShapes(fingers: FingerSet, side: Side): List<Pair<Rect, Boolean>> {
     val base = PalmGeometry.BAR_LENGTH
-    if (fingers.isEmpty) return listOf(Rect(PalmGeometry.PITCH, 0f, PalmGeometry.handWidthDp() - PalmGeometry.PITCH, base) to true)
+    if (fingers.isEmpty) return listOf(Rect(0f, 0f, PalmGeometry.handWidthDp(), base) to true)
     val shapes = (0 until 4).mapTo(mutableListOf()) { slot ->
         val anatomical = PalmGeometry.anatomical(slot, side)
         val x = slot * PalmGeometry.PITCH
