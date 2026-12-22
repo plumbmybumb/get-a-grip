@@ -425,8 +425,8 @@ class BackupScreenTests {
         shot("0-reading")
         slow.countDown()
         settle { importing()?.step == BackupImport.Step.Ready }
-        button(confirm).assertExists()
-        button(cancel).assertExists()
+        button(confirm).assertIsWhole()
+        button(cancel).assertIsWhole()
         shot("2-ready")
         val disk = holdTheDatabase()
         tap(confirm)
@@ -461,7 +461,7 @@ class BackupScreenTests {
         compose.runOnIdle { application.storeScope.launch { application.profiles.rename(ProfileID.own, longest) } }
         settle { application.profiles.name(ProfileID.own) == longest }
         open(sample.replaceFirst("Zoé & Max 🧗", longest))
-        button(import.format(longest)).assertExists()
+        button(import.format(longest)).assertIsWhole()
         shot("11-longest-name")
         compose.runOnIdle { presentation().importing = null }
 

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -183,7 +182,7 @@ private fun HoldButton(
             // **Clipped to the button's OWN capsule.** A second capsule sized to `progress * width`
             // outgrew the button at low progress and became a circle (iOS). Clipping the PARENT keeps
             // the fill's outline the button's: rounded leading edge, straight sweep, never past bounds.
-            .clip(CircleShape)
+            .clip(CapsuleShape)
             .background(tint.copy(alpha = trackAlpha))
             .pointerInput(cancel) {
                 val slopPx = when (cancel) {

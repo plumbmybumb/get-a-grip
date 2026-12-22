@@ -6,8 +6,8 @@ package run.nuri.getagrip.ui.maxes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -40,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -64,7 +62,9 @@ import run.nuri.getagrip.engine.Side
 import run.nuri.getagrip.ui.components.AdaptiveActionRow
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.PrimaryButton
+import run.nuri.getagrip.ui.components.RowOrStack
 import run.nuri.getagrip.ui.components.SecondaryButton
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.InstrumentSurface
 import run.nuri.getagrip.ui.theme.LocalGripPalette
@@ -220,12 +220,18 @@ private fun PullRow(
                 Icon(if (kept) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
                     contentDescription = null, tint = if (kept) palette.bleu else palette.inkTertiary,
                     modifier = Modifier.size(22.dp))
-                Text(tr("Pull %d", number), style = MaterialTheme.typography.bodyLarge, color = palette.inkPrimary)
-                if (best) CapsLabel(tr("Best"))
-                Spacer(Modifier.weight(1f).width(8.dp))
-                Text(WeightUnits.text(attempt.kg),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
-                    fontWeight = if (kept) FontWeight.SemiBold else FontWeight.Normal, color = palette.inkPrimary)
+                // At large text the figure drops under its label, still at the end of the row.
+                RowOrStack(Modifier.weight(1f), stackedAlignment = Alignment.End, leading = {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically) {
+                        Text(tr("Pull %d", number), style = MaterialTheme.typography.bodyLarge, color = palette.inkPrimary)
+                        if (best) CapsLabel(tr("Best"))
+                    }
+                }) {
+                    Text(WeightUnits.text(attempt.kg),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = if (kept) FontWeight.SemiBold else FontWeight.Normal, color = palette.inkPrimary)
+                }
             }
         }
         Box {

@@ -85,6 +85,7 @@ import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.FingerGlyph
 import run.nuri.getagrip.ui.components.HoldToDiscardButton
 import run.nuri.getagrip.ui.components.PrimaryButton
+import run.nuri.getagrip.ui.components.showsWhatOpened
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.GripPalette
@@ -369,7 +370,8 @@ private fun NewMaxCard(
     onToggle: () -> Unit,
     onSave: (MaxCandidate) -> Unit,
 ) {
-    Surface(shape = RoundedCornerShape(Metrics.radiusCard), color = palette.armed.copy(alpha = 0.05f).compositeOver(palette.card)) {
+    Surface(Modifier.showsWhatOpened(expanded), shape = RoundedCornerShape(Metrics.radiusCard),
+        color = palette.armed.copy(alpha = 0.05f).compositeOver(palette.card)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 44.dp)
@@ -604,7 +606,7 @@ internal fun SetBreakdown(reps: List<RepSummary>, palette: GripPalette,
     val order = LinkedHashMap<Int, MutableList<RepSummary>>()
     for (rep in reps) order.getOrPut(rep.setIndex) { mutableListOf() }.add(rep)
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.showsWhatOpened(expanded), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(shape = RoundedCornerShape(Metrics.radiusInner), color = palette.card) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)

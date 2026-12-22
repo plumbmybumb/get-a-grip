@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -37,9 +38,12 @@ import run.nuri.getagrip.GetAGripApplication
 import run.nuri.getagrip.MainActivity
 import run.nuri.getagrip.data.MaxRecordEntity
 import run.nuri.getagrip.data.SessionTemplateEntity
+import run.nuri.getagrip.data.WorkoutLogEntity
+import run.nuri.getagrip.engine.DayStamp
 import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.MaxSource
 import run.nuri.getagrip.engine.ReminderTime
+import run.nuri.getagrip.engine.RepSummary
 import run.nuri.getagrip.engine.RoutineDraft
 import run.nuri.getagrip.engine.RoutineShare
 import run.nuri.getagrip.engine.RunnerEvent
@@ -51,6 +55,7 @@ import run.nuri.getagrip.runner.WorkoutViewModel
 import run.nuri.getagrip.store.ProfileID
 import run.nuri.getagrip.store.ProfileWorld
 import run.nuri.getagrip.store.ReminderAlarms
+import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -151,6 +156,31 @@ class ProfileSwitchTests {
 
     private fun isOpen(): Boolean =
         compose.onAllNodesWithTag("maxes.edit.${GripSpec().key}").fetchSemanticsNodes().isNotEmpty()
+
+    /// The finished trend is kept with the history it came from, and that is one person's.
+    @Test fun aFriendsTrendNeverShowsYours() {
+        fun trained(name: String) = Instant.parse("2026-03-01T08:00:00Z").let { start ->
+            WorkoutLogEntity.from(SessionPlan(name = name), null, name, 2,
+                listOf(RepSummary(grip = GripSpec(), heldSeconds = 10.0, peakKg = 22.0, avgKg = 20.0)),
+                start, start.plusSeconds(600), DayStamp.trainingDayOf(start))
+        }
+        fun trend(name: String) = compose.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()
+        runBlocking { application.database.logs().upsert(trained("Your load")) }
+        compose.runOnIdle { application.profiles.own.historyFeed.refresh() }
+        tab("History").performClick()
+        settle { trend("Your load") }
+
+        show(friend)
+        runBlocking { theirs!!.database.logs().upsert(trained("Their load")) }
+        compose.runOnIdle { theirs!!.historyFeed.refresh() }
+        tab("History").performClick()
+        settle { trend("Their load") }
+        assertFalse(trend("Your load"))
+
+        show(ProfileID.own)
+        settle { trend("Your load") }
+        assertFalse(trend("Their load"))
+    }
 
     @Test fun rotatingWithAFriendOnScreenKeepsBothPlaces() {
         tab("Settings").performClick()

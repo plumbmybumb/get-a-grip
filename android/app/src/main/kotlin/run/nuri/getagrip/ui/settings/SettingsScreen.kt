@@ -107,6 +107,7 @@ import run.nuri.getagrip.store.LocalPersonSettings
 import run.nuri.getagrip.store.LocalSettingsStore
 import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.ui.components.CapsLabel
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.components.pressFeedback
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.LocalGripPalette
@@ -602,7 +603,7 @@ private fun AboutCard() {
         Spacer(Modifier.size(4.dp))
         LabelledValue(tr("App"), "Get a Grip")
         LabelledValue(tr("Version"), version)
-        androidx.compose.material3.TextButton(onClick = {
+        TextButton(onClick = {
             val report = device.diagnosticEntries.diagnosticTimeline() +
                 "\n\n" + device.pipelineDiagnostics.report()
             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)

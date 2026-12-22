@@ -77,8 +77,8 @@ internal fun BackupImportSheet(backup: BackupImport, onClose: () -> Unit) {
     ) {
         BackHandler(enabled = step == Step.Writing) {}
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = Metrics.hPadding).padding(bottom = 28.dp),
+            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = Metrics.hPadding).padding(bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(tr("Import a backup"), Modifier.semantics { heading() },
@@ -88,6 +88,12 @@ internal fun BackupImportSheet(backup: BackupImport, onClose: () -> Unit) {
                 Text(it.message, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = palette.alarm)
             }
+        }
+        // The answer stays under the card, however long that is.
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = Metrics.hPadding).padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
             when (step) {
                 Step.Reading, Step.Ready, Step.Writing -> {
                     if (step == Step.Ready) {
