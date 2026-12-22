@@ -709,6 +709,20 @@ class TemplateStore(
         return create(draft)
     }
 
+    // MARK: - Starting from somebody else's routines
+
+    /// Somebody else's routines as this person's own: all of them in one write, and only for
+    /// somebody with none, so a second tap adds nothing. New ids and reminders off, as in
+    /// `importRoutine`.
+    suspend fun startFrom(drafts: List<RoutineDraft>): Boolean = persistAndSync(maxesChanged = false) { writer ->
+        if (!writer.allRoutines().isNullOrEmpty()) return@persistAndSync
+        drafts.forEachIndexed { index, source ->
+            val copy = RoutineDraft.copying(source)
+            val draft = copy.copy(plan = copy.plan.copy(name = source.plan.name), remindersEnabled = false)
+            writer.putRoutine(SessionTemplateEntity.from(draft = draft.normalized, sortIndex = index))
+        }
+    }
+
     // MARK: - The share-link inbox
 
     fun receiveShareLink(url: String) {

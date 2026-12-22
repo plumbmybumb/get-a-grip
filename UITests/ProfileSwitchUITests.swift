@@ -53,6 +53,29 @@ final class ProfileSwitchUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// Somebody new has your routines after one more tap, and yours have not moved.
+    func testSomebodyNewCopiesYourRoutinesInOneTap() {
+        let app = launch(["-seedRoutine"])
+        defer { app.terminate() }
+        XCTAssertTrue(menu(in: app).waitForExistence(timeout: 10))
+        menu(in: app).tap()
+        app.buttons["Add a profile"].tap()
+        let dialog = app.alerts["Add a profile"]
+        XCTAssertTrue(dialog.waitForExistence(timeout: 5))
+        type("Alex", in: dialog, of: app)
+        dialog.buttons["Save"].tap()
+
+        let copy = app.buttons["Copy my routines"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 10))
+        attachScreenshot(app, name: "copy-routines")
+        copy.tap()
+        XCTAssertTrue(routineCard(yours, in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(copy.exists)
+        XCTAssertEqual(menu(in: app).value as? String, "Alex")
+        show("Me", in: app)
+        XCTAssertTrue(routineCard(yours, in: app).waitForExistence(timeout: 10))
+    }
+
     /// The whole life of a second person: added, named again, deleted, brought back, and
     /// deleted for good by a launch that comes after the app was killed.
     func testSomebodyIsAddedRenamedDeletedAndBroughtBack() {

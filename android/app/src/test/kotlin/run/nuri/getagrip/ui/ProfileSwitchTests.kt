@@ -124,6 +124,18 @@ class ProfileSwitchTests {
 
     private fun tab(name: String) = compose.onNode(hasText(name) and hasClickAction())
 
+    @Test fun somebodyNewCopiesYourRoutinesInOneTap() {
+        compose.onNodeWithTag("today.copyRoutines").assertDoesNotExist()
+        show(friend)
+        settle { compose.onAllNodesWithTag("today.copyRoutines").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Copy my routines").performScrollTo().performClick()
+        settle { application.profiles.active.templates.routines.isNotEmpty() }
+        compose.onNodeWithText("Morning").assertExists()
+        compose.onNodeWithTag("today.copyRoutines").assertDoesNotExist()
+        assertFalse(application.profiles.active.templates.routines.single().remindersEnabled)
+        assertTrue(application.templates.routines.single().remindersEnabled)
+    }
+
     @Test fun eachPersonHasTheirOwnAppAndTheirOwnPlaceInIt() {
         compose.onNodeWithText("Morning").assertExists()
         tab("Benchmarks").performClick()

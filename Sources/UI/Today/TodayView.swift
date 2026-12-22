@@ -25,6 +25,7 @@ struct TodayView: View {
 
     @Environment(DeviceStore.self) private var device
     @Environment(TemplateStore.self) private var templates
+    @Environment(Profiles.self) private var profiles
     @Environment(SettingsStore.self) private var settings
     @Environment(\.requestReview) private var requestReview
     @Environment(\.extraName) private var extraName
@@ -69,6 +70,8 @@ struct TodayView: View {
     @State private var shareFailed = false
     @State private var scanningRoutine = false
     @State private var scannedRoutine: String?
+    /// Who else has routines, for the card a person with none is shown.
+    @State private var routineSources: [Profiles.Person] = []
     /// "Create with AI": the sheet is up, and the routine it read, held until it has gone.
     @State private var creatingWithAI = false
     @State private var agentReading: AgentRoutine.Reading?
@@ -602,6 +605,8 @@ struct TodayView: View {
                     builder = .firstRun
                 }
 
+                if !routineSources.isEmpty { CopyRoutinesButton(people: routineSources) }
+
                 otherWaysIn
 
                 if !device.state.isConnected {
@@ -613,6 +618,7 @@ struct TodayView: View {
             }
         }
         .matchedTransitionSource(id: "build-routine", in: zoom)
+        .onAppear { routineSources = profiles.peopleWithRoutines() }
     }
 
     // MARK: - Bottom chrome

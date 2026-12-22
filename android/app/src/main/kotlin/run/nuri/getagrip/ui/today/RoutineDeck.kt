@@ -315,6 +315,8 @@ fun EmptyRoutineCard(
     /// Null (previews) removes the row rather than drawing a dead one.
     onScan: (() -> Unit)? = null,
     onCreateWithAI: (() -> Unit)? = null,
+    /// "Copy routines", where somebody else here has any.
+    copy: @Composable () -> Unit = {},
 ) {
     val palette = LocalGripPalette.current
     Surface(
@@ -346,6 +348,8 @@ fun EmptyRoutineCard(
             )
 
             PrimaryButton(tr("Build my routine"), onClick = onBuild)
+
+            copy()
 
             if (onScan != null || onCreateWithAI != null) {
                 OtherWaysIn(tr("Scan a shared routine"), onScan, onCreateWithAI)

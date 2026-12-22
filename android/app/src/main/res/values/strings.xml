@@ -387,7 +387,10 @@
     <string name="s_copied">Copied</string>
     <string name="s_copy">Copy</string>
     <string name="s_copy_instructions">Copy instructions</string>
+    <string name="s_copy_my_routines">Copy my routines</string>
     <string name="s_copy_of">Copy of %s</string>
+    <string name="s_copy_routines">Copy routines</string>
+    <string name="s_copy_routines_from">Copy routines from %s</string>
     <string name="s_copy_the_diagnostics_to_the_clipboard">Copy the diagnostics to the clipboard</string>
     <string name="s_copy_the_support_address_to_the_clipboard">Copy the support address to the clipboard</string>
     <string name="s_copy_the_whole_document_to_the_clipboard">Copy the whole document to the clipboard</string>

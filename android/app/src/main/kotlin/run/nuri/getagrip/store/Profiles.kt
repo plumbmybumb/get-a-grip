@@ -221,6 +221,24 @@ class Profiles(
     /// goes away halfway through, and must not take the other half with it.
     private suspend fun <T> outliving(work: suspend () -> T): T = scope.async { work() }.await()
 
+    // MARK: - Starting from somebody else's routines
+
+    /// Who has routines that whoever is on screen could start from. Asked only by a Today
+    /// with none on it, because it opens everybody. Somebody who cannot be read is left out:
+    /// nobody asked for them.
+    suspend fun peopleWithRoutines(): List<ProfileID> =
+        people.filter { it != active.id && !world(it).gateway.allRoutines().isNullOrEmpty() }
+
+    /// Their routines, for whoever is on screen. Theirs stay as they are, and nothing else of
+    /// theirs comes along: no sessions, no maxes.
+    suspend fun copyRoutines(from: ProfileID): Boolean {
+        val target = active
+        return outliving {
+            val theirs = world(from).gateway.allRoutines().orEmpty()
+            from != target.id && target.templates.startFrom(theirs.map { it.draft })
+        }
+    }
+
     // MARK: - Deleting somebody
     //
     // The mark is what deletes. Written first and awaited: killed before it, nothing has

@@ -817,6 +817,36 @@ final class TemplateStore {
         return create(draft)
     }
 
+    // MARK: - Starting from somebody else's routines
+
+    /// Every routine as it could be written again, in the order Today shows them. One that
+    /// iCloud left here twice counts once, as its newer copy.
+    func routineDrafts() -> [RoutineDraft] {
+        let all = fetchRoutines() ?? []
+        let newest = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { $0.updatedAt >= $1.updatedAt ? $0 : $1 })
+        return all.filter { newest[$0.id] === $0 }.map(\.draft)
+    }
+
+    /// Somebody else's routines as this person's own: all of them in one save, and only for
+    /// somebody with none, so a second tap adds nothing. New ids and reminders off, as in
+    /// `importRoutine`.
+    @discardableResult
+    func startFrom(_ drafts: [RoutineDraft]) -> Bool {
+        guard let existing = fetchRoutines() else {
+            saveError = String(localized: "Couldn't load your routines, so the new one wasn't saved.")
+            return false
+        }
+        guard existing.isEmpty else { return false }
+        for (index, source) in drafts.enumerated() {
+            var draft = RoutineDraft.copying(source)
+            draft.plan.name = source.plan.name
+            draft.remindersEnabled = false
+            context.insert(SessionTemplate(draft: storable(draft), sortIndex: index))
+        }
+        persistAndSync(maxesChanged: false)
+        return saveError == nil
+    }
+
     // MARK: - The share-link inbox
 
     /// A scanned routine (or the reason a scan failed), HELD rather than presented.

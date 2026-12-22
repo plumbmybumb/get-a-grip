@@ -252,6 +252,7 @@ fun TodayScreen(
                     // With no routine there is no card menu: these are the ONLY doors here.
                     onScan = startScan,
                     onCreateWithAI = { creatingWithAI = true },
+                    copy = { LocalProfiles.current?.let { CopyRoutinesButton(it) } },
                 )
             } else {
                 // FULL-BLEED, so the neighbouring card peeks at the edge; the deck's own content padding

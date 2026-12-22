@@ -152,6 +152,30 @@ class ProfileChangesTests {
         assertNull(run.profiles.lastDeleted)
     }
 
+    /// The copy is theirs alone: their own ids, no reminders, and yours untouched.
+    @Test fun somebodyNewStartsFromTheRoutinesOfSomebodyWhoHasSome() = runBlocking<Unit> {
+        val run = Run().started()
+        assertEquals(emptyList(), run.profiles.peopleWithRoutines(), "nobody else is here")
+        val morning = assertNotNull(run.profiles.own.templates.create(routine("Morning").copy(remindersEnabled = true)))
+        val evening = assertNotNull(run.profiles.own.templates.create(routine("Evening")))
+        val zoe = run.add("Zoe")
+        val alex = run.add("Alex")
+        assertEquals(listOf(ProfileID.own), run.profiles.peopleWithRoutines(), "Zoe has none to give")
+
+        assertTrue(run.profiles.copyRoutines(ProfileID.own))
+        run.profiles.copyRoutines(ProfileID.own)
+        val theirs = alex.templates.routines
+        assertEquals(listOf("Morning", "Evening"), theirs.map { it.name }, "in your order, and a second tap adds nothing")
+        assertTrue(theirs.none { it.remindersEnabled })
+        assertTrue(theirs.none { it.id == morning.id || it.id == evening.id })
+        val yours = assertNotNull(run.profiles.own.gateway.allRoutines()).sortedBy { it.sortIndex }
+        assertEquals(yours.map { it.draft.plan.sets.map(SetPlan::repsPerSide) }, theirs.map { it.draft.plan.sets.map(SetPlan::repsPerSide) })
+        assertEquals(listOf(true, false), yours.map { it.remindersEnabled }, "yours keep theirs")
+
+        run.show(zoe.id)
+        assertEquals(listOf(ProfileID.own, alex.id), run.profiles.peopleWithRoutines(), "now there are two to choose from")
+    }
+
     @Test fun namesLastAndSoDoesWhoWasOnScreen() = runBlocking<Unit> {
         var run = Run().started()
         val alex = run.add("  Alex\n ")

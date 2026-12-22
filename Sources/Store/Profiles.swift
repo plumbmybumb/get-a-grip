@@ -214,6 +214,24 @@ final class Profiles {
         }
     }
 
+    // MARK: - Starting from somebody else's routines
+
+    /// Who has routines that whoever is on screen could start from. Asked only by a Today
+    /// with none on it, because it opens everybody. Somebody who cannot be opened is left
+    /// out: nobody asked for them.
+    func peopleWithRoutines() -> [Person] {
+        people.filter { person in
+            person.id != active.id && !((try? profile(person.id))?.templates.routineDrafts() ?? []).isEmpty
+        }
+    }
+
+    /// Their routines, for whoever is on screen. Theirs stay as they are, and nothing else
+    /// of theirs comes along: no sessions, no maxes.
+    func copyRoutines(from id: Profile.ID) {
+        guard id != active.id, let source = try? profile(id) else { return }
+        active.templates.startFrom(source.templates.routineDrafts())
+    }
+
     // MARK: - Deleting somebody
     //
     // The mark is what deletes. Killed before it is written, nothing has happened; killed
