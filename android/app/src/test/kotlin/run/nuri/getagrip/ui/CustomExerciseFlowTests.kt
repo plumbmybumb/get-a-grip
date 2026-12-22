@@ -225,6 +225,8 @@ class CustomExerciseFlowTests {
         compose.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
             .performScrollToNode(hasTestTag("history.session"))
         compose.onNodeWithTag("history.session").performClick()
+        // Put together off the main thread, and not drawn until it is.
+        settle { compose.onAllNodesWithTag("sessionDetail.export").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText(name, useUnmergedTree = true).onFirst().assertExists()
         capture("$images-9-session")
         compose.runOnUiThread { controller.get().onBackPressedDispatcher.onBackPressed() }

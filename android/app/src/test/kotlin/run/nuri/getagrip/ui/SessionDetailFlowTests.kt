@@ -137,6 +137,10 @@ class SessionDetailFlowTests {
         }
         compose.onNode(hasTestTag("history.session") and hasContentDescription(seen[index]))
             .assertHasClickAction().performClick()
+        // The page is put together off the main thread too, and draws nothing until it is.
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("sessionDetail.export").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.waitForIdle()
     }
 
