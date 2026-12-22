@@ -129,6 +129,7 @@ struct ShareCalendarSheet: View {
     @AppStorage("shareCardStyle") private var cardStyle: ShareCardStyle = .white
     @State private var includeBestPull = true
     @State private var preparedImage: PreparedImage?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var savingToPhotos = false
     @State private var savedToPhotos = false
     @State private var photosAccessDenied = false
@@ -246,7 +247,7 @@ struct ShareCalendarSheet: View {
     private var actionStack: some View {
         VStack(spacing: 10) {
             Button(action: saveToPhotos) {
-                primaryActionLabel(photoSaveTitle, systemImage: photoSaveSystemImage)
+                primaryActionLabel(photoSaveTitle, systemImage: photoSaveSystemImage, isBusy: savingToPhotos)
             }
             .buttonStyle(.glassProminent)
             .tint(Accent.graphite)
@@ -287,9 +288,16 @@ struct ShareCalendarSheet: View {
         }
     }
 
-    private func primaryActionLabel(_ title: String, systemImage: String?) -> some View {
+    private func primaryActionLabel(_ title: String, systemImage: String?, isBusy: Bool = false) -> some View {
         HStack(spacing: 8) {
-            if let systemImage { Image(systemName: systemImage) }
+            if let systemImage {
+                // The spinner takes the symbol's place, so the title never moves.
+                Image(systemName: systemImage)
+                    .contentTransition(.symbolEffect(.replace))
+                    .opacity(isBusy ? 0 : 1)
+                    .overlay { if isBusy { ProgressView().controlSize(.small).tint(primaryLabelColor) } }
+                    .animation(Motion.state(reduceMotion), value: systemImage)
+            }
             Text(title)
         }
         .font(.system(.headline, weight: .semibold))

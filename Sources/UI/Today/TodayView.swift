@@ -64,6 +64,8 @@ struct TodayView: View {
     @State private var selectTick = 0
     @State private var undoTick = 0
     @State private var loggingSession = false
+    @State private var doneBefore: Set<UUID> = []
+    @State private var doneTicks: [UUID: Int] = [:]
     /// FROZEN at tap time — see `RoutineShareRequest` — so a swipe, edit or CloudKit merge
     /// cannot change the code under a camera pointed at it.
     @State private var shareRequest: RoutineShareRequest?
@@ -191,7 +193,11 @@ struct TodayView: View {
             }
             .navigationTransition(.zoom(sourceID: mode.zoomID, in: zoom))
         }
-        .fullScreenCover(item: $running, onDismiss: { drainImportInbox(); askForReviewIfDue() }) { routine in
+        .fullScreenCover(item: $running, onDismiss: {
+            popNewlyDone()
+            drainImportInbox()
+            askForReviewIfDue()
+        }) { routine in
             RunnerView(template: routine, timerOnly: runningTimerOnly)
                 .onAppear { templates.noteSessionStarted(routine) }
         }
@@ -222,7 +228,7 @@ struct TodayView: View {
             }
         }
         #endif
-        .sheet(isPresented: $loggingSession, onDismiss: { drainImportInbox() }) {
+        .sheet(isPresented: $loggingSession, onDismiss: { popNewlyDone(); drainImportInbox() }) {
             SessionLogSheet(onClose: { loggingSession = false })
         }
         .sheet(item: $shareRequest, onDismiss: { drainImportInbox() }) { request in
@@ -421,7 +427,7 @@ struct TodayView: View {
 
     private var consistencyCard: some View {
         ConsistencyCard(days: templates.consistency,
-                        onLogClimb: { loggingSession = true },
+                        onLogClimb: { noteDoneRoutines(); loggingSession = true },
                         onShowHistory: onShowHistory)
     }
 
@@ -617,6 +623,7 @@ struct TodayView: View {
             isUpNext: deck.ordered.count > 1 && routine.id == deck.upNextID,
             deviceState: device.state,
             battery: device.batteryFraction,
+            doneTick: doneTicks[routine.id] ?? 0,
             onStart: { start(routine) },
             onStartTimerOnly: { start(routine, timerOnly: true) },
             onEdit: { builder = .edit(routine.id) },
@@ -791,7 +798,20 @@ struct TodayView: View {
         // arrives a frame late, a lead-in spent connecting to an unwanted gauge.
         runningTimerOnly = timerOnly
         sessionSavesSeen = templates.sessionsSavedThisLaunch
+        noteDoneRoutines()
         running = routine
+    }
+
+    /// Which routines were finished before something covered this screen, so what it adds can
+    /// pop when the card is back in view and not underneath the cover.
+    private func noteDoneRoutines() {
+        doneBefore = Set(routines.filter(templates.isDoneForToday).map(\.id))
+    }
+
+    private func popNewlyDone() {
+        for routine in routines where !doneBefore.contains(routine.id) && templates.isDoneForToday(routine) {
+            doneTicks[routine.id, default: 0] += 1
+        }
     }
 
     // MARK: - Sharing

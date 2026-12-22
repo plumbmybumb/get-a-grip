@@ -44,8 +44,15 @@ struct CopyButton<Label: View>: View {
 struct CompactCopyLabel: View {
     let copied: Bool
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        Text(copied ? "Copied" : "Copy")
+        HStack(spacing: 5) {
+            Image(systemName: copied ? "checkmark" : "square.on.square")
+                .contentTransition(.symbolEffect(.replace))
+            Text(copied ? "Copied" : "Copy")
+        }
+            .animation(Motion.state(reduceMotion), value: copied)
             .font(.system(.footnote, weight: .semibold))
             .foregroundStyle(Accent.graphite)
             .actionLabelLayout(minHeight: 44)

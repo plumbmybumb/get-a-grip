@@ -50,11 +50,42 @@ struct PressFeedbackButtonStyle: ButtonStyle {
     }
 }
 
+extension View {
+    /// A refused tap points at what is missing: one short shake of the control that would
+    /// settle it, and a tap in the hand. Plays once per tick, so it costs nothing at rest.
+    /// Under Reduce Motion only the haptic is left.
+    func nudged(by tick: Int) -> some View { modifier(Nudge(tick: tick)) }
+}
+
+private struct Nudge: ViewModifier {
+    let tick: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .keyframeAnimator(initialValue: CGFloat.zero, trigger: reduceMotion ? 0 : tick) { view, x in
+                view.offset(x: x)
+            } keyframes: { _ in
+                KeyframeTrack {
+                    CubicKeyframe(-8, duration: 0.07)
+                    CubicKeyframe(7, duration: 0.09)
+                    CubicKeyframe(-4, duration: 0.08)
+                    CubicKeyframe(2, duration: 0.07)
+                    CubicKeyframe(0, duration: 0.07)
+                }
+            }
+            .sensoryFeedback(.warning, trigger: tick)
+    }
+}
+
 /// Filled primary action: full-width prominent Liquid Glass, tinted.
 struct PrimaryGlassButton: View {
     var title: String
     var systemImage: String? = nil
     var tint: Color = Accent.graphite
+    /// Looks disabled and still takes the tap, for an action that answers by showing what is
+    /// missing.
+    var isWaiting = false
     var action: () -> Void
 
     @ScaledMetric(relativeTo: .headline) private var textSize: CGFloat = 19
@@ -77,7 +108,7 @@ struct PrimaryGlassButton: View {
                 .actionLabelLayout(minHeight: Metrics.buttonHeight, fullWidth: true)
         }
         .buttonStyle(.glassProminent)
-        .tint(tint)
+        .tint(isWaiting ? Ink.tertiary : tint)
     }
 }
 

@@ -33,8 +33,11 @@ final class LegalAgreementUITests: XCTestCase {
         app.launch()
         let save = app.buttons["Save"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))
-        XCTAssertFalse(save.isEnabled)
         let volume = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Volume")).firstMatch
+        // Without a kind, Save answers by pointing at the choice: nothing is saved or closed.
+        attachScreenshot(app, name: "Save waits for a kind")
+        save.tap()
+        XCTAssertTrue(volume.waitForExistence(timeout: 2))
         XCTAssertTrue(volume.isHittable)
         volume.tap()
         for identifier in ["effort.overall", "effort.fingers"] {
@@ -43,7 +46,6 @@ final class LegalAgreementUITests: XCTestCase {
             control.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).tap()
             XCTAssertNotEqual(control.value as? String, "Not rated")
         }
-        XCTAssertTrue(save.isEnabled)
         XCTAssertTrue(save.isHittable)
         attachScreenshot(app, name: "Compact log with both ratings")
         app.buttons["About session types"].tap()

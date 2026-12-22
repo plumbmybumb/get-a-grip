@@ -29,6 +29,9 @@ struct RoutineCard: View, Equatable {
     let isUpNext: Bool
     let deviceState: ProgressorConnectionState
     let battery: Double?
+    /// Counts up once the day's last session is behind you and this card is back in view:
+    /// the tick pops, once.
+    var doneTick = 0
 
     var onStart: () -> Void
     /// The same session with no gauge — timers, count-in and hand prompts only.
@@ -51,13 +54,14 @@ struct RoutineCard: View, Equatable {
     nonisolated static func == (a: Self, b: Self) -> Bool {
         a.summary == b.summary && a.completionText == b.completionText
             && a.isUpNext == b.isUpNext && a.deviceState == b.deviceState
-            && a.battery == b.battery
+            && a.battery == b.battery && a.doneTick == b.doneTick
     }
 
     @Environment(\.openURL) private var openURL
     /// Only for `planRow`'s swap to the plain sentence at accessibility sizes: a row of
     /// pictograms cannot wrap.
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Completion dots: the same ink vocabulary as the consistency strip and the builder's
     /// Sessions-a-day row — a filled dot is a session that happened.
     ///
@@ -330,6 +334,7 @@ struct RoutineCard: View, Equatable {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(Accent.graphite)
+                    .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? 0 : doneTick)
             }
         }
         .accessibilityElement(children: .combine)

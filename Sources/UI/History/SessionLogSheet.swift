@@ -28,14 +28,19 @@ struct SessionLogSheet: View {
     @State private var fingerStrain: FingerStrain?
     @State private var failed = false
     @State private var savedTick = 0
+    @State private var missingKind = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let durationStops: [Double] = [30, 45, 60, 90, 120, 150, 180, 240]
 
     var body: some View {
         NavigationStack {
+          ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     styleBlock
+                        .nudged(by: missingKind)
+                        .id("kind")
                     dayBlock
                     durationBlock
                     overallStrainBlock
@@ -61,14 +66,24 @@ struct SessionLogSheet: View {
                     Button("Cancel") { onClose() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
-                        .bold()
-                        .disabled(kind == nil)
-                        // The nearest explanation is three sections down the scroll; this puts the
-                        // reason on the control.
-                        .accessibilityHint(kind == nil ? "Choose a session kind first" : "")
+                    // Grey until there is a kind, and still tappable: it answers by showing
+                    // the choice it is waiting for.
+                    Button("Save") {
+                        if kind == nil {
+                            withAnimation(Motion.state(reduceMotion)) { proxy.scrollTo("kind", anchor: .top) }
+                            missingKind += 1
+                            AccessibilityNotification.Announcement(
+                                String(localized: "Choose a session kind first")).post()
+                        } else {
+                            save()
+                        }
+                    }
+                    .bold()
+                    .tint(kind == nil ? Ink.tertiary : nil)
+                    .accessibilityHint(kind == nil ? "Choose a session kind first" : "")
                 }
             }
+          }
         }
         .sensoryFeedback(.success, trigger: savedTick)
     }
