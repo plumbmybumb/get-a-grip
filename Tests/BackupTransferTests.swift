@@ -271,6 +271,40 @@ final class BackupTransferTests: XCTestCase {
         XCTAssertEqual(reminders.plans.count, plans, "only yours are ever planned")
     }
 
+    /// Rows that came in are rows like any other, and the same file has no say over what was
+    /// done to them since.
+    func testWhatCameInCanBeEditedMovedAndDeletedAndStaysSo() async throws {
+        let profile = try you()
+        let templates = profile.templates
+        try fill(profile, with: [.routine(BackupSample.routine), .routine(BackupSample.bareRoutine)])
+        templates.syncDerived()
+        // Held by the main context from before the import, which then writes over it.
+        let shown = try XCTUnwrap(templates.routine(id: BackupSample.routine.id))
+        var newer = BackupSample.routine
+        newer.name = "Renamed elsewhere"
+        newer.updatedAt = newer.updatedAt.addingTimeInterval(60)
+        let file = try file([.routine(newer), .workout(BackupSample.session)])
+        try await bring(file, into: profile)
+
+        var draft = shown.draft
+        XCTAssertEqual(draft.plan.name, "Renamed elsewhere", "the editor opens on what came in")
+        draft.plan.name = "Mine again"
+        XCTAssertTrue(templates.update(shown, with: draft))
+        templates.move(fromOffsets: [0], toOffset: 2)
+        let order = templates.routine(id: shown.id)?.sortIndex
+        let log = try XCTUnwrap(profile.container.mainContext.fetch(FetchDescriptor<WorkoutLog>()).first)
+        XCTAssertTrue(templates.deleteSession(log))
+        templates.undoDeleteSession()
+
+        let outcome = try await bring(file, into: profile)
+        XCTAssertEqual(outcome, .init(added: BackupCounts(), alreadyHere: 2))
+        let stored = try ModelContext(profile.container).fetch(FetchDescriptor<SessionTemplate>())
+        XCTAssertEqual(stored.count, 2)
+        XCTAssertEqual(stored.first { $0.id == shown.id }?.name, "Mine again")
+        XCTAssertEqual(stored.first { $0.id == shown.id }?.sortIndex, order)
+        XCTAssertEqual(try ModelContext(profile.container).fetchCount(FetchDescriptor<WorkoutLog>()), 1)
+    }
+
     func testAnUndoStillOnOfferEndsWithAnImport() async throws {
         let profile = try you()
         try fill(profile, with: BackupSample.rows)
