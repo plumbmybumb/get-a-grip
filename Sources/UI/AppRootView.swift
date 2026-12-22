@@ -19,6 +19,8 @@ struct AppRootView: View {
     @State private var tabBarInset: CGFloat = 0
     @State private var undoBarHeight: CGFloat = 0
     @State private var undoTick = 0
+    /// A shared routine that something on another tab is in the way of.
+    @State private var heldLink: URL?
 
     var body: some View {
         RootTabView(selection: $selection, bottomInset: $tabBarInset,
@@ -43,14 +45,13 @@ struct AppRootView: View {
             // from here tore down whichever full-screen cover a descendant had up (a
             // running session died unlogged, a dirty builder lost its edits), because
             // both views resolve to the same presenting controller; only TodayView can
-            // see its own covers.
-            //
-            // Onto Today FIRST, where the import lands.
+            // see its own covers. It cannot see another tab's, so a link waits here while
+            // there is one: a max test or an import would go the same way.
             .onOpenURL { url in
                 guard RoutineShare.isRoutineLink(url) else { return }
-                withAnimation(Motion.state(reduceMotion)) { selection = 0 }
-                profiles.active.templates.receiveShareLink(url)
+                heldLink = url
             }
+            .task(id: heldLink) { await deliverHeldLink() }
             #if DEBUG
             // Headless: `-openShareLink <url>` delivers a routine link with no system
             // "Open in…" prompt to tap through (`simctl openurl` raises one).
@@ -86,37 +87,59 @@ struct AppRootView: View {
         .sensoryFeedback(.success, trigger: undoTick)
     }
 
+    // MARK: - A shared routine
+
+    /// Onto Today FIRST, where the import lands.
+    private func deliverHeldLink() async {
+        guard let url = heldLink else { return }
+        // On Today, `TodayView` does the waiting.
+        if selection != 0 { await clear(of: { isAnythingPresented }) }
+        guard !Task.isCancelled else { return }
+        withAnimation(Motion.state(reduceMotion)) { selection = 0 }
+        profiles.active.templates.receiveShareLink(url)
+        heldLink = nil
+    }
+
     // MARK: - A reminder tap
 
     /// The reminders are yours, so a tap on one asks for you. Answered only once nothing is
     /// presented: a change of person rebuilds the tabs, and under a max test that would
     /// throw the pulls away. It never moves you to another tab either.
+    private func answerReminderTap() async {
+        guard reminderTaps.isPending else { return }
+        if profiles.active.id != .own { await clear(of: { isAnythingUp }) }
+        guard !Task.isCancelled else { return }
+        if reminderTaps.claim() { profiles.show(.own) }
+    }
+
+    /// Returns once nothing is in the way.
     ///
     /// Nobody is told when something has been dismissed, so this looks again, and only for
-    /// as long as a tap is waiting. Twice in a row, because one thing closing is often the
-    /// next one opening: a sheet that ends in the test it set up.
-    private func answerReminderTap() async {
-        var wasFree = false
-        while reminderTaps.isPending, !Task.isCancelled {
-            let isFree = profiles.active.id == .own || !isAnythingUp
-            if isFree && (wasFree || profiles.active.id == .own) {
-                if reminderTaps.claim() { profiles.show(.own) }
-                return
-            }
-            wasFree = isFree
+    /// as long as a tap or a link is waiting. Twice in a row, because one thing closing is
+    /// often the next one opening: a sheet that ends in the test it set up.
+    private func clear(of isInTheWay: () -> Bool) async {
+        var wasClear = false
+        while !Task.isCancelled {
+            let isClear = !isInTheWay()
+            if isClear && wasClear { return }
+            wasClear = isClear
             try? await Task.sleep(for: .milliseconds(300))
         }
     }
 
     /// Every cover, sheet and alert in any tab, and a routine still waiting to be shown.
-    /// Exports and imports run inside one of those.
+    /// Imports run inside one of those, and so do exports but one.
     private var isAnythingUp: Bool {
         let templates = profiles.active.templates
-        return templates.pendingImport != nil || templates.pendingImportError != nil
-            || UIApplication.shared.connectedScenes
-                .compactMap { $0 as? UIWindowScene }
-                .flatMap(\.windows)
-                .contains { $0.rootViewController?.isPresentingAnything == true }
+        return heldLink != nil || templates.pendingImport != nil || templates.pendingImportError != nil
+            || isAnythingPresented
+    }
+
+    private var isAnythingPresented: Bool {
+        profiles.isExporting || UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .contains { $0.rootViewController?.isPresentingAnything == true }
     }
 }
 

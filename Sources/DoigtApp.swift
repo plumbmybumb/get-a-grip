@@ -23,6 +23,12 @@ struct DoigtApp: App {
 
     init() {
         SessionActivityController.clearOrphanedActivities()
+        // Listening before there is a database for iCloud to bring anything to.
+        #if DEBUG
+        let iCloud = DebugBackup.arrival()
+        #else
+        let iCloud = ICloudArrival()
+        #endif
         let configurations = ProfileStorage.ownConfigurations()
         let whatsNew = WhatsNew(hadDatabase: { ProfileStorage.exists(configurations) })
         let (container, mode) = ProfileStorage.openOwn(configurations)
@@ -38,12 +44,15 @@ struct DoigtApp: App {
         // renders the pre-seed state and a headless screenshot catches it.
         DebugSeeding.applyLaunchSeeding(context: container.mainContext)
         let folders = DebugProfiles.folders()
+        let storageMode = DebugBackup.storageMode ?? mode
         #else
         let folders = ProfileFolders.standard
+        let storageMode = mode
         #endif
 
         let profiles = Profiles(
-            own: .own(container: container, storageMode: mode, clock: clock, settings: settings,
+            own: .own(container: container, storageMode: storageMode, iCloud: iCloud,
+                      clock: clock, settings: settings,
                       personal: PersonalSettings(), reminders: ReminderPlanner(),
                       unsavedSessions: .standard),
             folders: folders, clock: clock, settings: settings)
