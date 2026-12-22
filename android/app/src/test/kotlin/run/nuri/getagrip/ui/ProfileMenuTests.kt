@@ -153,6 +153,13 @@ class ProfileMenuTests {
         maxes().upsert(MaxRecordEntity.from(grip = GripSpec(), kg = kg, source = MaxSource.measured, side = Side.both))
     }
 
+    /// The days before the ones already there, read by a running app.
+    private fun ProfileWorld.trainedBefore(days: Int, upTo: Int) {
+        runBlocking { sessions(database.routines().all().first(), upTo).drop(days).forEach { database.logs().upsert(it) } }
+        compose.runOnIdle { historyFeed.refresh() }
+        settle { historyFeed.logs.size == upTo }
+    }
+
     private fun drafts(id: ProfileID) = FinishedSessionDraftStore(File(application.filesDir, id.sessionDraftFileName))
 
     private fun unsaved(name: String) = FinishedSessionDraft(
@@ -579,18 +586,19 @@ class ProfileMenuTests {
     /// Back and forth with everything loaded: History and Benchmarks open, a routine just
     /// deleted, and a save under way every time somebody leaves.
     @Test fun twentyChangesLoseNothing() {
-        alexWasTraining(days = 40)
+        alexWasTraining(days = 3)
         runBlocking {
-            application.database.fill("Morning", days = 40)
+            application.database.fill("Morning", days = 3)
             application.database.routines().upsert(routine("Max day", 1))
         }
         launch { application.templates.routines.size == 2 }
         val theirs = application.profiles.active
         val yours = application.profiles.own
         tab("Benchmarks").performClick()
+        theirs.trainedBefore(days = 3, upTo = 40)
         show(ProfileID.own)
         tab("History").performClick()
-        compose.waitForIdle()
+        yours.trainedBefore(days = 3, upTo = 40)
         compose.runOnIdle {
             application.storeScope.launch { yours.templates.delete(yours.templates.routines.last()) }
         }
