@@ -31,6 +31,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -587,7 +588,8 @@ class ProfileMenuTests {
         val all = shared("Share CSV")
         compose.onNodeWithContentDescription("Share this five-week calendar").performClick()
         val picture = shared("Share image")
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasExport)
+        // The screen itself; the grips on a trend card scroll too.
+        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasExport)
         val export = compose.onNode(hasExport).fetchSemanticsNode().config[SemanticsActions.CustomActions]
             .single { it.label == "Export workout" }
         compose.runOnUiThread { export.action() }

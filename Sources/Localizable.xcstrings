@@ -11300,16 +11300,6 @@
         }
       }
     },
-    "Stored on this device only.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistré sur cet appareil uniquement."
-          }
-        }
-      }
-    },
     "Summary": {
       "localizations": {
         "fr": {

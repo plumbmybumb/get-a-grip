@@ -1098,7 +1098,6 @@
     <string name="s_stopped_before_pull_16_so_there_s_no_result_rest_at_leas">Stopped before pull 16, so there\'s no result. Rest at least 30 minutes before retesting.</string>
     <string name="s_stored_on_this_device_and_in_its_backups">Stored on this device and in its backups.</string>
     <string name="s_stored_on_this_device_and_synced_to_your_private_icloud">Stored on this device and synced to your private iCloud when available.</string>
-    <string name="s_stored_on_this_device_only">Stored on this device only.</string>
     <string name="s_summary">Summary</string>
     <string name="s_support">Support</string>
     <string name="s_swap">Swap</string>

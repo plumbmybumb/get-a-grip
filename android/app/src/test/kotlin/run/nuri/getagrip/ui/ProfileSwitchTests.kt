@@ -254,9 +254,9 @@ class ProfileSwitchTests {
     }
 
     @Test fun showingAFriendLeavesYourAlarmsAlone() {
-        settle { reminders().size == 2 }
+        // Noted with whatever was set before, until all of it is.
+        settle { reminders().size == 2 && application.settings.scheduledReminderIdentifiers.size == 2 }
         val ledger = application.settings.scheduledReminderIdentifiers
-        assertEquals(2, ledger.size)
         show(friend)
         assertEquals(listOf("Morning", "Morning"), reminders())
         assertEquals(ledger, application.settings.scheduledReminderIdentifiers)

@@ -1096,7 +1096,6 @@
     <string name="s_stopped_before_pull_16_so_there_s_no_result_rest_at_leas">Arrêté avant le tirage 16, donc pas de résultat. Repose-toi au moins 30 minutes avant de refaire le test.</string>
     <string name="s_stored_on_this_device_and_in_its_backups">Enregistré sur cet appareil et dans ses sauvegardes.</string>
     <string name="s_stored_on_this_device_and_synced_to_your_private_icloud">Enregistré sur cet appareil et synchronisé avec ton iCloud privé quand il est disponible.</string>
-    <string name="s_stored_on_this_device_only">Enregistré sur cet appareil uniquement.</string>
     <string name="s_summary">Résumé</string>
     <string name="s_support">Assistance</string>
     <string name="s_swap">Inverser</string>
