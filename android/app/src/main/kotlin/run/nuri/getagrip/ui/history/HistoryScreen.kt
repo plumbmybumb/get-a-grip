@@ -724,9 +724,11 @@ private fun spokenMonthSummary(days: List<DayStamp>, ledger: DayLedger): String 
 }
 
 /// The share card names the heaviest CURRENT record, never an older peak. Ties are stable, so
-/// the shared grip does not depend on map order.
-private fun heaviestCurrentMax(records: Collection<MaxRecordEntity>): ShareCalendarBestPull? =
+/// the shared grip does not depend on map order. Finger grips only: an exercise somebody named is
+/// no pull on an edge, and a biceps curl would outweigh every one.
+internal fun heaviestCurrentMax(records: Collection<MaxRecordEntity>): ShareCalendarBestPull? =
     records
+        .filterNot { it.grip.position.isExercise }
         .map { ShareCalendarBestPull(it.kg, it.grip, it.side, it.recordedAt) }
         .sortedWith(
             compareByDescending<ShareCalendarBestPull> { it.kg }
