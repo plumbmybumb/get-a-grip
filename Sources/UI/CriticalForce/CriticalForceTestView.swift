@@ -591,6 +591,7 @@ struct CriticalForceTestView: View {
                 .scrollIndicators(.hidden)
                 .scrollBounceBehavior(.basedOnSize)
             }
+            PositionChipRow(heading: String(localized: "POSITION"), grip: $visit.grip)
             if !grip.position.isExercise {
                 IntValueRow(title: String(localized: "Edge"), unit: String(localized: "mm"),
                             value: $visit.grip.edgeMM, range: 4...45, limit: GripSpec.edgeRange,
@@ -600,7 +601,6 @@ struct CriticalForceTestView: View {
                     FingerPips(fingers: $visit.grip.fingers, position: grip.position)
                 }
             }
-            PositionChipRow(heading: String(localized: "POSITION"), grip: $visit.grip)
         }
         .transition(.opacity)
     }

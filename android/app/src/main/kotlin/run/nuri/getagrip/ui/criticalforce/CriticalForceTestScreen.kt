@@ -469,7 +469,8 @@ private fun Setup(request: CriticalForceTestRequest) {
                 }
             }
             Column {
-                FingerGripControls(request.grip, PaddingValues(bottom = 18.dp), spacing = 18.dp) { grip ->
+                PositionChipRow(tr("POSITION"), request.grip, rememberUsedExercises()) { request.grip = it }
+                FingerGripControls(request.grip, PaddingValues(top = 18.dp), spacing = 18.dp) { grip ->
                     IntValueRow(title = tr("Edge"), value = grip.edgeMM, range = 4..45, unit = tr("mm"),
                         limit = GripSpec.edgeRange, presets = listOf(6, 10, 20, 30)) {
                         request.grip = request.grip.withEdgeMM(it)
@@ -479,7 +480,6 @@ private fun Setup(request: CriticalForceTestRequest) {
                         FingerPips(grip.fingers, grip.position) { request.grip = request.grip.withFingers(it) }
                     }
                 }
-                PositionChipRow(tr("POSITION"), request.grip, rememberUsedExercises()) { request.grip = it }
             }
         }
     }

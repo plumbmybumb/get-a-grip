@@ -122,7 +122,8 @@ fun NewMaxSheet(
                 }
             }
             Column {
-                FingerGripControls(draft.grip, PaddingValues(bottom = 20.dp), spacing = 20.dp) { grip ->
+                PositionChipRow(tr("GRIP"), draft.grip, rememberUsedExercises()) { draft.grip = it }
+                FingerGripControls(draft.grip, PaddingValues(top = 20.dp), spacing = 20.dp) { grip ->
                     IntValueRow(title = tr("Edge"), value = grip.edgeMM, range = 4..45,
                         unit = tr("mm"), limit = GripSpec.edgeRange, presets = listOf(6, 10, 20, 30)) {
                         draft.grip = draft.grip.withEdgeMM(it)
@@ -132,7 +133,6 @@ fun NewMaxSheet(
                         FingerPips(grip.fingers, grip.position) { draft.grip = draft.grip.withFingers(it) }
                     }
                 }
-                PositionChipRow(tr("GRIP"), draft.grip, rememberUsedExercises()) { draft.grip = it }
             }
         }
     }

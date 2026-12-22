@@ -45,6 +45,8 @@ struct NewMaxSheet: View {
 
                     if !templates.recentGrips.isEmpty { recentGrips }
 
+                    PositionChipRow(heading: String(localized: "GRIP"), grip: $grip)
+
                     if !grip.position.isExercise {
                         IntValueRow(title: String(localized: "Edge"), unit: String(localized: "mm"),
                                     value: $grip.edgeMM, range: 4...45, limit: GripSpec.edgeRange,
@@ -54,7 +56,6 @@ struct NewMaxSheet: View {
                             FingerPips(fingers: $grip.fingers, position: grip.position)
                         }
                     }
-                    PositionChipRow(heading: String(localized: "GRIP"), grip: $grip)
                 }
                 .padding(.horizontal, Metrics.hPadding)
                 .padding(.vertical, 20)
