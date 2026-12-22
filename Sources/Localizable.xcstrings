@@ -2085,12 +2085,32 @@
         }
       }
     },
+    ", %lld pulls left": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", encore %lld tirages"
+          }
+        }
+      }
+    },
     ", %lld second max": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": ", max sur %lld secondes"
+          }
+        }
+      }
+    },
+    ", 1 pull left": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", encore 1 tirage"
           }
         }
       }

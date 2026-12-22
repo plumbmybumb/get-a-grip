@@ -1029,7 +1029,7 @@ struct RunnerView: View {
     /// show and the words do not: how much is left.
     private func routineLeftSpoken(_ session: RunnerSession) -> String {
         let left = session.snapshot.plannedRepCount - session.snapshot.completedRepCount
-        return left == 1 ? ", 1 pull left" : ", \(max(0, left)) pulls left"
+        return left == 1 ? String(localized: ", 1 pull left") : String(localized: ", \(max(0, left)) pulls left")
     }
 
     private func setLine(_ session: RunnerSession) -> String {

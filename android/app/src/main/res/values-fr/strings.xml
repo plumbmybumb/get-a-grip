@@ -222,7 +222,9 @@
     <string name="s_lld_lld_of_max">%1$d–%2$d %% du max</string>
     <string name="s_lld_lld_mm">%1$d–%2$d mm</string>
     <string name="s_hand_f5b987">, main %s</string>
+    <string name="s_lld_pulls_left">, encore %d tirages</string>
     <string name="s_lld_second_max_dfb4e5">, max sur %d secondes</string>
+    <string name="s_1_pull_left">, encore 1 tirage</string>
     <string name="s_one_second_average">, moyenne sur une seconde %1$s %2$s</string>
     <string name="s_one_second_average_kilograms">, moyenne sur une seconde %s kilogrammes</string>
     <string name="s_timing_only_73f9e8">, chrono seulement</string>

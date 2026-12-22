@@ -222,7 +222,9 @@
     <string name="s_lld_lld_of_max">%1$d–%2$d %% of max</string>
     <string name="s_lld_lld_mm">%1$d–%2$d mm</string>
     <string name="s_hand_f5b987">, %s hand</string>
+    <string name="s_lld_pulls_left">, %d pulls left</string>
     <string name="s_lld_second_max_dfb4e5">, %d second max</string>
+    <string name="s_1_pull_left">, 1 pull left</string>
     <string name="s_one_second_average">, one-second average %1$s %2$s</string>
     <string name="s_one_second_average_kilograms">, one-second average %s kilograms</string>
     <string name="s_timing_only_73f9e8">, timing only</string>
