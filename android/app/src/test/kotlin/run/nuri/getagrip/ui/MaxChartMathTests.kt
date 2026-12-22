@@ -70,4 +70,16 @@ class MaxChartMathTests {
         // Two tests on one afternoon: no midnight in between, so the first test is labelled.
         assertEquals(listOf(from), MaxChartAxes.dateTicks(from, from + 3_600_000, 3, zone))
     }
+
+    @Test fun aFittedAxisIsLabelledOnRoundValuesInsideIt() {
+        assertEquals(listOf(28.0, 30.0, 32.0, 34.0), MaxChartAxes.ticksInside(26.3..34.8, 5))
+        assertEquals(listOf(20.0, 30.0, 40.0), MaxChartAxes.ticksInside(12.5..42.5, 5))
+        assertEquals(listOf(0.0, 2.0, 4.0, 6.0), MaxChartAxes.ticksInside(0.0..6.0, 5))
+        // Every span the chart can have, in either unit: at least two, never more than asked for.
+        for (tenths in 60..3_000) for (low in listOf(0.0, 0.4, 13.7, 59.9)) {
+            val range = low..low + tenths / 10.0
+            val ticks = MaxChartAxes.ticksInside(range, 5)
+            assertTrue(ticks.size in 2..5 && ticks.all { it in range.start - 1e-6..range.endInclusive + 1e-6 }, "$range $ticks")
+        }
+    }
 }
