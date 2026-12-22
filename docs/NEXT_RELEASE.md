@@ -37,8 +37,14 @@ ship together: the shared cases are in `Fixtures/`, and a routine made on one op
   which can be dragged to read a day.
 - **Vibration switch**, **Don't save** on the max review, planned counts on the finish screen, a
   **What's new** sheet once after an update.
+- **One target in kilograms or pounds for a whole routine**, on the builder's first page beside the
+  percentages (`docs/TARGET_BASIS.md`). A set's own target still wins, and nothing new is stored:
+  saving writes the load onto the sets.
 - **Set-up kept short:** targets as a percentage of critical force appear only once there is one on
   file, "Pause the clock" only with a target, and New max keeps its two buttons in view.
+- **Small touches**, each played once and still at rest: a grey Save leads to what is missing and
+  shakes it, the day's tick pops when the last session is done, Copy turns into a tick, and saving
+  the calendar picture shows its wait.
 - **Speed.** Scrolling on the iPhone Duo no longer redraws the glass and the background on every
   frame; screens that are not showing no longer work. A session costs the main thread about half
   of what it did (Duo simulator 208 to 109 ms/s closed, 202 to 129 unfolded; Android emulator 359

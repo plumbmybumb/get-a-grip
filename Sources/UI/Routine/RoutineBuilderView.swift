@@ -143,6 +143,8 @@ private struct BuilderDocument: View {
     @State private var editingGrip: UUID?
     @State private var showDiscard = false
     @State private var undoTick = 0
+    /// Save was tapped with something still missing — see `showWhatIsMissing`.
+    @State private var missingTick = 0
     @State private var stashTask: Task<Void, Never>?
     @State private var undoTask: Task<Void, Never>?
     @FocusState private var nameFocused: Bool
@@ -199,7 +201,8 @@ private struct BuilderDocument: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") { save() }
                             .bold()
-                            .disabled(draft.validationIssue != nil)
+                            .tint(draft.validationIssue == nil ? nil : Ink.tertiary)
+                            .accessibilityHint(draft.validationIssue ?? "")
                     }
                     // The keyboard gets its OWN Done (Nuri, 2026-08-10): the toolbar's commit
                     // button over a keyboard read as "stop typing" and saved mid-thought. This
@@ -472,7 +475,7 @@ private struct BuilderDocument: View {
 
     private func save() {
         nameFocused = false
-        guard draft.validationIssue == nil else { return }
+        if let issue = draft.validationIssue { return showWhatIsMissing(issue) }
         // A rolled-back save leaves the sheet OPEN with the error inline, and the rescue
         // copy has to survive for the retry — `store.save` only clears it on success.
         guard let saved = templates.save(draft) else { return }
@@ -481,6 +484,20 @@ private struct BuilderDocument: View {
         stashTask?.cancel()
         onClose()
         onFinish(saved.id)
+    }
+
+    /// A grey Save answers instead of ignoring the tap: it turns to the page that needs
+    /// something and shakes the control that settles it. The words are in the subtitle.
+    private func showWhatIsMissing(_ issue: String) {
+        let target: BuilderPage = draft.plan.executable.sets.isEmpty ? .sets : .schedule
+        let turns = target != page
+        go(to: target)
+        Task { @MainActor in
+            // After the page has arrived: a control that mounts with the tick does not play it.
+            if turns { try? await Task.sleep(for: .milliseconds(420)) }
+            missingTick += 1
+            AccessibilityNotification.Announcement(issue).post()
+        }
     }
 
     private func cancel() {
@@ -650,10 +667,11 @@ extension BuilderDocument {
         if let next = page.next {
             PrimaryGlassButton(title: String(localized: "Next")) { go(to: next) }
         } else {
-            PrimaryGlassButton(title: String(localized: "Save routine"), systemImage: "checkmark") {
+            PrimaryGlassButton(title: String(localized: "Save routine"), systemImage: "checkmark",
+                               isWaiting: draft.validationIssue != nil) {
                 save()
             }
-            .disabled(draft.validationIssue != nil)
+            .accessibilityHint(draft.validationIssue ?? "")
         }
     }
 
@@ -697,6 +715,7 @@ extension BuilderDocument {
                     },
                     onChange: { band in
                         access.mutate { draft in
+                            if band == nil || !draft.plan.hasRoutineTarget { draft.plan.clearSetTargets() }
                             draft.plan.targetLoPercent = band?.lowerBound
                             draft.plan.targetHiPercent = band?.upperBound
                             draft.plan.targetLoKg = nil
@@ -705,18 +724,17 @@ extension BuilderDocument {
                                 draft.plan.targetMaxSeconds = nil
                                 draft.plan.targetBasisRaw = nil
                             }
-                            draft.plan.clearSetTargets()
                         }
                     },
                     onKilogramsChange: { band in
                         access.mutate { draft in
+                            if !draft.plan.hasRoutineTarget { draft.plan.clearSetTargets() }
                             draft.plan.targetLoKg = band.lowerBound
                             draft.plan.targetHiKg = band.upperBound
                             draft.plan.targetLoPercent = nil
                             draft.plan.targetHiPercent = nil
                             draft.plan.targetMaxSeconds = nil
                             draft.plan.targetBasisRaw = nil
-                            draft.plan.clearSetTargets()
                         }
                     },
                     onBasisChange: { seconds in
@@ -730,7 +748,6 @@ extension BuilderDocument {
                         }
                     },
                     onReveal: {
-                        // Next runloop, once the row has its new height.
                         Task { @MainActor in
                             withAnimation(Motion.state(reduceMotion)) {
                                 proxy.scrollTo("anchor.target", anchor: .top)
@@ -817,6 +834,7 @@ extension BuilderDocument {
     @ViewBuilder
     private func setButtonPair(_ proxy: ScrollViewProxy) -> some View {
         dashedButton(String(localized: "Add a set"), systemImage: "plus") { addSet(proxy) }
+            .nudged(by: missingTick)
         if !draft.plan.sets.isEmpty {
             dashedButton(String(localized: "Duplicate last set"), systemImage: "plus.square.on.square") {
                 duplicateLast(proxy)
@@ -878,9 +896,9 @@ extension BuilderDocument {
     @ViewBuilder
     fileprivate var schedulePage: some View {
         everyDayBlock
+            .nudged(by: missingTick)
         FineTuningSection(access: access, defaults: draft.plan.routineLevel,
-                          hasTarget: draft.plan.targetBand != nil || draft.plan.targetPercentBand != nil
-                              || someSetHasTarget)
+                          hasTarget: draft.plan.hasRoutineTarget || someSetHasTarget)
             .equatable()
         if templates.saveError != nil {
             Text("Couldn't save the change. Try again.")
@@ -949,7 +967,10 @@ private extension View {
 }
 
 private extension SessionPlan {
-    /// One target for every set: their own give way.
+    var hasRoutineTarget: Bool { targetBand != nil || targetPercentBand != nil }
+
+    /// The sets' own targets give way when the routine first takes one, or none at all.
+    /// Changing the routine's later leaves them: a set's own target outranks it.
     mutating func clearSetTargets() {
         for i in sets.indices {
             sets[i].targetLoPercent = nil

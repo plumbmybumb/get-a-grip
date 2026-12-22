@@ -278,7 +278,8 @@ struct SetRowView: View, Equatable {
             // kg-only toggle that could not show a per-set percent band, which the Max
             // day ramp is made of.
             TargetBandRow(set: setBinding, maxes: maxes, criticalForces: criticalForces,
-                          handMode: defaults.handMode, followsRoutine: inheritsTarget)
+                          handMode: defaults.handMode, followsRoutine: inheritsTarget,
+                          routineKilograms: defaults.targetBand)
 
             // With no band of its own, the set follows the routine's, said under the
             // row that could override it.
@@ -432,7 +433,7 @@ struct SetRowView: View, Equatable {
         var parts: [String] = []
         if let hold = set.holdSeconds, hold != defaults.holdSeconds { parts.append(String(localized: "\(hold) second hold")) }
         if let rest = set.restSeconds, rest != defaults.restSeconds { parts.append(String(localized: "\(rest) second rest")) }
-        if let band = set.targetBand {
+        if let band = PlanMath.targetKilograms(set, in: defaults) {
             parts.append(String(localized: "target \(weightUnit.number(band.lowerBound)) to \(weightUnit.number(band.upperBound)) \(weightUnit.spokenName)"))
         } else if let percent = PlanMath.targetPercent(set, in: defaults),
                   PlanMath.targetBasis(set, in: defaults) == .criticalForce {

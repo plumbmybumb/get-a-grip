@@ -135,17 +135,24 @@ struct ValueRow: View {
     private var standardBody: some View {
         // Tighter without a track — see `hasTrack`.
         VStack(alignment: .leading, spacing: hasTrack ? 8 : 4) {
-            HStack(alignment: .firstTextBaseline) {
+            // Stacked at accessibility sizes, as in `ladderRow`: "100.0 kg" ran under the
+            // two buttons.
+            let layout = control == .stepper && typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            layout {
                 Text(title)
                     .font(.system(.subheadline, weight: .medium))
                     .foregroundStyle(Ink.primary)
-                Spacer(minLength: 8)
-                if control == .stepper && !isTyping {
-                    stepButton("minus", by: -step)
-                }
-                if isTyping { field } else { tappableValue }
-                if control == .stepper && !isTyping {
-                    stepButton("plus", by: step)
+                HStack(alignment: .firstTextBaseline) {
+                    Spacer(minLength: 8)
+                    if control == .stepper && !isTyping {
+                        stepButton("minus", by: -step)
+                    }
+                    if isTyping { field } else { tappableValue }
+                    if control == .stepper && !isTyping {
+                        stepButton("plus", by: step)
+                    }
                 }
             }
 

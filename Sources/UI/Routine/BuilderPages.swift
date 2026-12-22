@@ -89,7 +89,7 @@ struct RoutineTargetRow: View, Equatable {
     /// Some grip in the routine has a critical force on file. Without one the band is of the
     /// max, and there is nothing to choose.
     let hasCriticalForce: Bool
-    /// Writes the routine band and clears every set's own target: one band for all.
+    /// Writes the routine's percentage, or none; the kilograms go either way.
     let onChange: (ClosedRange<Double>?) -> Void
     let onKilogramsChange: (ClosedRange<Double>) -> Void
     let onBasisChange: (Int?) -> Void
@@ -109,7 +109,12 @@ struct RoutineTargetRow: View, Equatable {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.weightUnit) private var weightUnit
     @State private var expanded = false
+    /// Custom was tapped. Read `isCustom`: a percentage no preset holds is custom however the
+    /// row came by it.
     @State private var custom = false
+    private var isCustom: Bool {
+        custom || (band != nil && !Self.bands.contains { $0.range == band })
+    }
 
     private static let bands: [(label: String, range: ClosedRange<Double>)] = [
         ("15–25", 0.15...0.25),
@@ -131,21 +136,17 @@ struct RoutineTargetRow: View, Equatable {
                 }
             }
         }
-        .onChange(of: openParts) { old, new in if new > old { onReveal() } }
+        // By a row's height or more: closing, and a number turning into a field, never move
+        // the page.
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { old, new in
+            if expanded, new > old + 30 { onReveal() }
+        }
         .onAppear {
-            if let band, !Self.bands.contains(where: { $0.range == band }) { custom = true }
             #if DEBUG
             // Headless screenshots: `-builderOpenTarget` opens the editor on appear.
             if ProcessInfo.processInfo.arguments.contains("-builderOpenTarget") { expanded = true }
             #endif
         }
-    }
-
-    /// How much of the editor is showing: it grows when the row opens and when a choice asks
-    /// for more.
-    private var openParts: Int {
-        guard expanded else { return 0 }
-        return 1 + (band == nil && kilograms == nil ? 0 : 1) + (custom ? 1 : 0)
     }
 
     /// What the target is OF. Critical force only once there is one to be a percentage of.
@@ -179,19 +180,21 @@ struct RoutineTargetRow: View, Equatable {
             ChipGrid(base: 3, lastFillsRow: true) {
                 ForEach(Self.bands, id: \.label) { option in
                     Chip(title: String(localized: "\(option.label) %"),
-                         isSelected: band == option.range && !custom) {
+                         isSelected: band == option.range && !isCustom) {
                         custom = false
                         onChange(option.range)
                     }
                 }
-                Chip(title: String(localized: "Custom"), isSelected: custom) { custom = true }
+                Chip(title: String(localized: "Custom"), isSelected: isCustom) { custom = true }
             }
-            if custom {
+            if isCustom {
+                // Write-through, so a held repeat reads back its own last step.
+                let cache = WriteThroughValue(band ?? 0.20...0.30)
                 IntValueRow(title: String(localized: "From"), unit: "%",
-                            value: percentBinding(\.lowerBound), range: 1...100,
+                            value: percentBinding(\.lowerBound, cache), range: 1...100,
                             limit: 1...100, control: .stepper)
                 IntValueRow(title: String(localized: "To"), unit: "%",
-                            value: percentBinding(\.upperBound), range: 1...100,
+                            value: percentBinding(\.upperBound, cache), range: 1...100,
                             limit: 1...100, control: .stepper)
             }
         }
@@ -199,13 +202,15 @@ struct RoutineTargetRow: View, Equatable {
 
     @ViewBuilder
     private var kilogramEditor: some View {
-        kilogramRow(String(localized: "From"), \.lowerBound)
-        kilogramRow(String(localized: "To"), \.upperBound)
+        let cache = WriteThroughValue(kilograms ?? startingKilograms)
+        kilogramRow(String(localized: "From"), \.lowerBound, cache)
+        kilogramRow(String(localized: "To"), \.upperBound, cache)
     }
 
-    private func kilogramRow(_ title: String, _ edge: KeyPath<ClosedRange<Double>, Double>) -> some View {
+    private func kilogramRow(_ title: String, _ edge: KeyPath<ClosedRange<Double>, Double>,
+                             _ cache: WriteThroughValue<ClosedRange<Double>>) -> some View {
         let limit = amountRange
-        return ValueRow(title: title, unit: weightUnit.symbol, value: kilogramBinding(edge),
+        return ValueRow(title: title, unit: weightUnit.symbol, value: kilogramBinding(edge, cache),
                         range: limit, step: weightUnit == .kg ? 0.5 : 1, decimals: 1,
                         control: .stepper, spokenUnit: weightUnit.spokenName)
     }
@@ -221,7 +226,7 @@ struct RoutineTargetRow: View, Equatable {
     }
 
     private func choosePercent(_ kind: TargetBasis) {
-        guard let band else {
+        guard band != nil else {
             custom = false
             onChange(0.20...0.30)
             if kind != targetBasis { onTargetBasisChange(kind) }
@@ -229,13 +234,14 @@ struct RoutineTargetRow: View, Equatable {
         }
         // The same numbers of something else: what moves is the kilograms.
         guard kind != targetBasis else { return }
-        custom = custom || !Self.bands.contains { $0.range == band }
         onTargetBasisChange(kind)
     }
 
     private var header: some View {
         Button {
-            withAnimation(Motion.state(reduceMotion)) { expanded.toggle() }
+            // Opens at its full height in one step, because the page can only glide to a height
+            // it already has: the glide is the one movement. Closing animates as ever.
+            withAnimation(expanded ? Motion.state(reduceMotion) : nil) { expanded.toggle() }
         } label: {
             // Stacked at accessibility sizes, where "20–30 %" beside the label truncated.
             let layout = typeSize.isAccessibilitySize
@@ -267,7 +273,7 @@ struct RoutineTargetRow: View, Equatable {
                         // One line, always: at AX3 on a 13 mini "18–22 %" broke and left
                         // the "%" alone under the numbers.
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 0.8)
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                         .font(.system(.footnote, weight: .semibold))
                         .foregroundStyle(Ink.tertiary)
@@ -292,28 +298,32 @@ struct RoutineTargetRow: View, Equatable {
         return setsVary ? String(localized: "Per set") : String(localized: "None")
     }
 
-    private func percentBinding(_ edge: KeyPath<ClosedRange<Double>, Double>) -> Binding<Int> {
+    private func percentBinding(_ edge: KeyPath<ClosedRange<Double>, Double>,
+                                _ cache: WriteThroughValue<ClosedRange<Double>>) -> Binding<Int> {
         Binding(
-            get: { Int(saturating: ((band ?? 0.20...0.30)[keyPath: edge] * 100).rounded()) },
+            get: { Int(saturating: (cache.value[keyPath: edge] * 100).rounded()) },
             set: { new in
-                let current = band ?? 0.20...0.30
+                let current = cache.value
                 let value = Double(min(max(new, 1), 100)) / 100
                 let lo = edge == \.lowerBound ? value : current.lowerBound
                 let hi = edge == \.upperBound ? value : current.upperBound
-                onChange(min(lo, hi)...max(lo, hi))
+                cache.value = min(lo, hi)...max(lo, hi)
+                onChange(cache.value)
             })
     }
 
-    private func kilogramBinding(_ edge: KeyPath<ClosedRange<Double>, Double>) -> Binding<Double> {
+    private func kilogramBinding(_ edge: KeyPath<ClosedRange<Double>, Double>,
+                                 _ cache: WriteThroughValue<ClosedRange<Double>>) -> Binding<Double> {
         Binding(
-            get: { weightUnit.fromKg((kilograms ?? startingKilograms)[keyPath: edge]) },
+            get: { weightUnit.fromKg(cache.value[keyPath: edge]) },
             set: { typed in
-                let current = kilograms ?? startingKilograms
+                let current = cache.value
                 let value = weightUnit.toKg(typed)
                 // Past the other end moves it too, so From and To never swap.
-                onKilogramsChange(edge == \.lowerBound
+                cache.value = edge == \.lowerBound
                     ? value...max(value, current.upperBound)
-                    : min(value, current.lowerBound)...value)
+                    : min(value, current.lowerBound)...value
+                onKilogramsChange(cache.value)
             })
     }
 }

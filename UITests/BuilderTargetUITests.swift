@@ -80,6 +80,9 @@ final class BuilderTargetUITests: XCTestCase {
         app.buttons["Back"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["Sets, page 2 of 3"].firstMatch.waitForExistence(timeout: 3))
         app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(target(in: app).waitForExistence(timeout: 3))
+        target(in: app).tap()
+        XCTAssertTrue(app.buttons["% of max"].firstMatch.waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["20–30 %"].exists, "How much is asked once the kind is chosen")
         app.buttons["% of max"].firstMatch.tap()
         let preset = app.buttons["20–30 %"].firstMatch
@@ -108,6 +111,7 @@ final class BuilderTargetUITests: XCTestCase {
         app.buttons["Next"].firstMatch.tap()
         let set = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "20 mm edge")).firstMatch
         XCTAssertTrue(set.waitForExistence(timeout: 3))
+        XCTAssertTrue(set.label.contains("target 10.5 to 15.0 kilograms"), set.label)
         set.tap()
         let inherited = app.staticTexts["Routine target: 10.5–15.0 kg."].firstMatch
         XCTAssertTrue(inherited.waitForExistence(timeout: 3))
@@ -119,6 +123,72 @@ final class BuilderTargetUITests: XCTestCase {
         reveal(none, in: app)
         none.tap()
         waitFor(target(in: app), NSPredicate(format: "value == %@", "None"), timeout: 3)
+    }
+
+    /// Holding a step button keeps going, and a set with its own target keeps it when the
+    /// routine's changes.
+    func testHoldingAStepRepeatsAndASetKeepsItsOwnTarget() {
+        let app = launchApp(arguments: ["-mockDevice", "-seedTwoRoutines", "-previewBuilderNew",
+                                        "-builderSeedSets", "2", "-builderPage", "2", "-builderExpandSet", "1",
+                                        "-builderTargetBasis", "kilograms", "-builderOpenTarget"])
+        defer { app.terminate() }
+        let own = app.buttons["Custom"].firstMatch
+        XCTAssertTrue(own.waitForExistence(timeout: 8))
+        reveal(own, in: app)
+        own.tap()
+        waitFor(target(in: app), NSPredicate(format: "value == %@", "10.0–15.0 kg"), timeout: 3)
+
+        app.buttons["Back"].firstMatch.tap()
+        let to = app.buttons["Increase To"].firstMatch
+        XCTAssertTrue(to.waitForExistence(timeout: 3))
+        reveal(to, in: app)
+        to.press(forDuration: 1.5)
+        XCTAssertNotEqual(target(in: app).value as? String, "10.0–15.5 kg", "A held button repeats")
+        XCTAssertNotEqual(target(in: app).value as? String, "10.0–15.0 kg")
+
+        app.buttons["Next"].firstMatch.tap()
+        let sets = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "20 mm edge"))
+        XCTAssertTrue(sets.firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(sets.element(boundBy: 0).label.contains("target 10.0 to 15.0 kilograms"),
+                      sets.element(boundBy: 0).label)
+        XCTAssertFalse(sets.element(boundBy: 1).label.contains("to 15.0 kilograms"),
+                       sets.element(boundBy: 1).label)
+    }
+
+    /// Save with no sets yet leads to the page that needs one, and saves nothing.
+    func testAWaitingSaveLeadsToTheSets() {
+        let app = launchApp(arguments: ["-mockDevice", "-seedTwoRoutines", "-previewBuilderNew", "-builderPage", "1"])
+        defer { app.terminate() }
+        let save = app.buttons["Save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 8))
+        let field = app.textFields.firstMatch
+        let name = "Nudge \(UUID().uuidString.prefix(6))"
+        field.tap()
+        field.typeText(name)
+        attachScreenshot(app, name: "Save waits for a set")
+        save.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["Sets, page 2 of 3"].firstMatch.waitForExistence(timeout: 3))
+        let add = app.buttons["Add a set"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 3))
+        app.buttons["Next"].firstMatch.tap()
+        let last = app.buttons["Save routine"].firstMatch
+        XCTAssertTrue(last.waitForExistence(timeout: 3))
+        attachScreenshot(app, name: "Save routine waits for a set")
+        last.tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 3))
+        add.tap()
+        XCTAssertTrue(app.buttons["Remove this set"].firstMatch.waitForExistence(timeout: 3))
+        waitFor(save, NSPredicate(format: "isHittable == true"), timeout: 3)
+        save.tap()
+        // The launch option reopens the builder as it closes, so look for what was saved
+        // without it.
+        Thread.sleep(forTimeInterval: 1)
+        app.terminate()
+        let again = launchApp(arguments: ["-mockDevice"])
+        defer { again.terminate() }
+        let saved = again.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 8))
     }
 
     private func schedule(from app: XCUIApplication) {

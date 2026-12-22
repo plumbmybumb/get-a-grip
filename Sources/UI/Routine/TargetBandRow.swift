@@ -32,8 +32,11 @@ struct TargetBandRow: View {
     /// The routine has a target, which a set without its own follows. "None" would then say
     /// the set runs without one.
     var followsRoutine = false
+    /// The routine's kilograms, where that is what it has: Custom starts from them.
+    var routineKilograms: ClosedRange<Double>?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// Whether the editor is open. CLOSED on every appearance, deliberately — see `header`.
     @State private var expanded = false
@@ -121,7 +124,7 @@ struct TargetBandRow: View {
                     .contentTransition(.numericText())
                     .foregroundStyle(valueTint)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 0.8)
                 Image(systemName: expanded ? "chevron.up" : "chevron.down")
                     .font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(Ink.tertiary)
@@ -424,6 +427,11 @@ struct TargetBandRow: View {
         showsCustomFields = true
         guard !hasTarget else {
             unit = storedUnit
+            return
+        }
+        if let routineKilograms {
+            unit = .kilograms
+            applyKg(routineKilograms)
             return
         }
         // **Kilograms when a percentage could not work**: "20 % of your max" for an
