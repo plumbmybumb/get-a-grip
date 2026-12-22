@@ -15,36 +15,10 @@ struct WhatsNewSheet: View {
     @State private var buttonHeight: CGFloat = 0
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text("What's new")
-                    .font(.system(.title2, weight: .bold))
-                    .foregroundStyle(Ink.primary)
-                    .accessibilityAddTraits(.isHeader)
-                row(.hand, String(localized: "Rest after both hands"),
-                    String(localized: "Left, right, then rest. Choose it when you edit a routine."))
-                row(.symbol("glyph.profile"), String(localized: "Profiles"),
-                    String(localized: "Train and test other people, each with their own history."))
-                row(.block, String(localized: "Your own exercises"),
-                    String(localized: "Wrists, biceps, anything. Tap Other… when you pick a grip."))
-                row(.pair, String(localized: "Left and right"),
-                    String(localized: "Compare your hands after a session and in the max chart."))
-                row(.symbol("glyph.export"), String(localized: "Backup"),
-                    String(localized: "Move your training to another device, from Settings."))
-                Text("The break between sets now includes the lead-in.")
-                    .font(.system(.footnote))
-                    .foregroundStyle(Ink.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Metrics.hPadding)
-            .padding(.top, 28)
-            .padding(.bottom, 8)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .background { AppBackground() }
-        .safeAreaBar(edge: .bottom, spacing: 0) {
+        // The button stands under the scroll, not over it, so no line ever passes behind it.
+        VStack(spacing: 0) {
+            ScrollView { news }
+                .scrollBounceBehavior(.basedOnSize)
             PrimaryGlassButton(title: String(localized: "Continue"), action: onClose)
                 .accessibilityIdentifier("whatsNew.continue")
                 .padding(.horizontal, Metrics.hPadding)
@@ -52,8 +26,37 @@ struct WhatsNewSheet: View {
                 .padding(.bottom, 16)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { buttonHeight = $0 }
         }
+        .background { AppBackground() }
         .presentationDetents([detent])
         .presentationSizing(.form.fitted(horizontal: false, vertical: true))
+    }
+
+    private var news: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("What's new")
+                .font(.system(.title2, weight: .bold))
+                .foregroundStyle(Ink.primary)
+                .accessibilityAddTraits(.isHeader)
+            row(.hand, String(localized: "Rest after both hands"),
+                String(localized: "Left, right, then rest. Choose it when you edit a routine."))
+            row(.symbol("glyph.profile"), String(localized: "Profiles"),
+                String(localized: "Train and test other people, each with their own history."))
+            row(.block, String(localized: "Your own exercises"),
+                String(localized: "Wrists, biceps, anything. Tap Other… when you pick a grip."))
+            row(.pair, String(localized: "Left and right"),
+                String(localized: "Compare your hands after a session and in the max chart."))
+            row(.symbol("glyph.export"), String(localized: "Backup"),
+                String(localized: "Move your training to another device, from Settings."))
+            Text("The break between sets now includes the lead-in.")
+                .font(.system(.footnote))
+                .foregroundStyle(Ink.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Metrics.hPadding)
+        .padding(.top, 28)
+        .padding(.bottom, 8)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
     }
 
     private var detent: PresentationDetent {
@@ -87,7 +90,7 @@ private struct WhatsNewMark: View {
     enum Drawing {
         /// A hand on its way back, as the rest screen draws it.
         case hand
-        /// An exercise with a name of its own: a hand with no fingers to draw.
+        /// An exercise with a name of its own.
         case block
         /// Left filled, right hollow, as in the builder's strip.
         case pair
@@ -124,8 +127,9 @@ private struct WhatsNewMark: View {
                 }
             }
         case .block:
+            let mark = HandGeometry.plainMark(finger: finger, gap: gap)
             RoundedRectangle(cornerRadius: finger / 2, style: .continuous)
-                .frame(width: finger * 4 + gap * 3, height: finger * HandGeometry.barAspect)
+                .frame(width: mark.width, height: mark.height)
         case .pair:
             HStack(spacing: gap) {
                 Capsule().frame(width: finger * 1.5, height: finger * 3)
