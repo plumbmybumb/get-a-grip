@@ -25,6 +25,8 @@ struct GripIslandPanel: View {
     var onClose: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The window's own, read outside the dark card.
+    @Environment(\.colorScheme) private var colorScheme
     @State private var shown = false
     /// Read in `onAppear`, BEFORE `shown` flips: the first body pass has no key window to
     /// ask (the window inset reads zero there), and nothing of the card is drawn until
@@ -112,7 +114,7 @@ struct GripIslandPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             name
             block(String(localized: "GRIP")) {
-                PositionChipRow(grip: $grip, alsoUsed: alsoUsed)
+                PositionChipRow(grip: $grip, alsoUsed: alsoUsed, alertScheme: colorScheme)
             }
             if !grip.position.isExercise {
                 IntValueRow(title: String(localized: "Edge"), unit: String(localized: "mm"), value: $grip.edgeMM,

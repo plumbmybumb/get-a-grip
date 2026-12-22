@@ -77,7 +77,7 @@ final class CustomExerciseUITests: XCTestCase {
         attachScreenshot(app, name: "The session's summary")
         save.tap()
 
-        app.tabBars.buttons["History"].tap()
+        app.buttons["History"].firstMatch.tap()
         let row = app.descendants(matching: .any).matching(identifier: "history.session").firstMatch
         reveal(row, in: app)
         row.tap()
@@ -107,6 +107,25 @@ final class CustomExerciseUITests: XCTestCase {
         XCTAssertTrue(chip("Biceps curl", in: app).exists, "A name typed here stays on offer")
     }
 
+    /// A long list of names in the largest text is taller than the screen: the panel scrolls,
+    /// and Done stays in reach.
+    func testDoneStaysInReachUnderManyNamesInTheLargestText() {
+        let app = launchApp(arguments: ["-mockDevice", "-seedTwoRoutines", "-seedHistory", "-previewBuilderNew",
+                                        "-builderSeedSets", "1", "-builderPage", "2", "-builderExpandSet", "1",
+                                        "-previewGripPanel", "-UIPreferredContentSizeCategoryName",
+                                        "UICTContentSizeCategoryAccessibilityXXXL"], language: "fr")
+        defer { app.terminate() }
+        for text in ["Flexion du poignet", "Extension du poignet", "Curl biceps"] {
+            name(text, then: "Enregistrer", in: app, title: "Nom de l'exercice")
+        }
+        attachScreenshot(app, name: "Grip panel in French at the largest text")
+        let done = app.buttons["Terminé"].firstMatch
+        reveal(done, in: app)
+        attachScreenshot(app, name: "Done in French at the largest text")
+        done.tap()
+        XCTAssertTrue(app.buttons["grip.other"].waitForNonExistence(timeout: 3))
+    }
+
     private func edge(in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(
             format: "label == %@ OR label BEGINSWITH %@", "Edge", "Edge,")).firstMatch
@@ -124,13 +143,15 @@ final class CustomExerciseUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["New max"].waitForExistence(timeout: 3))
     }
 
-    private func name(_ text: String, then button: String, in app: XCUIApplication) {
+    private func name(_ text: String, then button: String, in app: XCUIApplication, title: String = "Exercise name") {
         let other = app.buttons["grip.other"]
         reveal(other, in: app)
         other.tap()
-        let alert = app.alerts["Exercise name"]
+        let alert = app.alerts[title]
         XCTAssertTrue(alert.waitForExistence(timeout: 3))
-        XCTAssertFalse(alert.buttons["Save"].isEnabled, "There is no exercise without a name")
+        if button != "Cancel" {
+            XCTAssertFalse(alert.buttons[button].isEnabled, "There is no exercise without a name")
+        }
         alert.textFields.firstMatch.typeText(text)
         attachScreenshot(app, name: "Naming an exercise")
         alert.buttons[button].tap()

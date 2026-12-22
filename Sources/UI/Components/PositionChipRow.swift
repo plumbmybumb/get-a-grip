@@ -13,8 +13,12 @@ struct PositionChipRow: View {
     @Binding var grip: GripSpec
     /// Positions the routine being edited already uses. Unsaved, so no record has them yet.
     var alsoUsed: [GripPosition] = []
+    /// What the name alert is drawn in, for a row sitting on a surface darker than the window:
+    /// the alert belongs to the window, and took white text onto its own light glass.
+    var alertScheme: ColorScheme?
 
     @Environment(\.modelContext) private var context
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Read once as the row appears: nothing here moves under a finger, and a name typed here
     /// stays on offer after another chip is tried.
@@ -40,13 +44,19 @@ struct PositionChipRow: View {
             if new.position.isExercise, !old.position.isExercise { hand = old }
         }
         .onAppear { exercises = UsedExercises.positions(in: context, alsoUsed: alsoUsed) }
-        .alert("Exercise name", isPresented: $isNaming) {
-            TextField("Exercise name", text: $typed)
-                .textInputAutocapitalization(.sentences)
-            Button("Cancel", role: .cancel) {}
-            Button("Save", action: name)
-                .disabled(GripPosition.exercise(named: typed) == nil)
-        }
+        .background { alertHost }
+    }
+
+    private var alertHost: some View {
+        Color.clear
+            .alert("Exercise name", isPresented: $isNaming) {
+                TextField("Exercise name", text: $typed)
+                    .textInputAutocapitalization(.sentences)
+                Button("Cancel", role: .cancel) {}
+                Button("Save", action: name)
+                    .disabled(GripPosition.exercise(named: typed) == nil)
+            }
+            .environment(\.colorScheme, alertScheme ?? colorScheme)
     }
 
     @ViewBuilder
