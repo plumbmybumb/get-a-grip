@@ -74,8 +74,9 @@ import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.FingerGripControls
 import run.nuri.getagrip.ui.components.IntValueRow
 import run.nuri.getagrip.ui.components.cameraHandOffset
+import run.nuri.getagrip.ui.components.handleTop
+import run.nuri.getagrip.ui.components.HandleMark
 import run.nuri.getagrip.ui.components.PalmGeometry
-import run.nuri.getagrip.ui.components.PlainMark
 import run.nuri.getagrip.ui.components.PositionChipRow
 import run.nuri.getagrip.ui.components.ValueControl
 import run.nuri.getagrip.ui.l10n.tr
@@ -275,10 +276,11 @@ private fun GripPanelHand(
         val handWidth = PITCH * 3 + BAR_WIDTH
         val originX = mid - handWidth / 2
 
-        // An exercise has no fingers to choose: one block in the hand's place.
+        // An exercise has no fingers to choose: a pull handle in the hand's place, hanging from
+        // the camera as the runner's does.
         if (grip.fingers.isEmpty) {
-            PlainMark(BAR_WIDTH, PITCH - BAR_WIDTH, BASE_LENGTH, Color.White,
-                Modifier.offset(x = originX, y = FINGERS_TOP + cameraOffset))
+            HandleMark(BAR_WIDTH, PITCH - BAR_WIDTH, PalmGeometry.CAMERA_GAP.dp + BASE_LENGTH, Color.White,
+                Modifier.offset(x = originX, y = handleTop() + cameraOffset))
             return@BoxWithConstraints
         }
 
@@ -420,7 +422,7 @@ private val THUMB_TOP: Dp = FINGERS_TOP + ROW_HEIGHT + 6.dp
 /// Everything above this belongs to the hand.
 private val HAND_CLEARANCE: Dp = THUMB_TOP + 44.dp + 12.dp
 
-/// The block an exercise has instead stops where the thumb would start.
+/// The handle an exercise has instead stops where the thumb would start.
 private val MARK_CLEARANCE: Dp = THUMB_TOP + 10.dp
 
 /// A `get()`, not a stored list — same note as `FingerPips.NAMES`.

@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -49,10 +50,16 @@ import run.nuri.getagrip.ui.theme.rememberReduceMotion
  * displayCutout remains available while the status bar is hidden; statusBars does not.
  */
 @Composable
-fun cameraHandOffset(): Dp {
+fun cameraHandOffset(): Dp = PalmGeometry.additionalTopInsetDp(cutoutBottomDp()).dp
+
+/// Where an exercise's handle starts, below `cameraHandOffset`.
+@Composable
+internal fun handleTop(): Dp = PalmGeometry.handleTopDp(cutoutBottomDp()).dp
+
+@Composable
+private fun cutoutBottomDp(): Float {
     val density = LocalDensity.current
-    val cutoutBottom = WindowInsets.displayCutout.getTop(density) / density.density
-    return PalmGeometry.additionalTopInsetDp(cutoutBottom).dp
+    return WindowInsets.displayCutout.getTop(density) / density.density
 }
 
 /// Fingers clear the reported camera cutout, falling back to a centred position without one
@@ -127,6 +134,9 @@ fun PalmHand(
 
     val activeAlpha = if (isActive || newGripID != null) 1f else PalmGeometry.RESTING_ALPHA
     val hairline = if (darkTheme) Color.White.copy(alpha = PalmGeometry.HAIRLINE_ALPHA) else Color.Transparent
+    // An exercise has no fingers: a pull handle hanging from the camera, its bar ending where
+    // the fingertips would.
+    val handleTop = if (grip.fingers.isEmpty) handleTop() else null
 
     Canvas(
         modifier
@@ -139,6 +149,7 @@ fun PalmHand(
         val barWidth = PalmGeometry.BAR_WIDTH.dp.toPx()
         val pitch = PalmGeometry.PITCH.dp.toPx()
         val fingerTop = PalmGeometry.FINGER_TOP.dp.toPx()
+        val top = handleTop?.toPx() ?: fingerTop
         val strokeWidth = 1.dp.toPx()
 
         val originX = (size.width - PalmGeometry.handWidthDp().dp.toPx()) / 2f
@@ -146,14 +157,13 @@ fun PalmHand(
         val ink = lerp(Color.Black, changeColor, emphasis.value)
         // Growth uses the existing 22dp header clearance; no layout or metric moves.
         scale(scale = if (reduceMotion) 1f else maxOf(restScale, 1f + 0.25f * emphasis.value),
-            pivot = Offset(size.width / 2f, fingerTop)) {
+            pivot = Offset(size.width / 2f, top)) {
         val radius = CornerRadius(barWidth / 2f)
-        if (grip.fingers.isEmpty) {
-            // An exercise has no fingers: one block where the hand would hang.
-            val block = Size(PalmGeometry.handWidthDp().dp.toPx(), PalmGeometry.BAR_LENGTH.dp.toPx())
-            val at = Offset(originX, fingerTop)
-            drawRoundRect(ink.copy(alpha = activeAlpha), at, block, radius)
-            if (hairline != Color.Transparent) drawRoundRect(hairline, at, block, radius, Stroke(strokeWidth))
+        if (handleTop != null) {
+            val handle = PullHandle.path(Rect(Offset(originX, top),
+                Size(PalmGeometry.handWidthDp().dp.toPx(), PalmGeometry.HANDLE_HEIGHT.dp.toPx())))
+            drawPath(handle, ink.copy(alpha = activeAlpha))
+            if (hairline != Color.Transparent) drawPath(handle, hairline, style = Stroke(strokeWidth))
         } else for (slot in 0 until 4) {
             val anatomical = PalmGeometry.anatomical(slot, shown)
             val length = PalmGeometry.fingerLengthDp(anatomical).dp.toPx()
@@ -260,6 +270,12 @@ object PalmGeometry {
 
     fun additionalTopInsetDp(cutoutBottomDp: Float): Float =
         if (cutoutBottomDp <= 0f) 0f else maxOf(0f, cutoutBottomDp + CAMERA_GAP - FINGER_TOP)
+
+    /// An exercise's handle spends the clearance too: its cords start at the camera.
+    const val HANDLE_HEIGHT = CAMERA_GAP + BAR_LENGTH
+
+    fun handleTopDp(cutoutBottomDp: Float): Float =
+        (FINGER_TOP - CAMERA_GAP).let { if (cutoutBottomDp <= 0f) it else minOf(it, cutoutBottomDp) }
 
     const val THUMB_LENGTH = 38f
     const val THUMB_THICKNESS = 22f

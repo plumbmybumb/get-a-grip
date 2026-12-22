@@ -59,6 +59,7 @@ import run.nuri.getagrip.store.DeviceStore
 import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.ui.components.PalmGeometry
 import run.nuri.getagrip.ui.components.PalmHand
+import run.nuri.getagrip.ui.components.PullHandle
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.runner.RunnerLive
 import run.nuri.getagrip.ui.runner.RunnerScreenBorder
@@ -108,7 +109,7 @@ class TwoHandsRunnerTests {
         everyMoment("large-small", fontScale = 1.3f, stacked = false)
     @Test fun everyMomentPinch() = everyMoment("pinch",
         secondGrip = GripSpec(30, FingerSet.four.union(FingerSet.thumb), GripPosition.pinch))
-    /// An exercise somebody named: one plain mark a side, and as long a name as there can be.
+    /// An exercise somebody named: a pull handle a side, and as long a name as there can be.
     @Test fun everyMomentExercise() = everyMoment("exercise", firstGrip = exercise("Wrist flexion"),
         secondGrip = exercise("Biceps curl"))
     @Test @Config(qualifiers = "fr-w360dp-h640dp-xhdpi") fun everyMomentExerciseLongFrenchSmall() =
@@ -451,12 +452,36 @@ class TwoHandsRunnerTests {
         assertEquals(5, handShapes(pinch, Side.left).count { it.second })
     }
 
-    /// Something with no fingers is one plain mark a side, and it fills the same way.
-    @Test fun nothingToHoldWithIsOnePlainMark() {
-        val mark = handShapes(FingerSet(0), Side.left).single()
-        assertTrue(mark.second)
-        assertEquals(mark, handShapes(FingerSet(0), Side.right).single())
-        assertEquals(Rect(0f, 0f, PalmGeometry.handWidthDp(), PalmGeometry.BAR_LENGTH), mark.first, "the size of a hand")
+    /// Something with no fingers is a pull handle a side, in the hand's own box, and its bar is
+    /// what fills.
+    @Test fun nothingToHoldWithIsOnePullHandle() {
+        val bar = handShapes(FingerSet(0), Side.left).single()
+        assertTrue(bar.second)
+        assertEquals(bar, handShapes(FingerSet(0), Side.right).single())
+        assertEquals(PullHandle.bar(Rect(0f, 0f, PalmGeometry.handWidthDp(), PalmGeometry.BAR_LENGTH)), bar.first,
+            "the size of a hand")
+    }
+
+    /// Its bar fills from left to right in both places, and the cords keep their colour.
+    @Test fun aRestingHandlesBarFillsFromTheLeft() {
+        TwoHandsSession(firstGrip = exercise("Wrist flexion")).use { h ->
+            show(h)
+            compose.runOnIdle { h.advance(5.5, 0.0); h.pullOut(); h.advance(5.0, 0.0); h.pullOut(); h.advance(4.0, 0.0) }
+            compose.waitForIdle()
+            val early = steel()
+            compose.runOnIdle { h.advance(12.0, 0.0) }
+            compose.waitForIdle()
+            val late = steel()
+            // The bar's middle line, then the point the cords meet at.
+            val foot = early.maxOf { it.second }
+            val head = early.minOf { it.second }
+            val line = foot - (foot - head) / 5
+            fun filled(ink: List<Pair<Int, Int>>) = ink.filter { it.second == line }.map { it.first }
+            assertEquals(filled(early).min(), filled(late).min(), "from the same end")
+            assertTrue(filled(late).size > filled(early).size * 1.3, "the fill must grow: ${filled(early).size} to ${filled(late).size}")
+            assertTrue(filled(late).max() > filled(early).max(), "to the right")
+            assertEquals(early.count { it.second < head + 20 }, late.count { it.second < head + 20 }, "the cords stay")
+        }
     }
 
     private fun tr(text: String, vararg args: Any) = L10n.tr(text, *args)
