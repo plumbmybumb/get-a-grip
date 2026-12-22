@@ -64,6 +64,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -449,9 +450,10 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
 @Composable
 internal fun GripNameRow(snapshot: RunnerSnapshot, palette: GripPalette, timerOnly: Boolean) {
     val grip = snapshot.grip ?: return
-    // With both hands on screen the row is the pulling card's in every phase. They say what is
+    // Upright, both hands and the grip fill the card's width in every phase: they say what is
     // next, and a badge that wrapped the grip would move everything under it.
-    val resting = isResting(snapshot) && !snapshot.showsBothHands
+    val badged = isResting(snapshot) &&
+        (!snapshot.showsBothHands || LocalConfiguration.current.screenWidthDp >= 480)
     val fontScale = LocalDensity.current.fontScale
     // Reserve two text lines at accessibility sizes, even when this particular grip's
     // short name fits one. A rest badge or grip change must never shift the live metrics.
@@ -465,15 +467,16 @@ internal fun GripNameRow(snapshot: RunnerSnapshot, palette: GripPalette, timerOn
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (resting) RestBadge(snapshot.gripChangesNext, palette)
+        if (badged) RestBadge(snapshot.gripChangesNext, palette)
         Text(
             // The full name fits unless a badge or target chip shares the row.
             if (!timerOnly && snapshot.upcomingGrip != null) {
                 "${grip.shortName} → ${snapshot.upcomingGrip.shortName}"
-            } else if (resting || snapshot.targetBand != null) grip.shortName else grip.line,
+            } else if (badged || snapshot.targetBand != null) grip.shortName else grip.line,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium,
-            color = if (snapshot.showsBothHands && snapshot.gripChangesNext) palette.armedText else palette.inkSecondary,
+            color = if (snapshot.showsBothHands && snapshot.gripChangesNext && !badged) palette.armedText
+                else palette.inkSecondary,
             maxLines = 2,
             modifier = Modifier.weight(1f, fill = false),
         )

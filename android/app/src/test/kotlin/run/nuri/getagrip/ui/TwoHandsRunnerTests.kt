@@ -95,6 +95,8 @@ class TwoHandsRunnerTests {
     @Test @Config(qualifiers = "fr-w360dp-h640dp-xhdpi") fun everyMomentFrenchSmall() = everyMoment("french-small", dark = true)
     @Test @Config(qualifiers = "w360dp-h640dp-xhdpi") fun everyMomentSmall() = everyMoment("small")
     @Test @Config(qualifiers = "w820dp-h393dp-land-xhdpi") fun everyMomentSideways() = everyMoment("sideways")
+    @Test @Config(qualifiers = "fr-w820dp-h393dp-land-xhdpi") fun everyMomentSidewaysLarge() =
+        everyMoment("sideways-large", fontScale = 1.3f)
     @Test fun everyMomentLargest() = everyMoment("largest", fontScale = 2f)
     @Test @Config(qualifiers = "fr-w360dp-h740dp-xhdpi") fun everyMomentLargestFrench() = everyMoment("largest-french", fontScale = 2f)
     /// Between the two: text a step or two up, where the card keeps its place, then a window too
@@ -198,6 +200,9 @@ class TwoHandsRunnerTests {
             moment("08-paused", "PAUSED", "Left hand next", "2/2")
             compose.runOnIdle { h.session.send(RunnerEvent.Resume); h.advance(15.0, 0.0); h.finishSet(); h.advance(19.0, 0.0) }
             moment("09-set-break", "SET BREAK", "Left hand next", "1/2")
+            // Beside the word there is width for the badge only on its side.
+            if (!stacked) compose.onAllNodes(hasText(tr("New grip"), ignoreCase = true), useUnmergedTree = true)
+                .assertCountEquals(if (name.startsWith("sideways")) 1 else 0)
             compose.runOnIdle { h.advance(38.0, 0.0) }
             moment("10-get-ready-after-break", "GET READY", "Left hand next", "1/2")
             compose.runOnIdle { h.advance(6.0, 0.0); h.advance(5.0, 9.0) }
