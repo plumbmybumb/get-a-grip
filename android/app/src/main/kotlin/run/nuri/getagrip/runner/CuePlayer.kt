@@ -12,7 +12,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.os.VibratorManager
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import java.util.concurrent.ConcurrentHashMap
@@ -98,7 +97,7 @@ class CuePlayer(
     private val audio = CueAudioQueue(
         dispatcher = dispatcher,
         // Sound off (or a level of zero): no tone is written and no track is ever opened, so
-        // nothing of ours sits on the media stream. Haptics are separate calls and unaffected.
+        // nothing of ours sits on the media stream. Haptics have a switch of their own.
         enabled = { level() > 0f },
         // The level scales a COPY: the cached render stays the full-level figure.
         render = { tone ->
@@ -115,12 +114,8 @@ class CuePlayer(
         ),
     )
 
-    /// Null on a device with no vibrator; haptics short-circuit rather than log or throw
-    /// (the normal emulator state).
-    private val vibrator: Vibrator? = runCatching {
-        val manager = appContext.getSystemService(VibratorManager::class.java)
-        manager?.defaultVibrator?.takeIf { it.hasVibrator() }
-    }.getOrNull()
+    /// Null on a device with no vibrator; haptics short-circuit rather than log or throw.
+    private val vibrator: Vibrator? = SessionVibration.motor(appContext)
 
     // MARK: - Lifecycle
 
@@ -320,7 +315,8 @@ class CuePlayer(
     }
 
     private fun haptic(kind: CueHaptic) {
-        if (!isRunning) return
+        // Settings' Vibration switch, read per cue. Off asks nothing of the motor.
+        if (!isRunning || !SessionVibration.enabled) return
         val device = vibrator ?: return
         runCatching { device.vibrate(kind.effect(hapticRange)) }
     }

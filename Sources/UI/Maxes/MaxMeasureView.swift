@@ -76,7 +76,7 @@ struct MaxMeasureView: View {
                 }
             }
         }
-        .sensoryFeedback(.success, trigger: session.newBestTick)
+        .sessionFeedback(.success, trigger: session.newBestTick)
         .sensoryFeedback(.selection, trigger: selectionTick)
         .onAppear { begin() }
         .onChange(of: device.state.isConnected) { _, connected in

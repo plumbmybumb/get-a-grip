@@ -110,6 +110,7 @@ import run.nuri.getagrip.engine.MaxSource
 import run.nuri.getagrip.engine.MaxTable
 import run.nuri.getagrip.engine.Side
 import run.nuri.getagrip.runner.KeepScreenOn
+import run.nuri.getagrip.runner.SessionVibration
 import run.nuri.getagrip.store.DeviceStore
 import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.store.LocalPersonSettings
@@ -180,7 +181,9 @@ fun CriticalForceTestScreen(request: CriticalForceTestRequest, onClose: () -> Un
         if (!device.state.isConnected) return
         request.start(device)
         // Only for a Start that went through: a refusal under load says why in the dock.
-        if (request.stage == CriticalForceStage.Testing) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (request.stage == CriticalForceStage.Testing && SessionVibration.enabled) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
     }
 
     fun save() {

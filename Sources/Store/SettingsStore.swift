@@ -51,9 +51,9 @@ final class SettingsStore {
         didSet { store.set(reviewRequested, forKey: "reviewRequested") }
     }
 
-    /// Whether the cue tones play at all on THIS device. Off leaves every haptic in place:
-    /// the setting is about the speaker, not about being told. Device-local like
-    /// `remindsOnThisDevice`, because it describes this phone's speaker, not a routine.
+    /// Whether the cue tones play at all on THIS device. Off leaves every vibration in place:
+    /// that is `sessionVibrationEnabled`. Device-local like `remindsOnThisDevice`, because it
+    /// describes this phone's speaker, not a routine.
     var cueSoundEnabled: Bool {
         didSet { store.set(cueSoundEnabled, forKey: CueSoundLevel.enabledKey) }
     }
@@ -63,6 +63,12 @@ final class SettingsStore {
     /// climber is watching; this level moves the cues alone.
     var cueVolume: Double {
         didSet { store.set(cueVolume, forKey: CueSoundLevel.volumeKey) }
+    }
+
+    /// Whether a session vibrates on THIS device: a workout, a max test, a critical force
+    /// test. A button still answers its own tap. See `SessionVibration`.
+    var sessionVibrationEnabled: Bool {
+        didSet { store.set(sessionVibrationEnabled, forKey: SessionVibration.enabledKey) }
     }
 
     /// `remindersDefault` is what an untouched device does — see `remindsOnThisDevice`.
@@ -81,6 +87,7 @@ final class SettingsStore {
         let level = CueSoundLevel.read(from: s)
         cueSoundEnabled = level.enabled
         cueVolume = level.volume
+        sessionVibrationEnabled = SessionVibration.isOn(in: s)
     }
 }
 

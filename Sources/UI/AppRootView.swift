@@ -136,7 +136,13 @@ struct AppRootView: View {
     }
 
     private var isAnythingPresented: Bool {
-        profiles.isExporting || UIApplication.shared.connectedScenes
+        profiles.isExporting || UIApplication.shared.isPresentingAnything
+    }
+}
+
+extension UIApplication {
+    var isPresentingAnything: Bool {
+        connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
             .contains { $0.rootViewController?.isPresentingAnything == true }
