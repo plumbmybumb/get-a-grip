@@ -190,9 +190,6 @@ struct WhatsNewPrompt: ViewModifier {
     private var isSomethingFirst: Bool {
         reminderTaps?.isPending == true
             || templates.pendingImport != nil || templates.pendingImportError != nil
-            || UIApplication.shared.connectedScenes
-                .compactMap { $0 as? UIWindowScene }
-                .flatMap(\.windows)
-                .contains { $0.rootViewController?.isPresentingAnything == true }
+            || UIApplication.shared.isPresentingAnything
     }
 }

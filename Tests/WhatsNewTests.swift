@@ -162,8 +162,8 @@ final class WhatsNewTests: XCTestCase {
         let settings = SettingsStore(defaults: defaults)
         let home = root.appending(path: "yours")
         let own = Profile.own(container: try ProfileStorage.openExtra(in: home), storageMode: .localOnly,
-                              clock: clock, settings: settings, personal: PersonalSettings(defaults: defaults),
-                              reminders: ReminderRecorder().planner,
+                              iCloud: ICloudArrival(defaults: defaults), clock: clock, settings: settings,
+                              personal: PersonalSettings(defaults: defaults), reminders: ReminderRecorder().planner,
                               unsavedSessions: UnsavedSessionDraftStore(directory: home.appending(path: "unsaved")))
         return Profiles(own: own, folders: ProfileFolders(root: root.appending(path: "Profiles")),
                         clock: clock, settings: settings)

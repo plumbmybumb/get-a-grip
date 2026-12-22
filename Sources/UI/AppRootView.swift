@@ -136,14 +136,20 @@ struct AppRootView: View {
     }
 
     private var isAnythingPresented: Bool {
-        profiles.isExporting || UIApplication.shared.connectedScenes
+        profiles.isExporting || UIApplication.shared.isPresentingAnything
+    }
+}
+
+extension UIApplication {
+    var isPresentingAnything: Bool {
+        connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
             .contains { $0.rootViewController?.isPresentingAnything == true }
     }
 }
 
-extension UIViewController {
+private extension UIViewController {
     /// Itself or anything inside it: a presentation usually climbs to the root, but one made
     /// in its own context stays where it was asked for.
     var isPresentingAnything: Bool {
