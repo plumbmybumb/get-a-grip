@@ -164,7 +164,8 @@ internal val Context.settingsDataStore: DataStore<Preferences> by preferencesDat
 /// **Fire-and-forget, but IN ORDER.** Separate `launch`es on the IO pool let an older write
 /// land last: a draft stash came back after Save cleared it, and a replan's reminder-id
 /// list (what the NEXT replan cancels from) was overwritten by its predecessor. All writes
-/// go through ONE `SerialWriteLane`; `setProfileList` alone is awaited.
+/// go through ONE `SerialWriteLane`; only `setProfileList` and `setWhatsNewShownNow` are
+/// awaited.
 @Stable
 class SettingsStore(
     context: Context,
@@ -191,6 +192,7 @@ class SettingsStore(
         /// See `SessionVibration`.
         val sessionVibrationEnabledKey = booleanPreferencesKey("sessionVibrationEnabled")
         val profileListKey = stringPreferencesKey("profiles")
+        val whatsNewShownKey = intPreferencesKey("whatsNew.shown")
     }
 
     /// One blocking read for every key, rather than one per accessor on the same file.
@@ -263,6 +265,7 @@ class SettingsStore(
     private var denied: Boolean by mutableStateOf(loaded[deniedNotificationsKey] ?: false)
     private var frezIntro: Boolean by mutableStateOf(loaded[frezIntroSeenKey] ?: false)
     private var reviewAsked: Boolean = loaded[reviewRequestedKey] ?: false
+    private var newsShown: Int? = loaded[whatsNewShownKey]
     private var scheduled: Set<String> by mutableStateOf(
         loaded[scheduledRemindersKey]?.split('\n')?.filter { it.isNotEmpty() }?.toSet()
             ?: emptySet()
@@ -292,6 +295,9 @@ class SettingsStore(
     /// `ReviewRequestPolicy`.
     val reviewRequested: Boolean get() = reviewAsked
 
+    /// The number of the last news shown on this device, null until one is — see `WhatsNew`.
+    val whatsNewShown: Int? get() = newsShown
+
     override val scheduledReminderIdentifiers: Set<String> get() = scheduled
 
     override val trainingDayRepairVersion: Int get() = repairVersion
@@ -312,7 +318,7 @@ class SettingsStore(
     var profileList: ProfileList by mutableStateOf(ProfileList.fromText(loaded[profileListKey]))
         private set
 
-    /// **Awaited, unlike every other write here, and false when it did not land**: a person
+    /// **Awaited, unlike almost every write here, and false when it did not land**: a person
     /// is only gone once the mark that deletes them is on disk, so the cache follows the file
     /// rather than leading it. `forgetting` removes those people's own values in the same
     /// write.
@@ -359,6 +365,18 @@ class SettingsStore(
     fun setReviewRequested(value: Boolean) {
         reviewAsked = value
         write { it[reviewRequestedKey] = value }
+    }
+
+    fun setWhatsNewShown(value: Int) {
+        newsShown = value
+        write { it[whatsNewShownKey] = value }
+    }
+
+    /// The same, on disk when it returns: once, on the first launch of a new install. One small
+    /// write, blocking like the read above.
+    fun setWhatsNewShownNow(value: Int) {
+        newsShown = value
+        runBlocking { runCatching { dataStore.edit { it[whatsNewShownKey] = value } } }
     }
 
     override fun setScheduledReminderIdentifiers(value: Set<String>) {

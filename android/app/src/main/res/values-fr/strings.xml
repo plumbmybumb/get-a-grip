@@ -308,6 +308,7 @@
     <string name="s_back_2">Arrière 2</string>
     <string name="s_back_3">Arrière 3</string>
     <string name="s_back_to_the_usual_values">Revenir aux valeurs habituelles</string>
+    <string name="s_backup">Sauvegarde</string>
     <string name="s_backup_from">Sauvegarde du %s</string>
     <string name="s_backup_of">Sauvegarde de %s</string>
     <string name="s_battery">Batterie</string>
@@ -364,6 +365,7 @@
     <string name="s_collapsed">Réduit</string>
     <string name="s_column_names_and_the_data_guide_are_in_english">Les noms de colonnes et le guide des données sont en anglais.</string>
     <string name="s_comfortable">Confortable</string>
+    <string name="s_compare_your_hands_after_a_session_and_in_the_max_chart">Compare tes mains après une séance et dans le graphique des max.</string>
     <string name="s_connect">Connecter</string>
     <string name="s_connect_a_gauge_and_pull_to_see_the_force">Connecte un capteur et tire pour voir la force.</string>
     <string name="s_connect_and_start">Connecter et commencer</string>
@@ -380,6 +382,7 @@
     <string name="s_connecting_fd3e79">Connexion…</string>
     <string name="s_connection_attempts_exhausted">Tentatives de connexion épuisées</string>
     <string name="s_connection_timed_out">Délai de connexion dépassé</string>
+    <string name="s_continue">Continuer</string>
     <string name="s_control_point_is_not_writable">Le point de contrôle n\'est pas inscriptible</string>
     <string name="s_copied">Copié</string>
     <string name="s_copy">Copier</string>
@@ -644,6 +647,7 @@
     <string name="s_lead_in_before_each_set_d6ca0a">Décompte avant chaque série</string>
     <string name="s_leave_them_as_they_are">Les laisser telles quelles</string>
     <string name="s_left_8ae1c3">Gauche</string>
+    <string name="s_left_and_right">Gauche et droite</string>
     <string name="s_left_first">Gauche d’abord</string>
     <string name="s_left_hand">Main gauche</string>
     <string name="s_left_hand_first_then_right_in_each_set">Main gauche d\'abord, puis droite, dans chaque série.</string>
@@ -651,6 +655,7 @@
     <string name="s_left_next">Gauche ensuite</string>
     <string name="s_left_right_left_right">Gauche, droite, gauche, droite — %s</string>
     <string name="s_left_right_then_rest">Gauche, droite, puis repos.</string>
+    <string name="s_left_right_then_rest_choose_it_when_you_edit_a_routine">Gauche, droite, puis repos. À choisir en modifiant une routine.</string>
     <string name="s_let_go_f2de3c">Relâche</string>
     <string name="s_let_go_of_the_edge_first">Lâche d’abord la prise.</string>
     <string name="s_let_go_when_you_are_ready_to_finish">Relâchez lorsque vous souhaitez terminer.</string>
@@ -716,6 +721,7 @@
     <string name="s_move_to_left_hand">Passer à la main gauche</string>
     <string name="s_move_to_right_hand">Passer à la main droite</string>
     <string name="s_move_up">Monter</string>
+    <string name="s_move_your_training_to_another_device_from_settings">Emporte ton entraînement sur un autre appareil, depuis Réglages.</string>
     <string name="s_my_routine">Ma routine</string>
     <string name="s_no_maxes_yet_1e8f10">AUCUN MAX POUR L\'INSTANT</string>
     <string name="s_nsbluetoothalwaysusagedescription">Get a Grip utilise le Bluetooth pour se connecter à ton capteur de force et mesurer tes tirages.</string>
@@ -1113,6 +1119,7 @@
     <string name="s_testing_day_today_plus_lld_hang_sessions">Jour de test aujourd\'hui, plus %d séances de poutre</string>
     <string name="s_testing_day_today_plus_a_hang_session">Jour de test aujourd\'hui, plus une séance de poutre</string>
     <string name="s_thank_you">Thank you,</string>
+    <string name="s_the_break_between_sets_now_includes_the_lead_in">La pause entre séries inclut maintenant le décompte.</string>
     <string name="s_the_camera_isn_t_available_try_again_later_or_open_the_r">L\'appareil photo n\'est pas disponible. Réessaie plus tard, ou ouvre le lien de la routine.</string>
     <string name="s_the_clock">Le chrono</string>
     <string name="s_the_clock_never_waits">Le chrono n’attend jamais</string>
@@ -1161,6 +1168,7 @@
     <string name="s_today_so_far_lld_of_lld">Aujourd\'hui : %1$d sur %2$d %3$s</string>
     <string name="s_too_many_gaps_in_the_gauge_s_readings_to_give_a_result_k">Trop de trous dans les mesures du capteur pour donner un résultat. Garde le téléphone plus près la prochaine fois.</string>
     <string name="s_too_short_held_of_lld_s">Trop court · tenu %1$s s sur %2$d</string>
+    <string name="s_train_and_test_other_people_each_with_their_own_history">Entraîne et teste d\'autres personnes, chacune avec son historique.</string>
     <string name="s_trained_on_lld_of_lld_tracked_days_lld_of_them_fully">Entraînement sur %1$d des %2$d jours suivis, dont %3$d complets.</string>
     <string name="s_try_again">Réessayer</string>
     <string name="s_twice_a_day">Deux fois par jour</string>
@@ -1202,6 +1210,7 @@
     <string name="s_what_are_you_measuring">Que mesures-tu ?</string>
     <string name="s_what_it_measures">Ce qu’il mesure</string>
     <string name="s_what_you_can_pull_on_each_grip">Ce que tu peux tirer sur chaque prise</string>
+    <string name="s_what_s_new">Nouveautés</string>
     <string name="s_when_the_ai_has_written_the_code_block_copy_it_and_paste">Quand l\'IA a écrit le bloc de code, copie-le et colle-le ici. Tu verras la routine avant qu\'elle soit enregistrée.</string>
     <string name="s_whenever">Libre</string>
     <string name="s_whenever_you_re_fresh">Quand tu es frais</string>
@@ -1212,6 +1221,7 @@
     <string name="s_workouts_lld_pulls_lld_maxes_lld">Séances : %1$d · Tirages : %2$d · Max : %3$d</string>
     <string name="s_workouts_lld_pulls_lld_maxes_lld_critical_force_tests_ll">Séances : %1$d · Tirages : %2$d · Max : %3$d · Tests de force critique : %4$d</string>
     <string name="s_wrecked">Explosé</string>
+    <string name="s_wrists_biceps_anything_tap_other_when_you_pick_a_grip">Poignets, biceps, ce que tu veux. Touche Autre… en choisissant une prise.</string>
     <string name="s_write_failed_twice_for">Échec d\'écriture à deux reprises pour %1$s : %2$s</string>
     <string name="s_your_max_on_this_grip">TON MAX SUR CETTE PRISE</string>
     <string name="s_your_maxes">TES MAX</string>
@@ -1229,6 +1239,7 @@
     <string name="s_your_hardest_single_reading">Ta lecture la plus haute.</string>
     <string name="s_your_max_on_each_grip">Ton max sur chaque prise</string>
     <string name="s_your_numbers">Tes chiffres</string>
+    <string name="s_your_own_exercises">Tes propres exercices</string>
     <string name="s_your_percent_targets_follow_whatever_you_save_here">Tes cibles en pourcentage suivent ce que tu enregistres ici.</string>
     <string name="s_your_routine_5e7844">Ta routine</string>
     <string name="s_your_routines_and_sessions_stay_on_this_device_and_in_yo">Tes routines et tes séances restent sur cet appareil et dans ton iCloud privé. Personne d\'autre ne peut les lire — nous non plus.</string>

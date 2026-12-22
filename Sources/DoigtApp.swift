@@ -16,6 +16,7 @@ struct DoigtApp: App {
     /// Holds the databases open: yours for the whole run, whoever is on screen.
     @State private var profiles: Profiles
     @State private var device = DeviceStore()
+    @State private var whatsNew: WhatsNew
     #if DEBUG
     @State private var showSummaryPreview = ProcessInfo.processInfo.arguments.contains("-previewSummary")
     #endif
@@ -28,7 +29,9 @@ struct DoigtApp: App {
         #else
         let iCloud = ICloudArrival()
         #endif
-        let (container, mode) = ProfileStorage.openOwn()
+        let configurations = ProfileStorage.ownConfigurations()
+        let whatsNew = WhatsNew(hadDatabase: { ProfileStorage.exists(configurations) })
+        let (container, mode) = ProfileStorage.openOwn(configurations)
         let clock = DayClock()
         // An iPad is the second device, not the one in the pocket at 19:30 — it stays
         // quiet until Settings says otherwise. The one idiom read in the app, and it only
@@ -56,11 +59,13 @@ struct DoigtApp: App {
         #if DEBUG
         DebugProfiles.saveOnSwitch(profiles)
         DebugProfiles.leaveUnsaved(profiles)
+        whatsNew.follow(.processInfo)
         #endif
 
         _clock = State(initialValue: clock)
         _settings = State(initialValue: settings)
         _profiles = State(initialValue: profiles)
+        _whatsNew = State(initialValue: whatsNew)
     }
 
     var body: some Scene {
@@ -104,6 +109,7 @@ struct DoigtApp: App {
                 .environment(profiles)
                 .environment(device)
                 .environment(appDelegate.reminderTaps)
+                .environment(whatsNew)
                 // History-scaling work waits for the first frame — see
                 // `TemplateStore.runLaunchMaintenance`. Nothing in `init` above may
                 // grow with the number of sessions ever logged.

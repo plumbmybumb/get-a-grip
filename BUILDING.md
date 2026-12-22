@@ -97,6 +97,7 @@ because `simctl` cannot tap; pair them with the seeding above.
 | `-previewGripPanel` | Opens the first set's grip panel, the one control on that screen a screenshot cannot reach | iOS |
 | `-startFirstRoutine` | The "Connect and start" tap on Today — with `-mockDevice`, a whole measured session through the real store and runner | iOS |
 | `-tab N` | Preselects a tab | iOS |
+| `-whatsNew` | Shows the news of this release, which any `-seed`, `-preview` or `-mock` argument otherwise keeps away. Android: `--ez whatsNew true` | iOS, Android |
 | `-previewWeightLb` | Starts in pounds | iOS |
 | `-previewWatchRunner` | Opens the first routine's session on launch | watch |
 | `-previewWatchTimerOnly` | With the above, on the clock alone | watch |
