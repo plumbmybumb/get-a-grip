@@ -352,6 +352,49 @@ class BackupScreenTests {
         assertEquals(emptyList(), workouts(application.profiles.own))
     }
 
+    /// Closed, and confirmed while it is still sliding away: closed is what counts. Writing now
+    /// would happen with nothing on screen to say so.
+    @Test fun aSheetOnItsWayOutCannotBeConfirmed() {
+        launch()
+        val leaving = listOf<() -> Unit>(
+            { compose.onNodeWithContentDescription("Close sheet").performClick() },
+            { compose.runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() } },
+        )
+        for (leave in leaving) {
+            open(sample)
+            val backup = assertNotNull(importing())
+            compose.mainClock.autoAdvance = false
+            leave()
+            compose.mainClock.advanceTimeBy(64)
+            assertEquals(backup, importing(), "still on its way")
+            button("Import into Me").performSemanticsAction(SemanticsActions.OnClick)
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertEquals(BackupImport.Step.Ready, backup.step)
+            assertNull(importing())
+            compose.onNode(isDialog()).assertDoesNotExist()
+        }
+        assertEquals(emptyList(), workouts(application.profiles.own))
+    }
+
+    /// The system's screen is up for as long as somebody looks for a file, and the phone can
+    /// turn under it.
+    @Test fun aFilePickedAfterTheScreenTurnedStillArrives() {
+        launch()
+        val asked = ask("backup.import")
+        compose.runOnUiThread { controller.recreate() }
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            Activity::class.java.getDeclaredMethod("onActivityResult", Int::class.java, Int::class.java, Intent::class.java)
+                .apply { isAccessible = true }
+                .invoke(controller.get(), asked.requestCode, Activity.RESULT_OK, Intent().setData(picked("backup.jsonl", sample)))
+        }
+        settle { importing()?.step == BackupImport.Step.Ready }
+        tap("Import into Me")
+        settle { importing()?.step is BackupImport.Step.Done }
+        assertEquals(2, workouts(application.profiles.own).size)
+    }
+
     // MARK: - What it looks like
 
     @Test fun itFitsInLight() = everyScreen("light", "Settings", "Import into %s", "Cancel")

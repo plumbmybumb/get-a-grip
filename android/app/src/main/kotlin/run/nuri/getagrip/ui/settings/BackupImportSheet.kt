@@ -91,7 +91,10 @@ internal fun BackupImportSheet(backup: BackupImport, onClose: () -> Unit) {
             when (step) {
                 Step.Reading, Step.Ready, Step.Writing -> {
                     if (step == Step.Ready) {
-                        PrimaryButton(tr("Import into %s", backup.receiver), onClick = backup::confirm)
+                        PrimaryButton(tr("Import into %s", backup.receiver), onClick = {
+                            // Not from a sheet already on its way out: it would write unseen.
+                            if (sheetState.targetValue != SheetValue.Hidden) backup.confirm()
+                        })
                     } else if (step == Step.Writing) {
                         Waiting()
                     }
