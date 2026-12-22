@@ -41,7 +41,12 @@ struct CriticalForceTestView: View {
     @State private var openTop: CGFloat = 0
 
     init(grip: GripSpec, hands: CriticalForceHands = .oneAtATime(first: .left)) {
-        _visit = State(initialValue: CriticalForceVisit(grip: grip, hands: hands))
+        self.init(visit: CriticalForceVisit(grip: grip, hands: hands))
+    }
+
+    /// A visit already made, for a test that drives one behind the real screen.
+    init(visit: CriticalForceVisit) {
+        _visit = State(initialValue: visit)
     }
 
     private var stage: CriticalForceStage { visit.stage }
@@ -66,7 +71,7 @@ struct CriticalForceTestView: View {
         // The field under everything, edge to edge: a cover's own backdrop is white.
         .background { AppBackground() }
         .interactiveDismissDisabled(stage == .testing)
-        .sensoryFeedback(.impact(weight: .medium, intensity: 0.7), trigger: visit.armings)
+        .sessionFeedback(.impact(weight: .medium, intensity: 0.7), trigger: visit.armings)
         .sensoryFeedback(.success, trigger: savedTick)
         .keepsScreenAwake()
         .onAppear {

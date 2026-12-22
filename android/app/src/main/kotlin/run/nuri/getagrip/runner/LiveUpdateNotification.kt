@@ -182,6 +182,8 @@ object LiveUpdateNotification {
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(content.title)
             .setContentText(content.text)
+            // Opened, the card says all of it: the load comes last, and a long name cut it off.
+            .setStyle(NotificationCompat.BigTextStyle().bigText(content.text))
             .setSubText(content.subText)
             .setContentIntent(openSession(context))
             .setOngoing(true)
