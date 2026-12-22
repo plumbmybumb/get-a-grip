@@ -8,6 +8,7 @@ import run.nuri.getagrip.RecordingProgressorClient
 import run.nuri.getagrip.ble.PacketBoundary
 import run.nuri.getagrip.ble.ProgressorConnectionState
 import run.nuri.getagrip.ble.StreamStartCause
+import run.nuri.getagrip.data.SessionTemplateEntity
 import run.nuri.getagrip.data.WorkoutLogEntity
 import run.nuri.getagrip.engine.AnalysisExport
 import run.nuri.getagrip.engine.BackgroundPausePolicy
@@ -22,10 +23,14 @@ import run.nuri.getagrip.engine.PlanMath
 import run.nuri.getagrip.engine.ProgressorEvent
 import run.nuri.getagrip.engine.RepInSet
 import run.nuri.getagrip.engine.RepOutcome
+import run.nuri.getagrip.engine.RoutineDraft
+import run.nuri.getagrip.engine.RoutineShare
+import run.nuri.getagrip.engine.RoutineSummary
 import run.nuri.getagrip.engine.RunnerCue
 import run.nuri.getagrip.engine.RunnerEvent
 import run.nuri.getagrip.engine.RunnerPhase
 import run.nuri.getagrip.engine.SessionPlan
+import run.nuri.getagrip.engine.SessionRunner
 import run.nuri.getagrip.engine.SetPlan
 import run.nuri.getagrip.engine.Side
 import run.nuri.getagrip.engine.TargetBandGate
@@ -36,6 +41,7 @@ import run.nuri.getagrip.store.DeviceStore
 import run.nuri.getagrip.ui.history.SessionDetailContent
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -166,6 +172,14 @@ class WholeSessionTests {
 
         /// Back on a fresh device clock, as the Progressor comes back.
         fun restoreLink() { micros = 40_000; client.setState(ProgressorConnectionState.Connected); note() }
+
+        /// Zero, as the button does it. A Progressor that takes it starts its clock again.
+        fun zero() {
+            val sent = client.commands.size
+            session.tare()
+            if (client.commands.size > sent) micros = 40_000
+            note()
+        }
 
         fun act(event: RunnerEvent) {
             if (event == RunnerEvent.SkipRep || event == RunnerEvent.SkipSet) skippedAt += beats.size
@@ -524,6 +538,44 @@ class WholeSessionTests {
         }
     }
 
+    /// Any routine at all, on whole seconds: what its card, the builder's title, the overview and
+    /// a phone it is shared with say it takes is when it ends.
+    @Test fun everyRoutineTakesTheTimeItSaysItTakes() {
+        val random = Random(20_261_222)
+        repeat(400) {
+            val plan = SessionPlan(
+                name = "Whole session", handMode = HandMode.entries.random(random),
+                startingHand = if (random.nextBoolean()) Side.left else Side.right,
+                holdSeconds = random.nextInt(3, 13), restSeconds = listOf(0, 3, 5, 6, 20).random(random),
+                setBreakSeconds = listOf(0, 4, 30, 60).random(random), leadInSeconds = listOf(0, 3, 5, 10).random(random),
+                waitForReleaseBeforeRest = random.nextBoolean(),
+                sets = List(random.nextInt(1, 5)) {
+                    SetPlan(repsPerSide = random.nextInt(0, 7), holdSeconds = if (random.nextBoolean()) 7 else null,
+                        restSeconds = if (random.nextBoolean()) 9 else null)
+                },
+            )
+            if (PlanMath.totalReps(plan) == 0) return@repeat
+            val runner = SessionRunner(plan, timerOnly = true)
+            runner.handle(RunnerEvent.Start, 0.0)
+            var second = 0
+            while (!runner.isFinished && second < 10_000) {
+                second += 1
+                runner.handle(RunnerEvent.Tick, second.toDouble())
+            }
+            val draft = RoutineDraft.blank().copy(plan = plan)
+            val shared = RoutineShare.draft(assertNotNull(RoutineShare.url(draft)))
+            val card = RoutineSummary.previewing(draft)
+            assertEquals(second, card.estimatedSeconds, "$plan")
+            assertEquals(second, RoutineSummary.previewing(shared).estimatedSeconds)
+            assertEquals(second, SessionTemplateEntity.from(draft, sortIndex = 0).estimatedSeconds)
+            assertEquals(card.totalReps, runner.results.size)
+            assertTrue(card.metaLine.endsWith(PlanMath.approxMinutes(second)), card.metaLine)
+            // Set by set, as a row and the overview say it, with the breaks between them.
+            val live = plan.executable
+            assertEquals(second, live.sets.sumOf { PlanMath.setSeconds(it, live) } + (live.sets.size - 1) * PlanMath.breakRest(live))
+        }
+    }
+
     /// Without a gauge every gap is exact, so a hand's fill is a straight line from the end of
     /// its pull to the start of its next one, and empty after its last.
     @Test fun aHandFillsInAStraightLineToItsNextPull() {
@@ -597,6 +649,10 @@ class WholeSessionTests {
             "lost, pause, back, resume" to listOf(lose, pause, back, resume),
             "lost, pause, resume, back" to listOf(lose, pause, resume, back),
             "out of the app and back" to listOf<(Climber) -> Unit>({ it.leaveTheApp() }, { it.comeBack() }),
+            "zeroed" to listOf<(Climber) -> Unit>({ it.zero() }),
+            "pause, zeroed, resume" to listOf(pause, { it.zero() }, resume),
+            "the phone's clock put back an hour, then right" to listOf<(Climber) -> Unit>(
+                { it.clock.wall -= 3_600 }, { it.clock.wall += 3_600 }),
         )
         for (mode in listOf(HandMode.alternateRounds, HandMode.alternateEachRep)) for ((place, reached) in places) {
             if (mode != HandMode.alternateRounds && place == "switch") continue

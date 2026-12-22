@@ -154,6 +154,14 @@ final class WholeSessionTests: XCTestCase {
             note()
         }
 
+        /// Zero, as the button does it. A Progressor that takes it starts its clock again.
+        func zero() {
+            let sent = client.commands.count
+            session.tare()
+            if client.commands.count > sent { micros = 40_000 }
+            note()
+        }
+
         func act(_ event: RunnerEvent) {
             if event == .skipRep || event == .skipSet { skippedAt.insert(beats.count) }
             session.send(event)
@@ -584,6 +592,50 @@ final class WholeSessionTests: XCTestCase {
         }
     }
 
+    /// Any routine at all, on whole seconds: what its card, the builder's title, the overview and
+    /// a phone it is shared with say it takes is when it ends.
+    func testEveryRoutineTakesTheTimeItSaysItTakes() throws {
+        let store = try World().store
+        var random = MaxChartDaysTests.Seeded(state: 20_261_222)
+        for _ in 0..<400 {
+            var plan = SessionPlan()
+            plan.name = "Whole session"
+            plan.handMode = HandMode.allCases.randomElement(using: &random)!
+            plan.startingHand = Bool.random(using: &random) ? .left : .right
+            plan.holdSeconds = .random(in: 3...12, using: &random)
+            plan.restSeconds = [0, 3, 5, 6, 20].randomElement(using: &random)!
+            plan.setBreakSeconds = [0, 4, 30, 60].randomElement(using: &random)!
+            plan.leadInSeconds = [0, 3, 5, 10].randomElement(using: &random)!
+            plan.waitForReleaseBeforeRest = .random(using: &random)
+            plan.sets = (0..<Int.random(in: 1...4, using: &random)).map { _ in
+                SetPlan(repsPerSide: .random(in: 0...6, using: &random), holdSeconds: Bool.random(using: &random) ? 7 : nil,
+                        restSeconds: Bool.random(using: &random) ? 9 : nil)
+            }
+            guard PlanMath.totalReps(plan) > 0 else { continue }
+            var runner = SessionRunner(plan: plan, timerOnly: true)
+            runner.handle(.start, at: 0)
+            var second = 0
+            while !runner.isFinished, second < 10_000 {
+                second += 1
+                runner.handle(.tick, at: Double(second))
+            }
+            var draft = RoutineDraft.blank(named: plan.name)
+            draft.plan = plan
+            let shared = try RoutineShare.draft(from: XCTUnwrap(RoutineShare.url(for: draft)))
+            let card = store.summary(for: SessionTemplate(draft: draft, sortIndex: 0))
+            XCTAssertEqual(card.estimatedSeconds, second, "\(plan)")
+            XCTAssertEqual(RoutineSummary(previewing: draft).estimatedSeconds, second)
+            XCTAssertEqual(RoutineSummary(previewing: shared).estimatedSeconds, second)
+            XCTAssertEqual(card.totalReps, runner.results.count)
+            XCTAssertTrue(card.metaLine.hasSuffix(PlanMath.approxMinutes(second)), card.metaLine)
+            XCTAssertTrue(PlanMath.subtitleLine(plan).hasPrefix(PlanMath.approxMinutes(second)))
+            // Set by set, as a row says it, with the breaks between them.
+            let live = plan.executable
+            XCTAssertEqual(live.sets.reduce(0) { $0 + PlanMath.setSeconds($1, in: live) }
+                           + (live.sets.count - 1) * PlanMath.breakRest(live), second)
+        }
+    }
+
     /// Without a gauge every gap is exact, so a hand's fill is a straight line from the end of
     /// its pull to the start of its next one, and empty after its last.
     func testAHandFillsInAStraightLineToItsNextPull() async throws {
@@ -664,6 +716,8 @@ final class WholeSessionTests: XCTestCase {
             ("lost, pause, back, resume", [{ $0.dropLink() }, { $0.act(.pause) }, { $0.restoreLink() }, { $0.act(.resume) }]),
             ("lost, pause, resume, back", [{ $0.dropLink() }, { $0.act(.pause) }, { $0.act(.resume) }, { $0.restoreLink() }]),
             ("out of the app and back", [{ $0.leaveTheApp() }, { $0.comeBack() }]),
+            ("zeroed", [{ $0.zero() }]),
+            ("pause, zeroed, resume", [{ $0.act(.pause) }, { $0.zero() }, { $0.act(.resume) }]),
         ]
         for mode in [HandMode.alternateRounds, .alternateEachRep] {
             for place in Self.places where mode == .alternateRounds || place.name != "switch" {
