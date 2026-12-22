@@ -246,16 +246,15 @@ private struct StatusBandFade: View {
             GeometryReader { proxy in
                 let cut = statusBottom - proxy.frame(in: .global).minY
                 let fade = SideColumns.statusFade
-                Canvas { context, size in
-                    let solidTop = max(0, cut)
-                    context.fill(Path(CGRect(x: 0, y: solidTop, width: size.width,
-                                             height: max(0, size.height - solidTop))),
-                                 with: .color(.black))
-                    context.fill(Path(CGRect(x: 0, y: cut - fade, width: size.width, height: fade)),
-                                 with: .linearGradient(Gradient(colors: [.clear, .black]),
-                                                       startPoint: CGPoint(x: 0, y: cut - fade),
-                                                       endPoint: CGPoint(x: 0, y: cut)))
+                // Two layers that MOVE. A `Canvas` here was painted again on every scrolled
+                // frame, once per deck, and a page holds several.
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: fade)
+                    Color.black
                 }
+                .frame(height: proxy.size.height + fade)
+                .offset(y: max(0, cut) - fade)
             }
         } else {
             Color.black
