@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -117,8 +118,10 @@ internal fun RunnerScreenBorder(cue: RunnerBorderCue, modifier: Modifier = Modif
                 // Center a double-width stroke on the reported edge, then keep only its
                 // inner half: the requested visible width, with no guessed corner radius.
                 val stroke = Stroke((cue.thicknessDp * 2).dp.toPx())
+                val ring = releaseScreenRing(outline.asAndroidPath(), stroke.width)?.asComposePath()
                 onDrawBehind {
-                    clipPath(outline) { drawPath(outline, color, style = stroke) }
+                    if (ring != null) drawPath(ring, color)
+                    else clipPath(outline) { drawPath(outline, color, style = stroke) }
                 }
             },
     ) { }

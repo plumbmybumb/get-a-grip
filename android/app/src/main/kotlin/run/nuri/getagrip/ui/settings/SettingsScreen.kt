@@ -46,6 +46,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.draw.alpha
 import kotlin.math.roundToInt
 import run.nuri.getagrip.runner.CuePlayer
+import run.nuri.getagrip.runner.SessionVibration
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Check
@@ -104,7 +105,9 @@ import run.nuri.getagrip.store.BackupExport
 import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.store.LocalPersonSettings
 import run.nuri.getagrip.store.LocalSettingsStore
+import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.ui.components.CapsLabel
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.components.pressFeedback
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.LocalGripPalette
@@ -592,9 +595,15 @@ private fun AboutCard() {
     Card {
         CapsLabel(tr("About"))
         Spacer(Modifier.size(4.dp))
+        Text(
+            LocalTemplateStore.current.storageMode.aboutLine,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.inkSecondary,
+        )
+        Spacer(Modifier.size(4.dp))
         LabelledValue(tr("App"), "Get a Grip")
         LabelledValue(tr("Version"), version)
-        androidx.compose.material3.TextButton(onClick = {
+        TextButton(onClick = {
             val report = device.diagnosticEntries.diagnosticTimeline() +
                 "\n\n" + device.pipelineDiagnostics.report()
             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
@@ -811,7 +820,9 @@ internal fun BodyWeightSetting(settings: run.nuri.getagrip.store.PersonSettings)
 
 /// The cue tones' own level (GitHub issue 7). They ride the MEDIA stream so silent mode cannot
 /// mute them, which is exactly why the volume keys also move the video someone trains to; this
-/// moves the tones alone. Haptics are not part of it.
+/// moves the tones alone.
+///
+/// Vibration is the session's too, on a phone that has a motor: see `SessionVibration`.
 @Composable
 internal fun SoundSetting(settings: run.nuri.getagrip.store.SettingsStore) {
     val palette = LocalGripPalette.current
@@ -821,34 +832,9 @@ internal fun SoundSetting(settings: run.nuri.getagrip.store.SettingsStore) {
     // itself down after each preview.
     val preview = remember { CuePlayer(context) }
     DisposableEffect(preview) { onDispose { preview.end() } }
+    val hasMotor = remember(context) { SessionVibration.motor(context) != null }
     Card {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .toggleable(
-                    value = on,
-                    role = Role.Switch,
-                    onValueChange = { settings.setCueSoundEnabled(it) },
-                )
-                .testTag("settings.cueSound"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                tr("Sound"),
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.inkPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(
-                checked = on,
-                onCheckedChange = null,
-                colors = SwitchDefaults.colors(
-                    checkedTrackColor = palette.graphite,
-                    checkedThumbColor = palette.graphiteInverse,
-                ),
-            )
-        }
+        SwitchRow(tr("Sound"), on, Modifier.testTag("settings.cueSound")) { settings.setCueSoundEnabled(it) }
         val label = tr("Cue volume")
         val percent = "${(settings.cueVolume * 100).roundToInt()}%"
         Row(
@@ -887,5 +873,39 @@ internal fun SoundSetting(settings: run.nuri.getagrip.store.SettingsStore) {
                 modifier = Modifier.size(20.dp),
             )
         }
+        if (hasMotor) {
+            SwitchRow(tr("Vibration"), settings.sessionVibrationEnabled, Modifier.testTag("settings.vibration")) {
+                settings.setSessionVibrationEnabled(it)
+            }
+        }
+    }
+}
+
+/// A card's own title with its switch; the whole row takes the tap.
+@Composable
+private fun SwitchRow(title: String, on: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
+    val palette = LocalGripPalette.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .then(modifier),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.inkPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            checked = on,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = palette.graphite,
+                checkedThumbColor = palette.graphiteInverse,
+            ),
+        )
     }
 }

@@ -165,8 +165,9 @@ struct TwoHands {
 
     @MainActor
     func hand(_ side: Side, size: RecoveringHand.Size, scale: CGFloat = 1) -> RecoveringHand {
+        // Smaller numbers never mean smaller hands: they are the point of this screen.
         RecoveringHand(session: session, side: side, grip: side == .right ? right : left,
-                       size: size, scale: scale,
+                       size: size, scale: max(scale, 1),
                        tint: highlighted == side ? tint : StatusTint.calm,
                        reservesThumb: reservesThumb)
     }
@@ -216,7 +217,7 @@ struct TwoHandsRestSummary: View {
                     hands.hand(.right, size: .small, scale: scale)
                 }
                 Text(snapshot.nextHandSentence)
-                    .font(.system(size: (nameSize + 2) * scale, weight: .semibold))
+                    .font(.system(size: (nameSize + 2) * nameScale, weight: .semibold))
                     .foregroundStyle(Ink.primary)
                     .modifier(NextHand(snapshot: snapshot))
             }
@@ -235,6 +236,8 @@ struct TwoHandsRestSummary: View {
     }
 
     private var grows: Bool { typeSize.isAccessibilitySize }
+    /// Names keep the reader's size where the numbers give way.
+    private var nameScale: CGFloat { max(scale, 1) }
 
     private var wordText: some View {
         Text(word)
@@ -260,7 +263,7 @@ struct TwoHandsRestSummary: View {
         case (_, false): side.name
         }
         return Text(text)
-            .font(.system(size: nameSize * scale, weight: isNext ? .semibold : .medium))
+            .font(.system(size: nameSize * nameScale, weight: isNext ? .semibold : .medium))
             .foregroundStyle(isNext ? Ink.primary : Ink.secondary)
             .lineLimit(grows ? nil : 1)
             .frame(maxWidth: .infinity)
@@ -273,7 +276,7 @@ struct TwoHandsRestSummary: View {
     private func gripLine(_ grip: GripSpec) -> some View {
         let changed = snapshot.gripChangesNext || snapshot.newGripID != nil
         return Text(grip.line)
-            .font(.system(size: nameSize * scale, weight: .medium))
+            .font(.system(size: nameSize * nameScale, weight: .medium))
             .foregroundStyle(changed ? GlassTint.armed.text : Ink.secondary)
             .lineLimit(grows ? nil : 1)
             .minimumScaleFactor(grows ? 1 : 0.7)
@@ -285,7 +288,7 @@ struct TwoHandsRestSummary: View {
         let lower = weightUnit.number(band.lowerBound)
         let upper = weightUnit.number(band.upperBound)
         return Text(weightUnit.bandText(band))
-            .font(.system(size: nameSize * scale, weight: .medium))
+            .font(.system(size: nameSize * nameScale, weight: .medium))
             .monospacedDigit()
             .foregroundStyle(Ink.secondary)
             .accessibilityLabel(String(localized: "Next target: \(lower)–\(upper) \(weightUnit.symbol)"))

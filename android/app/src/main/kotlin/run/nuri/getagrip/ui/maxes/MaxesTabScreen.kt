@@ -51,7 +51,6 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import run.nuri.getagrip.ui.theme.InstrumentSurface as Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.filled.Add
@@ -71,7 +70,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -101,6 +99,7 @@ import run.nuri.getagrip.ui.components.MaxPoint
 import run.nuri.getagrip.ui.components.MaxSeries
 import run.nuri.getagrip.ui.components.SecondaryButton
 import run.nuri.getagrip.ui.components.TabTitle
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.data.CriticalForceRecordEntity
 import run.nuri.getagrip.data.latestHands
 import run.nuri.getagrip.engine.CriticalForceHands
@@ -465,8 +464,6 @@ private fun GripCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = palette.inkPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             Icon(

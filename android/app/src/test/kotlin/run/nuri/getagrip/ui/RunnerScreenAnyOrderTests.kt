@@ -169,6 +169,7 @@ class RunnerScreenAnyOrderTests {
             val number = if (runner.plan.handMode == HandMode.alternateRounds || runner.plan.handMode == HandMode.alternateEachRep)
                 slot.repIndex / 2 + 1 else slot.repIndex % perSide + 1
             assertEquals(number to perSide, shown.rep!!.number to shown.rep.count, at)
+            assertEquals(slot.setIndex + 1, shown.setNumber, at)
 
             // The layout.
             assertEquals(rounds, shown.showsBothHands, at)

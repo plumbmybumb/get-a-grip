@@ -336,21 +336,20 @@ private fun CompletionRow(summary: RoutineSummary, completionText: String) {
                 )
             }
             summary.sessionsPerDay > 1 -> {
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     // NO ROLL: the Compose digit roll read "really bad and super laggy" on the Realme.
                     Text(
                         "${summary.completedToday}",
                         style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         color = palette.inkPrimary,
+                        modifier = Modifier.alignByBaseline(),
                     )
                     Text(
                         tr("of %d today", summary.sessionsPerDay),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium,
                         color = palette.inkSecondary,
+                        modifier = Modifier.alignByBaseline(),
                     )
                 }
             }

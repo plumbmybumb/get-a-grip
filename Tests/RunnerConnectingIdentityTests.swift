@@ -26,6 +26,8 @@ final class RunnerConnectingIdentityTests: XCTestCase {
         XCTAssertEqual(session.snapshot.grip, first, "the first pull's grip, before the session is live")
         let firstSlot = PlanMath.sequence(for: draft.plan).first
         XCTAssertEqual(session.snapshot.side, firstSlot?.side, "and the hand it starts on")
+        XCTAssertEqual(session.snapshot.setNumber, 1, "both counters stand on that pull")
+        XCTAssertEqual(session.snapshot.repInSet, RepInSet(number: 1, count: 2))
         XCTAssertFalse(session.isFinished)
     }
 }

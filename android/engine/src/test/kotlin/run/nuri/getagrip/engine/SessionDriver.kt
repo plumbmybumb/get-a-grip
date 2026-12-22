@@ -13,10 +13,13 @@ class SessionDriver(plan: SessionPlan, timerOnly: Boolean = false) {
     var now = 0.0
         private set
     val cues = mutableListOf<RunnerCue>()
+    var last: RunnerEvent = RunnerEvent.Start
+        private set
     private var micros = 0u
 
     fun send(event: RunnerEvent): List<RunnerCue> {
         val emitted = runner.handle(event, at = now)
+        last = event
         cues += emitted
         return emitted
     }

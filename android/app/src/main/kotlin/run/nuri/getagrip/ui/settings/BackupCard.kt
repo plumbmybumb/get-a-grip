@@ -19,7 +19,6 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +35,7 @@ import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.store.BackupExport
 import run.nuri.getagrip.ui.LocalExtraName
 import run.nuri.getagrip.ui.components.CapsLabel
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.history.exportFileName
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.InstrumentSurface

@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.key
 import run.nuri.getagrip.ui.components.BodyWeightField
 import androidx.compose.runtime.remember
@@ -110,6 +109,7 @@ import run.nuri.getagrip.engine.MaxSource
 import run.nuri.getagrip.engine.MaxTable
 import run.nuri.getagrip.engine.Side
 import run.nuri.getagrip.runner.KeepScreenOn
+import run.nuri.getagrip.runner.SessionVibration
 import run.nuri.getagrip.store.DeviceStore
 import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.store.LocalPersonSettings
@@ -138,6 +138,7 @@ import run.nuri.getagrip.ui.components.HoldToStopTestButton
 import run.nuri.getagrip.ui.components.IntValueRow
 import run.nuri.getagrip.ui.components.PositionChipRow
 import run.nuri.getagrip.ui.components.TabTitle
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.components.rememberUsedExercises
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.maxes.GaugeZeroButton
@@ -183,7 +184,9 @@ fun CriticalForceTestScreen(request: CriticalForceTestRequest, onClose: () -> Un
         if (!device.state.isConnected) return
         request.start(device)
         // Only for a Start that went through: a refusal under load says why in the dock.
-        if (request.stage == CriticalForceStage.Testing) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (request.stage == CriticalForceStage.Testing && SessionVibration.enabled) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
     }
 
     fun save() {

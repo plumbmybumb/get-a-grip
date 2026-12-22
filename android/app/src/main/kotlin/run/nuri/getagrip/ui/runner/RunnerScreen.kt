@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -47,7 +48,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -65,6 +65,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -77,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -128,6 +132,7 @@ import run.nuri.getagrip.ui.components.HoldToEndButton
 import run.nuri.getagrip.ui.components.cameraHandOffset
 import run.nuri.getagrip.ui.components.PalmGeometry
 import run.nuri.getagrip.ui.components.PalmHand
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.gauge.calibrationNote
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.GetAGripTheme
@@ -342,9 +347,19 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
     val palette = LocalGripPalette.current
     val snapshot = session.snapshot
     val tint = RunnerTint.of(snapshot, palette, timerOnly, device.state.isConnected)
-    // A window too short for the ring under two hands scrolls as well.
-    val scrolls = LocalDensity.current.fontScale >= 1.5f ||
-        (timerOnly && snapshot.showsBothHands && !usesStackedHands())
+    val fontScale = LocalDensity.current.fontScale
+    val short = isShortWindow()
+    val scrolls = fontScale >= 1.5f || short
+    // A connected gauge that is not sending renders "0.0 kg" as a lie: a device measuring
+    // nothing and an app receiving nothing look identical. Say it, and say what to do.
+    // Focus replaces the prompt that normally reports a lost link. hasSignal means a sample
+    // arrived at least once, not that the gauge is still sending, so keep the warning visible.
+    val silent = !timerOnly && (!snapshot.hasSignal || (snapshot.showsRestFocus &&
+        (snapshot.linkIsDown || !device.state.isConnected || !device.isSignalFresh)))
+    // The rest card leaves the seconds to the open graph. Any other card has them, so where the
+    // graph is crowded or below the fold they are not said twice.
+    val ambient = showsAmbientCountdown(snapshot.phase) && !short &&
+        (snapshot.showsRestFocus || (!silent && !scrolls))
     val scrollState = rememberScrollState()
     val stage = rememberStageGeometry()
 
@@ -370,20 +385,26 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
         ) {
           // Only the READOUTS scroll at large text; the dock stays pinned at the foot. Scrolling
           // the whole page put Hold to end below the fold and slid the panel up under the hand.
-          Column(
-            Modifier
+          ReadoutColumn(
+            spacing = if (timerOnly) 12.dp else 6.dp,
+            floor = when {
+                !scrolls -> 0.dp
+                timerOnly -> if (short) (135.dp * fontScale).coerceIn(165.dp, TIMER_RING) else 200.dp
+                ambient -> 48.dp + if (silent) 30.dp * fontScale else 0.dp
+                silent -> noticeRoom(false) * fontScale
+                else -> 80.dp
+            },
+            modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .then(if (scrolls) Modifier.verticalScroll(scrollState) else Modifier),
-            verticalArrangement = Arrangement.spacedBy(if (timerOnly) 12.dp else 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
           ) {
             if (timerOnly) {
                 if (snapshot.showsBothHands) TwoHandsGripRow(session, snapshot, tint) else {
-                    GripNameRow(snapshot, palette, timerOnly = true)
-                    GripChangeNotice(snapshot, palette)
+                    GripNameRow(snapshot, palette, timerOnly = true, announces = scrolls)
+                    if (!scrolls) GripChangeNotice(snapshot, palette)
                 }
-                TimerDial(session, snapshot, tint, palette)
+                TimerDial(session, snapshot, tint, palette, Modifier.takesTheRest())
                 TimerProgress(session, snapshot, tint)
             } else {
                 // The hand owns the top band, so only the grip's NAME goes on the panel (the glyph
@@ -406,7 +427,7 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
                     modifier = Modifier
                         .widthIn(max = Metrics.maxContentWidth)
                         .fillMaxWidth()
-                        .then(if (scrolls) Modifier.height(220.dp) else Modifier.weight(1f))
+                        .takesTheRest()
                         .testTag("runner-plot"),
                     trace = {
                         ForceTraceView(
@@ -423,21 +444,13 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
                         )
                     },
                 ) {
-                    // A connected gauge that is not sending renders "0.0 kg" as a lie: a device measuring
-                    // nothing and an app receiving nothing look identical. Say it, and say what to do.
-                    // Focus replaces the prompt that normally reports a lost link. hasSignal means a sample
-                    // arrived at least once, not that the gauge is still sending, so keep the warning visible.
-                    val notice = !snapshot.hasSignal || (snapshot.showsRestFocus &&
-                        (snapshot.linkIsDown || !device.state.isConnected || !device.isSignalFresh))
                     // Both at once when the gauge goes quiet mid-rest: the countdown is the rest's own
                     // clock and does not depend on the gauge, so losing the link must not hide it — it
                     // moves up and the notice takes the room below.
                     Column(Modifier.matchParentSize(), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
-                        if (showsAmbientCountdown(snapshot.phase)) {
-                            AmbientRestCountdown(snapshot, Modifier.weight(1f).fillMaxWidth())
-                        }
-                        if (notice) NoSignalNotice(device)
+                        if (ambient) AmbientRestCountdown(snapshot, Modifier.weight(1f).fillMaxWidth())
+                        if (silent) NoSignalNotice(device, underCountdown = ambient)
                     }
                 }
             }
@@ -447,36 +460,70 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
     }
 }
 
+/// The readouts, one of them (`takesTheRest`) as tall as the others leave room for in the
+/// window. Where that is less than `floor` the column outgrows the window, and scrolls.
+@Composable
+private fun ReadoutColumn(spacing: Dp, floor: Dp, modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val gap = spacing.roundToPx()
+        var used = gap * (measurables.size - 1)
+        val placed = arrayOfNulls<Placeable>(measurables.size)
+        for ((index, measurable) in measurables.withIndex()) if (measurable.layoutId != TakesTheRest) {
+            val room = if (constraints.hasBoundedHeight) (constraints.maxHeight - used).coerceAtLeast(0)
+                else Constraints.Infinity
+            placed[index] = measurable.measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = room))
+                .also { used += it.height }
+        }
+        for ((index, measurable) in measurables.withIndex()) if (measurable.layoutId == TakesTheRest) {
+            // Under a scroll the least height is still the window's.
+            val height = (constraints.minHeight - used).coerceAtLeast(floor.roundToPx())
+            placed[index] = measurable.measure(Constraints(maxWidth = constraints.maxWidth, minHeight = height, maxHeight = height))
+                .also { used += it.height }
+        }
+        layout(constraints.maxWidth, used.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            var y = 0
+            for (item in placed.filterNotNull()) {
+                item.placeRelative((constraints.maxWidth - item.width) / 2, y)
+                y += item.height + gap
+            }
+        }
+    }
+}
+
+private object TakesTheRest
+
+private fun Modifier.takesTheRest() = layoutId(TakesTheRest)
+
 /// The grip, and — during a rest — the fact that it is the one COMING UP. The snapshot looks
 /// forward while resting (`SessionRunner.displaySlot`); "Next" makes that change legible.
+///
+/// `announces`: a new grip is announced here, where it is named, and `GripChangeNotice` keeps its
+/// room to the ring.
 @Composable
-internal fun GripNameRow(snapshot: RunnerSnapshot, palette: GripPalette, timerOnly: Boolean) {
+internal fun GripNameRow(snapshot: RunnerSnapshot, palette: GripPalette, timerOnly: Boolean, announces: Boolean = false) {
     val grip = snapshot.grip ?: return
     val fontScale = LocalDensity.current.fontScale
-    // An exercise's name can be long, and it is all there is to say which one it is. Where the row
-    // is crowded the rest wraps under it, and no badge comes and goes to move it.
-    val nameLeads = grip.position.isExercise && (timerOnly || fontScale >= 1.5f)
     // Upright, both hands and the grip fill the card's width in every phase: they say what is
     // next, and a badge that wrapped the grip would move everything under it.
-    val badged = isResting(snapshot) && !nameLeads &&
+    val badged = isResting(snapshot) &&
         (!snapshot.showsBothHands || LocalConfiguration.current.screenWidthDp >= 480)
     // Reserve two text lines at accessibility sizes, even when this particular grip's
     // short name fits one. A rest badge or grip change must never shift the live metrics.
     val rowHeight = ((if (fontScale >= 1.3f) 44 else 28) * fontScale).dp
-    val name = @Composable { modifier: Modifier ->
+    val next = snapshot.upcomingGrip
+    val changes = announces && (snapshot.newGripID != null || next != null)
+    val name = @Composable { short: Boolean ->
         Text(
             // The full name fits unless a badge or target chip shares the row.
-            if (!timerOnly && snapshot.upcomingGrip != null) {
-                "${grip.shortName} → ${snapshot.upcomingGrip.shortName}"
-            } else if (badged || snapshot.targetBand != null) grip.shortName else grip.line,
+            if ((!timerOnly || announces) && next != null) "${grip.shortName} → ${next.shortName}"
+                else if (short) grip.shortName else grip.line,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium,
-            color = if (snapshot.showsBothHands && snapshot.gripChangesNext && !badged) palette.armedText
+            color = if (changes || (snapshot.showsBothHands && snapshot.gripChangesNext && !badged)) palette.armedText
                 else palette.inkSecondary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            textAlign = if (nameLeads) TextAlign.Center else null,
-            modifier = modifier,
+            textAlign = TextAlign.Center,
         )
     }
     val facts = @Composable {
@@ -495,20 +542,38 @@ internal fun GripNameRow(snapshot: RunnerSnapshot, palette: GripPalette, timerOn
     val row = Modifier.fillMaxWidth()
         .heightIn(min = rowHeight)
         .testTag("runner.gripName")
-        .semantics(mergeDescendants = true) { contentDescription = spokenGrip(snapshot, grip, timerOnly) }
-    val across = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-    if (nameLeads) {
-        val down = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
-        FlowRow(row, across, down, itemVerticalAlignment = Alignment.CenterVertically) {
-            name(Modifier)
-            if (timerOnly || snapshot.targetBand != null) FlowRow(horizontalArrangement = across, verticalArrangement = down) { facts() }
+        .semantics(mergeDescendants = true) {
+            contentDescription = spokenGrip(snapshot, grip, timerOnly) +
+                (next?.takeIf { announces }?.let { ". " + L10n.tr("Next grip: %s", it.spoken) } ?: "")
+            if (changes) liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
         }
-    } else {
-        Row(row, across, Alignment.CenterVertically) {
+    val across = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+    val crowded = timerOnly || snapshot.targetBand != null
+    // The badge gives way before the name does, and what still does not fit beside the name goes
+    // under it: an exercise's name can be long, and it is all there is to say which one it is.
+    OneLineOr(row, line = {
+        Row(horizontalArrangement = across, verticalAlignment = Alignment.CenterVertically) {
             if (badged) RestBadge(snapshot.gripChangesNext, palette)
-            name(Modifier.weight(1f, fill = false))
+            name(badged || snapshot.targetBand != null)
             facts()
         }
+    }, other = {
+        val down = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+        FlowRow(horizontalArrangement = across, verticalArrangement = down, itemVerticalAlignment = Alignment.CenterVertically) {
+            name(crowded)
+            if (crowded) FlowRow(horizontalArrangement = across, verticalArrangement = down,
+                itemVerticalAlignment = Alignment.CenterVertically) { facts() }
+        }
+    })
+}
+
+/// `line` where it fits on one line, `other` where it does not.
+@Composable
+private fun OneLineOr(modifier: Modifier, line: @Composable () -> Unit, other: @Composable () -> Unit) {
+    Layout(listOf(line, other), modifier) { (first, second), constraints ->
+        val fits = first.single().maxIntrinsicWidth(Constraints.Infinity) <= constraints.maxWidth
+        val chosen = (if (fits) first else second).single().measure(constraints)
+        layout(chosen.width, chosen.height) { chosen.placeRelative(0, 0) }
     }
 }
 
@@ -613,14 +678,15 @@ internal fun Prompt(
     isConnected: Boolean,
     modifier: Modifier = Modifier,
     minFontSize: TextUnit = 20.sp,
-    maxLines: Int = if (LocalDensity.current.fontScale >= 1.5f) 2 else 1,
+    reservesTwoLines: Boolean = LocalDensity.current.fontScale >= 1.5f,
+    maxLines: Int = if (reservesTwoLines) 2 else 1,
     spoken: String = spokenPrompt(snapshot, timerOnly, isConnected),
 ) {
     val text = promptText(snapshot, timerOnly, isConnected)
     val style = MaterialTheme.typography.displaySmall
-    val fontScale = LocalDensity.current.fontScale
-    val promptHeight = if (fontScale >= 1.5f) (48 * fontScale).dp
-        else with(LocalDensity.current) { style.lineHeight.toDp() }
+    val density = LocalDensity.current
+    val promptHeight = if (reservesTwoLines) (48 * density.fontScale).dp
+        else with(density) { style.lineHeight.toDp() }
     // Preserve the original full-size prompt line even when a longer translation needs
     // smaller glyphs. Otherwise pausing from HAND NEXT makes the graph jump vertically.
     Box(modifier.fillMaxWidth().height(promptHeight).semantics { contentDescription = spoken },
@@ -769,7 +835,7 @@ private fun RunnerPanelHeader(
 ) {
     val palette = LocalGripPalette.current
     val bothHands = snapshot.showsBothHands
-    val focused = snapshot.showsRestFocus && (!bothHands || usesStackedHands())
+    val focused = snapshot.showsRestFocus && !isShortWindow()
     // `results` changes only when the recorded count does, so the snapshot keys the model.
     val model = remember(snapshot.completedRepCount, session) {
         SessionProgressModel.of(session.runner.slots, session.runner.results)
@@ -845,16 +911,17 @@ internal fun Counters(snapshot: RunnerSnapshot, showsPhaseWord: Boolean = true, 
         CountFigure(tr("Set"), setValue(snapshot), labelAfter = true,
             Modifier.weight(1f).testTag("runner-set-count"), Alignment.Start)
         // Under both hands the word is always above, and the figures take the middle's room.
-        if (annotation != null || !snapshot.showsBothHands) Box(Modifier.weight(1.1f), contentAlignment = Alignment.Center) {
+        if (annotation != null || !snapshot.showsBothHands) Box(Modifier.weight(if (fontScale >= 1.5f) 1.6f else 1.1f),
+            contentAlignment = Alignment.Center) {
             if (annotation != null) BasicText(
                 annotation,
-                style = MaterialTheme.typography.titleMedium.let { style -> style.copy(
+                style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.SemiBold, color = palette.inkSecondary,
                     textAlign = TextAlign.Center,
-                    // Two whole lines have to fit the band here: whose turn it is stands nowhere else in words.
-                    lineHeight = if (snapshot.showsBothHands) 1.1.em else style.lineHeight,
-                ) },
-                autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 18.sp),
+                    // Two whole lines have to fit the band.
+                    lineHeight = 1.1.em,
+                ),
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 18.sp),
                 maxLines = 2,
                 modifier = Modifier.fillMaxWidth().testTag("runner-rest-label"),
             )
@@ -877,14 +944,7 @@ private fun CountFigure(
     alignment: Alignment.Horizontal,
 ) {
     val palette = LocalGripPalette.current
-    Row(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, alignment),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        // INTRINSIC width, which rounds up: measured to the row's leftover, the label's trailing
-        // letter spacing overflowed its box by a fraction of a pixel ("SÉRIE", 1.3× text).
-        if (!labelAfter) CapsLabel(label, Modifier.alignByBaseline().width(IntrinsicSize.Max))
+    val number = @Composable { numeral: Modifier ->
         BasicText(
             value,
             // Natural line height: the headline's fixed 36 sp stayed put while the numeral stepped
@@ -895,23 +955,45 @@ private fun CountFigure(
             ),
             autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 28.sp),
             maxLines = 1,
-            modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
+            modifier = numeral,
         )
+    }
+    // At accessibility sizes the label would leave its number no width.
+    if (LocalDensity.current.fontScale >= 1.5f) Column(modifier, horizontalAlignment = alignment) {
+        CapsLabel(label, Modifier.width(IntrinsicSize.Max))
+        number(Modifier)
+    } else Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, alignment),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        // INTRINSIC width, which rounds up: measured to the row's leftover, the label's trailing
+        // letter spacing overflowed its box by a fraction of a pixel ("SÉRIE", 1.3× text).
+        if (!labelAfter) CapsLabel(label, Modifier.alignByBaseline().width(IntrinsicSize.Max))
+        number(Modifier.weight(1f, fill = false).alignByBaseline())
         if (labelAfter) CapsLabel(label, Modifier.alignByBaseline().width(IntrinsicSize.Max))
     }
 }
 
+/// The room the whole notice needs, with a countdown above it or alone.
+private fun noticeRoom(underCountdown: Boolean) = if (underCountdown) 160.dp else 100.dp
+
+/// The countdown comes first: where the graph has no room for both, only the notice's first line
+/// stays. The dock's own button says what to tap.
 @Composable
-private fun NoSignalNotice(device: DeviceStore) {
+private fun NoSignalNotice(device: DeviceStore, underCountdown: Boolean) = BoxWithConstraints {
     val palette = LocalGripPalette.current
     val connected = device.state.isConnected
+    val fontScale = LocalDensity.current.fontScale
+    val whole = maxHeight >= noticeRoom(underCountdown) * fontScale
     Column(
         Modifier.padding(horizontal = 24.dp).testTag("runner.signalWarning")
             .semantics(mergeDescendants = true) {},
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(
+        // At accessibility sizes the words come first: the foot of the window can cut the rest off.
+        if (whole && fontScale < 1.5f) Icon(
             Icons.Outlined.SettingsInputAntenna,
             contentDescription = null,
             tint = palette.inkTertiary,
@@ -923,7 +1005,7 @@ private fun NoSignalNotice(device: DeviceStore) {
             fontWeight = FontWeight.SemiBold,
             color = palette.inkSecondary,
         )
-        Text(
+        if (whole) Text(
             if (connected) {
                 // A silent connected gauge is usually a stalled stream — unless a Dyno is still waiting on
                 // calibration, where Wake would not help. `calibrationNote` is nil for gauges that need none.
@@ -947,21 +1029,23 @@ private fun NoSignalNotice(device: DeviceStore) {
 
 // MARK: - Timer-only
 
+private val TIMER_RING = 260.dp
+
 /// The gauge-free hero: countdown numeral and remaining-time ring as one object.
 ///
 /// The ring depletes per PHASE, not per rep: rep progress is hold-only, so a per-rep ring
 /// sat empty through lead-in and rest. It uses the numeral's clock, so the two cannot drift.
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.TimerDial(
+private fun TimerDial(
     session: RunnerSession,
     snapshot: RunnerSnapshot,
     tint: Color,
     palette: GripPalette,
+    // The dial is the hero, so it takes the slack (the trace card's job in the measured layout).
+    modifier: Modifier,
 ) {
     val working = isTimerWorking(snapshot)
-    val bothHands = snapshot.showsBothHands
-    val fontScale = LocalDensity.current.fontScale
-    val short = bothHands && !usesStackedHands()
+    val short = isShortWindow()
     val strokeDp = if (working) 12.dp else 7.dp
     val spoken = tr(
         "%s, %d seconds remaining",
@@ -970,40 +1054,30 @@ private fun androidx.compose.foundation.layout.ColumnScope.TimerDial(
     )
 
     Box(
-        Modifier
-            // The dial is the hero, so it takes the slack (the trace card's job in the measured layout).
-            .then(when {
-                short -> Modifier.height((165 * fontScale).dp)
-                fontScale >= 1.5f -> Modifier.height(320.dp)
-                else -> Modifier.weight(1f)
-            })
+        modifier
             .fillMaxWidth()
             .testTag("runner.timerDial")
             .semantics(mergeDescendants = true) { contentDescription = spoken },
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier
-                .widthIn(max = 260.dp)
-                // With both hands above it the ring gives way on a short phone, never drawing
-                // over them or the pills.
-                .then(if (bothHands) Modifier else Modifier.fillMaxWidth())
-                .aspectRatio(1f),
+            // On a short phone the ring gives way, never drawing over the grip or the pills.
+            Modifier.widthIn(max = TIMER_RING).aspectRatio(1f),
             // A short window shows only the top of the ring, so the word and the numeral move up there.
             contentAlignment = if (short) Alignment.TopCenter else Alignment.Center,
         ) {
             LiveTimerRing(session, snapshot, strokeDp, tint, palette)
             Column(
-                // A share of a ring that can be small, so the last line stays inside its curve.
-                if (bothHands) Modifier.padding(top = if (short) 14.dp else 0.dp).fillMaxWidth(0.62f)
-                else Modifier.padding(horizontal = 24.dp),
+                // A share of a ring that can be small, so every line stays inside its curve.
+                Modifier.padding(top = if (short) 22.dp else 0.dp).fillMaxWidth(0.72f).fillMaxHeight(0.8f),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = if (short) Arrangement.Top else Arrangement.Center,
             ) {
                 // In every phase, REST included: the counters row that used to carry the rest word
                 // became the SET / REP figures, so the dial says it, as on iOS.
                 val word = phasePromptText(snapshot, timerOnly = true, isConnected = false)
                 if (short) CapsLabel(word, color = tint)
-                CountdownNumeral(snapshot.secondsShown, palette.inkPrimary, palette)
+                CountdownNumeral(snapshot.secondsShown, palette.inkPrimary, palette, Modifier.weight(1f, fill = false))
                 if (!short) CapsLabel(word, color = tint)
                 nextHandText(snapshot)?.let { nextHand ->
                     BasicText(
@@ -1012,9 +1086,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.TimerDial(
                             color = palette.inkSecondary,
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center,
+                            lineHeight = 1.1.em,
                         ),
-                        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 18.sp),
-                        maxLines = if (fontScale >= 1.5f || short) 2 else 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 18.sp),
+                        maxLines = 2,
                         modifier = Modifier.fillMaxWidth().padding(top = if (short) 0.dp else 6.dp),
                     )
                 }
@@ -1388,9 +1463,11 @@ private fun setLine(snapshot: RunnerSnapshot): String {
 }
 
 private fun spokenState(snapshot: RunnerSnapshot): String {
-    val grip = snapshot.grip ?: return L10n.tr("Session finished")
     val set = snapshot.setNumber ?: return L10n.tr("Session finished")
     val rep = snapshot.rep ?: return L10n.tr("Session finished")
+    // While it connects the counters stand but no grip is on screen yet.
+    val grip = snapshot.grip
+        ?: return setLine(snapshot) + ", " + L10n.tr("Rep %d of %d", rep.number, rep.count)
     return L10n.tr(
         "Set %d of %d, rep %d of %d, %s hand, %s",
         set,

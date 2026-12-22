@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -84,6 +86,7 @@ import run.nuri.getagrip.engine.MaxMeasurementDraft
 import run.nuri.getagrip.engine.MaxMeasurementResult
 import run.nuri.getagrip.engine.Side
 import run.nuri.getagrip.runner.KeepScreenOn
+import run.nuri.getagrip.runner.SessionVibration
 import run.nuri.getagrip.store.DeviceStore
 import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.store.LocalTemplateStore
@@ -196,7 +199,7 @@ fun MaxMeasureScreen(
     // The success haptic names its cause: a pull that beat its hand's best.
     LaunchedEffect(session) {
         snapshotFlow { session.newBestTick }.drop(1).collect {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (SessionVibration.enabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
 
@@ -378,7 +381,7 @@ private fun MaxHandSwitch(session: LiveMaxSession, savedMax: (Side) -> Double?) 
     val haptics = LocalHapticFeedback.current
     val draft = session.snapshot
     val enabled = !session.isPulling && !session.committed
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(Side.left, Side.right).forEach { side ->
             HandTile(
                 side = side,
@@ -387,7 +390,7 @@ private fun MaxHandSwitch(session: LiveMaxSession, savedMax: (Side) -> Double?) 
                 peak = draft.peak(side),
                 savedMax = savedMax,
                 enabled = enabled,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             ) {
                 if (side != session.side) {
                     session.select(side)
@@ -447,7 +450,7 @@ private fun HandTile(
                         modifier = Modifier.padding(bottom = 3.dp))
                 }
             }
-            Text(caption, style = MaterialTheme.typography.bodySmall, color = ink, maxLines = 1)
+            Text(caption, style = MaterialTheme.typography.bodySmall, color = ink, textAlign = TextAlign.Center)
         }
     }
 }

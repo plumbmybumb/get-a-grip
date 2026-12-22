@@ -11,6 +11,7 @@ struct SessionDriver {
     private(set) var runner: SessionRunner
     private(set) var now: TimeInterval = 0
     private(set) var cues: [RunnerCue] = []
+    private(set) var last = RunnerEvent.start
     private var micros: UInt32 = 0
 
     init(_ plan: SessionPlan, timerOnly: Bool = false) {
@@ -20,6 +21,7 @@ struct SessionDriver {
     @discardableResult
     mutating func send(_ event: RunnerEvent) -> [RunnerCue] {
         let emitted = runner.handle(event, at: now)
+        last = event
         cues += emitted
         return emitted
     }

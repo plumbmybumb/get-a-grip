@@ -6,26 +6,64 @@ twin change with it**, and vice versa.
 
 Who asserts what is NOT symmetric, and it is worth knowing before trusting a green run:
 
-- **Kotlin reads every family.** `android/engine/src/test/kotlin/.../*FixtureTests.kt` covers
-  `blob/` (`BlobFixtureTests`, `JsonFixtureTests`), `codec/` (`CodecFixtureTests`), `keys/`
-  (`KeyFixtureTests`), `planmath/` (`PlanMathFixtureTests`), `export/` (`ExportFixtureTests`),
-  `runner/` (`RunnerFixtureTests`), `share/` (`ShareFixtureTests`) and `trend/`
-  (`TopLoadFixtureTests`).
-- **Swift reads three**, through the oracle in `tools/oracle/`: `runner verify`, `share verify`
-  and `export verify`. There is no Swift reader for `blob/`, `codec/`, `keys/` or `planmath/` —
-  the iOS side asserts those rules in its own XCTest files against the same values, not against
-  these files. (An earlier version of this README promised a
-  `Tests/FixtureConformanceTests.swift`; it was never written. Adding one is the obvious way to
-  close the gap, and until then a change to those four families is only checked on Kotlin.)
-  `trend/` is the exception: `Tests/TopLoadFixtureTests.swift` reads the file straight off the
-  repository (a simulator test process sees the host's file system), so both engines assert
-  the same bytes.
+- **Kotlin reads every family.** `android/engine/src/test/kotlin/.../` covers `agent/`
+  (`AgentRoutineFixtureTests`), `backup/` (`BackupFormatTests`), `blob/` (`BlobFixtureTests`,
+  `JsonFixtureTests`), `codec/` (`CodecFixtureTests`), `keys/` (`KeyFixtureTests`,
+  `CustomExerciseTests`), `planmath/` (`PlanMathFixtureTests`), `export/` (`ExportFixtureTests`),
+  `runner/` (`RunnerFixtureTests`), `share/` (`ShareFixtureTests`), `target-basis/`
+  (`TargetBasisFixtureTests`) and `trend/` (`TopLoadFixtureTests`, `HandTotalsFixtureTests`).
+- **Swift reads five through the oracle** in `tools/oracle/`: `runner verify`, `share verify`,
+  `export verify`, `agent verify` and `target-basis verify`. XCTest reads four more straight off
+  the repository (a simulator test process sees the host's file system): all of `trend/`
+  (`TopLoadFixtureTests`, `HandTotalsFixtureTests`) and `backup/` (`BackupFormatTests`), plus
+  `keys/exercise-names.json` and `blob/ExerciseGrip.json` (`CustomExerciseTests`). There is no
+  Swift reader for `codec/`, `planmath/` or the rest of `blob/` and `keys/` — the iOS side
+  asserts those rules in its own XCTest files against the same values, not against these files.
+  (An earlier version of this README promised a `Tests/FixtureConformanceTests.swift`; it was
+  never written. Adding one is the obvious way to close the gap, and until then a change to
+  those files is only checked on Kotlin.)
 
-Every file is plain JSON, except the export documents, which are Markdown and CSV. "Canonical JSON" always means the
+Every file is plain JSON, except the export documents, which are Markdown and CSV, the backup
+sample, which is one JSON object per line, and `agent/instructions.txt`. "Canonical JSON" always means the
 byte-exact output of `BlobCodec` (Foundation `JSONEncoder([.sortedKeys])`): compact, sorted keys,
 whole doubles as integers, absent optionals omitted — see `blob/json-writer.json`. Where a
 fixture embeds a JSON document as a value, it is a **string** of canonical JSON, so a decode →
 re-encode round-trip is a free byte check.
+
+## `agent/`
+
+"Create with AI": the text the app copies, and what it makes of the replies people paste back.
+
+- `inputs.json` — `[{name, text}]`, authored by hand and partly collected from real assistants.
+- `cases.json` — `[{name, input, outcome, routine|null, notes:[code…]}]`, one per input, written by
+  `oracle agent generate` from the iOS reader. `outcome` is `ok` or the failure's code; `routine`
+  is a string of the canonical JSON of `{plan, sessionsPerDay, isOnDemand}`, with set ids from a
+  counter.
+- `instructions.txt` — `AgentRoutine.instructions`, byte for byte on both sides.
+
+## `backup/`
+
+The backup file: one JSON object per line, the header first, the counts last. No oracle command
+writes these: both suites build the sample's rows themselves (`BackupSample.swift`,
+`BackupSample.kt`), and the cases say what both readers must answer.
+
+- `sample.jsonl` — the file both apps must WRITE byte for byte and read back as the same rows: a
+  `backup` header, two `routine`, two `workout`, two `max` and one `criticalForce` line, then the
+  `end` line with the count of each.
+- `cases.json` — `{now, lines, rows, files}`. `now` is the reading time in milliseconds; `lines` is
+  one good line of each kind (`header`, `routine`, `workout`, `max`, `criticalForce`).
+  - `rows`: `[{name, row, find, put, reads|null, skippedFields?}]`. In `lines[row]`, replace the
+    first `find` by `put` and read it as a file of one row. `reads` is what stands in that place
+    when the row is written again; `null` means the row is skipped. `skippedFields` is 0 when
+    absent.
+  - `files`: `[{name, lines|base64, ending?, closed?, …}]`. `"@routine"` is that entry of `lines`,
+    anything else is the line itself; `ending` joins them (`\n` when absent), and
+    `closed: false` leaves the last one without it. `base64` is a whole file whose bytes are not
+    UTF-8. The answer is `refusal` (`notABackup`, `newerVersion`, `incomplete`), or `counts`
+    (`[routines, workouts, maxes, criticalForces]`), `skippedRows` and `skippedFields`, with
+    `profileName` and `bodyMassKg` where the case is about the header.
+
+  The size limits are asserted in the two suites instead of here: a file at the limit is 128 MB.
 
 ## `blob/`
 
@@ -43,6 +81,9 @@ re-encode round-trip is a free byte check.
   all-or-nothing — one bad element empties the key.
   `SetPlan` accepts 0–100 pulls per side; zero remains representable and is removed only
   from the executable plan. The 36- and 100-pull cases guard against the old 20-pull cap.
+- `ExerciseGrip.json` — the same shape, `type: "GripSpec"`: an exercise somebody named is a position
+  behind a tilde (`"~Wrist flexion"`), with a 20 mm edge and no fingers whatever arrived, so its key
+  is `20||~Wrist flexion`. A name is read as it was written and never cleaned again.
 
 ## `keys/`
 
@@ -53,6 +94,10 @@ re-encode round-trip is a free byte check.
   title case, `shortForm` = `GripSpec.shortName`, e.g. "20mm 4F HC"). `L10n` unset.
 - `starter-keys.json` — `{description, starter:[key…], maxDay:[key…]}`: the seed routines' grip
   keys, in order.
+- `exercise-names.json` — a bare array of `{name, input, clean|null}`: what `ExerciseName` makes of a
+  typed name, `null` when nothing is left. The name is part of a grip's key, so the two platforms
+  must clean one the same way to the byte; compare scalars, since `==` in Swift calls two spellings
+  of an accent equal.
 - `reminder-slots.json` — a bare array of `{minutesFromMidnight, slot, hour, minute}`, in-range
   values only (the clamp is pinned in `blob/ReminderTime.json`).
 
@@ -123,7 +168,9 @@ Android port adds one).
   the canonical JSON of `{v, plan, sessionsPerDay, isOnDemand}` the URL must decode to, with
   every `SetPlan.id` ZEROED (`00000000-0000-0000-0000-000000000000`) — import remints row
   identity by design, so the ids are the one part of the plan the two engines must NOT agree
-  on. `v` is `RoutineShare.currentVersion`; the string is `BlobCodec`'s default escaping
+  on. `v` is the OLDEST version that can read the routine (`RoutineShare.version(for:)`): 2 when a
+  set holds an exercise somebody named, 1 for every other routine, so a code without one still
+  opens on a build from before exercises. The string is `BlobCodec`'s default escaping
   (`.sortedKeys`, slashes escaped), the same canonical form as every other fixture here.
   **Cross-decode is the contract, not byte-identical URLs**: zlib output legitimately differs
   between Apple's and Java's deflate, so each side must decode the OTHER side's URLs. URLs in
@@ -134,11 +181,16 @@ Android port adds one).
   string): encode → decode must yield the same canonical envelope, and the URL must honour the
   documented caps. The 36- and 100-pull drafts must retain their counts across the Swift and
   Kotlin encoders; the share link's 50-set cap is unchanged.
+- `exercise-urls.json`, `exercise-urls-android.json`, `exercise-roundtrip.json` — the same three
+  files for routines that hold an exercise. Every code the encoders make here has `v` 2; one
+  hand-built row carries an exercise under `v` 1 and is still read. The hostile rows are names that
+  a clean typed name could never be, and those are `unreadable`. They are separate files so that
+  the plain ones stay what every released build was tested against.
 
 ## `export/`
 
-**A scenario is EIGHT files**, and all eight are compared byte for byte — 18 scenarios, 144
-files, of which 108 are CSV:
+**A scenario is EIGHT files**, and all eight are compared byte for byte — 24 scenarios, 192
+files, of which 144 are CSV:
 
 | File | What it is |
 | --- | --- |
@@ -160,11 +212,13 @@ files, of which 108 are CSV:
   `AnalysisExport`. Hand-writing any of the outputs defeats the point: `generate` reads the JSON
   back off disk, so the document is made from exactly the bytes Kotlin will read.
 - **`csv-v2-timing-summary` is an ORPHAN.** Its eight files are on disk and both sides verify
-  them, but `scenarios()` in `OracleExport.swift` has no builder for it (17 builders, 18
+  them, but `scenarios()` in `OracleExport.swift` has no builder for it (23 builders, 24
   scenarios on disk). `oracle export scenarios` will therefore never rewrite its input, so the
   day the DTO shape changes it goes stale by hand or not at all. It needs a builder restoring or
   the eight files deleting — a decision for the maintainer, recorded here rather than tidied
   away.
+- `custom-exercise` is a history with exercises somebody named: the name stands where the grip's
+  would, the edge and finger cells stay blank, and a name that starts like a formula is a name.
 
 ## `trend/`
 
@@ -175,20 +229,38 @@ files, of which 108 are CSV:
   heaviest first, they are walked until `fraction` × the total held seconds is covered, and the
   rep crossing that boundary contributes only the slice still needed. `expectKg: null` is the
   blank (nothing qualifies) — never a zero. Compared within 1e-9.
+- `hand-totals.json` — `{description, cases:[{name, reps:[{side, heldSeconds, avgKg, peakKg,
+  outcome}], expect:{left, right}|null}]}`, each hand `{pulls, seconds, avgKg|null, peakKg|null}`.
+  `TrainingLoad.handTotals`, the Left / Right card on the finish screen and in a session's detail.
+  A hand pulled when it held for any time at all; `expect: null` means fewer than two hands pulled
+  and there is no card. `pulls` counts completed pulls only, the rest take every pull of that hand
+  whatever its outcome. A null load was never read — not a zero. Pulls with `side: "both"` belong
+  to neither hand. Compared within 1e-9.
 
 ## `runner/`
 
+56 scenarios, one rule each.
+
 - `<scenario>.json` — `{name, plan, maxes:[{grip:key, side, kg}], timerOnly, steps:[{t, event,
-  cues}], final:{phase, completedRepCount, results:[canonical RepSummary…]}}` (`plan` a canonical
-  JSON string).
+  cues, shows?}], final:{phase, completedRepCount, results:[canonical RepSummary…]}}` (`plan` a
+  canonical JSON string). Two settings of the gauge are present only where they apply:
+  `maxCreditedSampleGapSeconds` (a gauge without a clock of its own) and `engagesOnFirstReading`
+  (one that broadcasts).
   Events: `{"type":"start"}`, `{"type":"sample","kg","micros","batchStart"}`, `{"type":"tick"}`,
   `connectionLost`, `connectionRestored`, `tareCommitted`, `streamRestarted`, `pause`, `resume`,
   `skipRep`, `skipSet`, `abort`. Cues: `{"type":"leadInTick","seconds"}`, `{"type":"armed","side"}`,
   `repStarted`, `repHalfway`, `{"type":"repEnded","completed"}`, `{"type":"restTick","seconds"}`,
   `{"type":"setCompleted","setIndex"}`, `sessionCompleted`, `dropoutWarning`, `connectionLost`.
   `phase` is `idle|leadIn:<slot>|armed:<slot>|working:<slot>|releasing:<slot>|resting:<slot>|paused(<inner>)|finished`.
-  Traces are RECORDED by one engine and REPLAYED by the other (`tools/oracle runner verify` on
-  the Swift side, `RunnerFixtureTests.kt` on the Kotlin side); either side may produce them.
+  `shows` is on the steps where a scenario stops to look at the screen (`RunnerTrace.show()`):
+  `{phase, left, right, leftGrip, rightGrip, handSwitch, breakLeadIn, rep, seconds, total,
+  fraction}`. `left` and `right` are how far each hand has recovered, 0–1, and the two grips its
+  next pull; all four are null unless the routine rests after both hands. `rep` is the counter,
+  `"3/6"`. `seconds`, `total` and `fraction` are the running countdown. A null is asserted like
+  any other value, and numbers are compared within 1e-9.
+  In `custom-exercise` the grip is an exercise, which the runner times like every other.
+  Traces are RECORDED by the Kotlin engine (`RunnerScenarios` in `RunnerTrace.kt`) and REPLAYED by
+  both: `tools/oracle runner verify` on the Swift side, `RunnerFixtureTests.kt` on the Kotlin side.
 
 ## `tools/oracle/` — the Swift engine as a command-line tool
 
@@ -210,12 +282,14 @@ From the repository root:
 ./Fixtures/tools/oracle/build/oracle runner verify Fixtures
 ./Fixtures/tools/oracle/build/oracle share  verify Fixtures
 ./Fixtures/tools/oracle/build/oracle export verify Fixtures
+./Fixtures/tools/oracle/build/oracle agent  verify Fixtures
 ./Fixtures/tools/oracle/build/oracle target-basis verify Fixtures
-./android/build.sh engine    # the Kotlin half — every family, including the four the oracle does not read
+./android/build.sh engine    # the Kotlin half — every family, including those the oracle does not read
 ```
 
-`share verify` reads BOTH `share/urls.json` and `share/urls-android.json`, so it is the command
-that proves the iOS decoder accepts Kotlin's URLs. `export verify` walks the `.json` files on
+`share verify` reads all four `urls` files, Kotlin's `urls-android.json` and
+`exercise-urls-android.json` among them, so it is the command that proves the iOS decoder accepts
+Kotlin's URLs. `export verify` walks the `.json` files on
 disk and re-derives the `.md` and all six `.csv` for each.
 
 ## Regenerating
@@ -230,13 +304,15 @@ There is no `--force`, no confirmation and no dry run: **the authoring commands 
 place on plain invocation.** (`oracle` below is `./Fixtures/tools/oracle/build/oracle`.)
 
 ```sh
-oracle share  generate Fixtures   # rewrites share/urls.json and share/roundtrip.json
+oracle share  generate Fixtures   # rewrites share/[exercise-]urls.json and share/[exercise-]roundtrip.json
+oracle agent  generate Fixtures   # rewrites agent/cases.json and agent/instructions.txt
+oracle target-basis generate Fixtures  # rewrites all of target-basis/
 oracle export scenarios Fixtures  # rewrites export/<scenario>.json from the Swift builders
 oracle export generate Fixtures   # rewrites every export/<scenario>.md and .csv
-oracle runner record   Fixtures   # rewrites runner/*.json from the Swift engine
 ```
 
-Kotlin's recorder is the exception, and deliberately so: `RunnerTraceTests` re-derives every
+`runner/` has one author, the Kotlin engine (`oracle runner record` is a stub that says so), and
+its recorder is the exception, deliberately: `RunnerTraceTests` re-derives every
 trace and compares it byte for byte unless `-Dgetagrip.record=1` is passed, so a Kotlin
 regression cannot quietly rewrite the evidence against itself.
 

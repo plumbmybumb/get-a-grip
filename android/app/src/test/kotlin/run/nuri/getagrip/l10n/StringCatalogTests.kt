@@ -178,6 +178,15 @@ class StringCatalogTests {
         assertTrue(wrong.isEmpty(), "keys and resources disagree:\n" + wrong.joinToString("\n"))
     }
 
+    // MARK: - Voice
+
+    /// The app says "tu". The health notice, which does not, is in the Android-only file.
+    @Test
+    fun frenchSaysTuThroughout() {
+        val polite = Regex("""\b(vous|votre|vos)\b|\b(?!(?:Frez|assez|chez)\b)\p{L}{3,}ez\b""", RegexOption.IGNORE_CASE)
+        assertEquals(emptyList(), values(french).filter { polite.containsMatchIn(it) })
+    }
+
     // MARK: - Escaping
 
     /// Apostrophes and the whitespace that carries meaning.

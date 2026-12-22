@@ -264,6 +264,22 @@ class TwoHandsRunnerTests {
         }
     }
 
+    @Test fun theCountersAgreeWhileTheGaugeConnects() = countersWhileConnecting(HandMode.alternateRounds)
+    @Test fun theCountersAgreeWhileTheGaugeConnectsOnTheOrdinaryScreen() = countersWhileConnecting(HandMode.alternateEachRep)
+
+    /// Until the gauge answers, SET and REP both stand on the first pull, in figures and in words.
+    private fun countersWhileConnecting(handMode: HandMode) {
+        TwoHandsSession(handMode = handMode, connected = false).use { h ->
+            show(h)
+            for (count in listOf("runner-set-count", "runner-rep-count"))
+                compose.onNode(hasText("1/2") and hasAnyAncestor(hasTestTag(count)), useUnmergedTree = true).assertIsDisplayed()
+            val spoken = compose.onNodeWithTag("runner-counters").fetchSemanticsNode()
+                .config[SemanticsProperties.ContentDescription].single()
+            assertTrue(spoken.contains("Set 1 of 2, rep 1 of 2", ignoreCase = true), spoken)
+            capture("connecting-${handMode.name}")
+        }
+    }
+
     private fun assertWordsFit(within: String) = compose.assertWordsFit(within)
 
     /// The grip row between the two hands is where a grip is named, so it carries the news of one.
@@ -501,7 +517,8 @@ class TwoHandsRunnerTests {
 internal fun ComposeTestRule.assertWordsFit(within: String) {
     // On its side a phone has no room for the counters under the panel, in any hand mode.
     val nodes = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and
-        hasAnyAncestor(hasTestTag(within)) and SemanticsMatcher("is laid out") { it.size.height > 0 }, useUnmergedTree = true)
+        hasAnyAncestor(hasTestTag(within)) and SemanticsMatcher("is laid out") { node ->
+            node.size.height > 0 && generateSequence(node) { it.parent }.all { it.layoutInfo.isPlaced } }, useUnmergedTree = true)
     val count = nodes.fetchSemanticsNodes().size
     assertTrue(count > 0, within)
     repeat(count) { index ->
