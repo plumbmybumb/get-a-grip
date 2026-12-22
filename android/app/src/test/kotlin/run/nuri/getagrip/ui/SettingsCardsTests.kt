@@ -50,7 +50,7 @@ class SettingsCardsTests {
         application.database.close()
     }
 
-    private fun theCardsRead(name: String, settings: String, storage: String) {
+    private fun theCardsRead(name: String, settings: String, storage: String, copy: String) {
         compose.runOnUiThread {
             val intent = Intent(application, MainActivity::class.java).putExtra("mockDevice", true)
             controller = Robolectric.buildActivity(MainActivity::class.java, intent).setup().visible()
@@ -62,6 +62,8 @@ class SettingsCardsTests {
         compose.picture(controller.get(), "settings-cards/$name-sound")
         reach(hasText(storage)).assertIsDisplayed()
         compose.picture(controller.get(), "settings-cards/$name-about")
+        reach(hasText(copy)).assertIsWhole()
+        compose.picture(controller.get(), "settings-cards/$name-copy")
     }
 
     /// In the middle of the page, clear of the tab bar that floats over its foot.
@@ -75,12 +77,13 @@ class SettingsCardsTests {
     }
 
     @Test fun inLight() = theCardsRead("light", "Settings",
-        "Stored on this device only. Nothing syncs between devices.")
+        "Stored on this device only. Nothing syncs between devices.", "Copy the diagnostics to the clipboard")
 
     @Test @Config(qualifiers = "fr-w360dp-h740dp-night-xhdpi")
     fun inFrenchInTheDarkAtTheLargestText() {
         RuntimeEnvironment.setFontScale(2f)
         theCardsRead("dark-fr-large", "Réglages",
-            "Enregistré sur cet appareil seulement. Rien ne se synchronise entre appareils.")
+            "Enregistré sur cet appareil seulement. Rien ne se synchronise entre appareils.",
+            "Copier les diagnostics dans le presse-papiers")
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +45,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -91,6 +91,7 @@ import run.nuri.getagrip.store.TemplateStore
 import run.nuri.getagrip.ui.LocalExtraName
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.components.SecondaryButton
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.components.rememberUsedExercises
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.InstrumentSurface
@@ -129,8 +130,7 @@ fun RoutineBuilderHost(
     val focus = LocalFocusManager.current
     /// The step-by-step create flow; an import opens like an edit — see `BuilderMode.walksPages`.
     val creating = mode.walksPages
-    val fontScale = LocalDensity.current.fontScale
-    val largeText = fontScale >= 1.3f
+    val largeText = LocalDensity.current.fontScale >= 1.3f
 
     // **The seed is read ONCE, without observing the store.** `templates.routines` republishes
     // on every write anywhere (a session logged, a sync landing); keyed on it, the draft would
@@ -293,49 +293,38 @@ fun RoutineBuilderHost(
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                when {
-                                    creating -> page.title
-                                    mode is BuilderMode.Importing -> tr("New routine")
-                                    else -> tr("Edit routine")
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.inkPrimary,
-                            )
-                            // **The price of every edit, on every page, and the disabled Save's only
-                            // NEARBY explanation**: it swaps to the validation issue the instant Save refuses.
-                            if (subtitle.isNotEmpty()) {
-                                Text(
-                                    subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (canSave) palette.inkSecondary else palette.armed,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                val title = @Composable { place: Modifier ->
+                    BuilderTitle(
+                        when {
+                            creating -> page.title
+                            mode is BuilderMode.Importing -> tr("New routine")
+                            else -> tr("Edit routine")
+                        },
+                        subtitle, canSave, place,
+                    )
+                }
+                Column(Modifier.background(palette.card)) {
+                    TopAppBar(
+                        title = { if (!largeText) title(Modifier) },
+                        navigationIcon = {
+                            TextButton(onClick = { cancel() }) { Text(tr("Cancel")) }
+                        },
+                        actions = {
+                            TextButton(onClick = { save() }, enabled = canSave && !saving) {
+                                Text(tr("Save"), fontWeight = FontWeight.SemiBold)
                             }
-                        }
-                    },
-                    navigationIcon = {
-                        TextButton(onClick = { cancel() }) { Text(tr("Cancel")) }
-                    },
-                    actions = {
-                        TextButton(onClick = { save() }, enabled = canSave && !saving) {
-                            Text(tr("Save"), fontWeight = FontWeight.SemiBold)
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = palette.card,
-                        titleContentColor = palette.inkPrimary,
-                    ),
-                    // 56, not 64: page 1 has to fit a 360 × 740 dp phone, and the title is two short lines.
-                    // Large text grows the bar with the words rather than clipping them.
-                    expandedHeight = if (largeText) 64.dp * minOf(fontScale, 2f) else 56.dp,
-                )
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = palette.card,
+                            titleContentColor = palette.inkPrimary,
+                        ),
+                        // 56, not 64: page 1 has to fit a 360 × 740 dp phone, and the title is two short lines.
+                        expandedHeight = 56.dp,
+                    )
+                    // Large text leaves no room for a whole word between the two buttons, so the title
+                    // takes the page's width under them.
+                    if (largeText) title(Modifier.padding(horizontal = Metrics.hPadding).padding(bottom = 8.dp))
+                }
             },
             bottomBar = {
                 if (creating) {
@@ -705,6 +694,31 @@ private fun DashedButton(
             fontWeight = FontWeight.SemiBold,
             color = palette.graphite,
         )
+    }
+}
+
+@Composable
+private fun BuilderTitle(title: String, subtitle: String, canSave: Boolean, modifier: Modifier) {
+    val palette = LocalGripPalette.current
+    Column(modifier) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.inkPrimary,
+        )
+        // **The price of every edit, on every page, and the disabled Save's only
+        // NEARBY explanation**: it swaps to the validation issue the instant Save refuses.
+        if (subtitle.isNotEmpty()) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = if (canSave) palette.inkSecondary else palette.armed,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

@@ -11,6 +11,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import org.junit.After
 import org.junit.Rule
@@ -25,6 +27,7 @@ import run.nuri.getagrip.data.MaxRecordEntity
 import run.nuri.getagrip.data.WorkoutLogEntity
 import run.nuri.getagrip.engine.*
 import run.nuri.getagrip.store.*
+import run.nuri.getagrip.ui.components.LocalFloatingTabBarInset
 import run.nuri.getagrip.ui.history.HistoryScreen
 import run.nuri.getagrip.ui.history.SessionDetailContent
 import run.nuri.getagrip.ui.history.SessionDetailContent.RecordFact
@@ -91,13 +94,14 @@ class SessionDetailFlowTests {
     }
 
     private fun show(logs: List<WorkoutLogEntity>, maxes: List<MaxRecordEntity> = emptyList(),
-                     darkTheme: Boolean = false, fontScale: Float = 1f): World {
+                     darkTheme: Boolean = false, fontScale: Float = 1f, tabBar: Dp = 0.dp): World {
         val w = World(logs, maxes).also { world = it }
         WeightUnits.current = WeightUnit.kg
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalTemplateStore provides w.store, LocalHistoryFeed provides w.feed,
-                LocalDayClock provides w.clock, LocalDensity provides Density(density.density, fontScale)) {
+                LocalDayClock provides w.clock, LocalDensity provides Density(density.density, fontScale),
+                LocalFloatingTabBarInset provides tabBar) {
                 GetAGripTheme(darkTheme = darkTheme) { HistoryScreen(onLogSession = {}, feed = w.feed) }
             }
         }
@@ -224,6 +228,23 @@ class SessionDetailFlowTests {
         compose.onAllNodesWithTag("sessionDetail.export").assertCountEquals(0)
         compose.onNodeWithText("Undo").performClick()
         compose.waitUntil(5_000) { w.logCount() == 1 }
+    }
+
+    /// The page's foot is under the tab bar, and a list that opened there looks like a dead tap.
+    @Test @Config(qualifiers = "w360dp-h640dp-mdpi") fun setsOpenedAgainComeIntoView() {
+        val sets = hasContentDescription("Sets") and hasClickAction()
+        val pull = hasContentDescription("Left hand, held 10.0 of 10 seconds", substring = true)
+        show(listOf(measuredLog().first), fontScale = 2f, tabBar = 96.dp)
+        openRow(0)
+        compose.onNode(sets).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNode(pull).assertDoesNotExist()
+        compose.onNode(sets).performScrollTo().performClick()
+        compose.waitForIdle()
+        val opened = compose.onNode(pull).assertIsWhole().fetchSemanticsNode().boundsInRoot
+        val page = compose.onRoot().fetchSemanticsNode().size.height
+        assertTrue(opened.bottom <= page - 96, "$opened on a page of $page")
+        capture("android-session-detail-sets-opened.png")
     }
 
     @Test fun aClimbShowsOnlyWhatWasLogged() {
