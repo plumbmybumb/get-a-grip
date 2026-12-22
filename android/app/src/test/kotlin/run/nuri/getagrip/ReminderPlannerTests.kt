@@ -66,6 +66,14 @@ class ReminderPlannerTests {
         assertTrue(finished.all { it.suppressToday }, "say nothing today, resume tomorrow")
     }
 
+    /// The app sets four at most; a backup made by somebody else can carry one a minute.
+    @Test
+    fun aRoutineNeverHasMoreRemindersThanADayHasSessions() {
+        val everyMinute = (0 until 24 * 60).map { ReminderTime(hour = it / 60, minute = it % 60) }
+        val planned = ReminderPlanner.requests(listOf(input(routineA, "Daily", everyMinute.shuffled())))
+        assertEquals(listOf(0, 1, 2, 3), planned.map { it.hour * 60 + it.minute })
+    }
+
     /// Overshooting the target must not wrap around and re-arm the morning.
     @Test
     fun trainingMoreThanPlannedStillSilencesTheRestOfTheDay() {

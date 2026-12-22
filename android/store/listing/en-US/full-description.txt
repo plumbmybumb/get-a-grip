@@ -18,7 +18,7 @@ SHARE A ROUTINE
 Share a routine by QR code or link, and scan a friend's routine inside the app. Routine sharing works between Get a Grip on Android and iPhone.
 
 TRAIN MORE THAN ONE PERSON
-Add a profile for a friend, a partner or your kids. Everyone has their own routines, history and maxes on the same device. Move a profile to another Android device or to an iPhone with a backup file.
+Add a profile for a friend, a partner or anyone you train with. Everyone has their own routines, history and maxes on the same device. Move a profile to another Android device or to an iPhone with a backup file.
 
 BUILT FOR ANDROID
 An ongoing notification keeps a supported Bluetooth session within reach while the app is in the background. English and French are included. Training data is stored on your device; Android system backup may be available according to your device and backup settings. There is no account to create, no subscription and no advertising.

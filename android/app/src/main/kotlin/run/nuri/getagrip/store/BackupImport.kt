@@ -5,21 +5,17 @@ package run.nuri.getagrip.store
 
 import android.content.Context
 import android.net.Uri
-import android.provider.DocumentsContract
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import run.nuri.getagrip.data.storedNow
 import run.nuri.getagrip.engine.BackupHeader
-import java.io.IOException
 
 /// One backup on its way in, from the picked file to the last word about it.
 ///
@@ -62,7 +58,8 @@ class BackupImport internal constructor(
     private val copy = BackupTransfer.newCopy(context)
     private val reading: Job = scope.launch {
         step = try {
-            backup = BackupTransfer.check(context, picked, copy)
+            val ours = world.gateway.allRoutines().orEmpty().associate { it.id to it.updatedAt }
+            backup = BackupTransfer.check(context, picked, copy, ours = ours)
             Step.Ready
         } catch (error: CancellationException) {
             throw error
@@ -89,7 +86,7 @@ class BackupImport internal constructor(
                 throw error
             } catch (error: Exception) {
                 val why = BackupProblem.storing(error)
-                if (why == BackupProblem.couldNotSave) {
+                if (why.canTryAgain) {
                     problem = why
                     Step.Ready
                 } else {
@@ -134,22 +131,12 @@ class BackupExport internal constructor(
     init {
         scope.launch {
             val header = BackupHeader(storedNow(), givenName, world.settings.bodyWeightKg)
-            val resolver = context.contentResolver
-            var isOpen = false
             step = try {
-                val leftOut = BackupTransfer.export(world.gateway, header) {
-                    // Truncated: the file may be one they chose to replace, and longer.
-                    val stream = resolver.openOutputStream(file, "wt") ?: throw IOException("no such file")
-                    stream.also { isOpen = true }
-                }
+                val leftOut = BackupTransfer.export(context, world.gateway, header, to = file)
                 if (leftOut > 0) Step.LeftOut(leftOut) else Step.Saved
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                // Half a backup is worth nothing, and looks like one.
-                if (isOpen) withContext(Dispatchers.IO) {
-                    runCatching { DocumentsContract.deleteDocument(resolver, file) }
-                }
                 Step.Failed
             }
             if (step == Step.Saved) {

@@ -12,11 +12,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -26,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import run.nuri.getagrip.engine.GaugeKind
 import run.nuri.getagrip.runner.CueSoundLevel
 import run.nuri.getagrip.runner.SessionVibration
@@ -113,7 +116,10 @@ interface RoutineSettings : PersonSettings, DeviceFlags
 /// dropped. Handed to `AndroidAlarmScheduler` and to nothing else.
 interface ReminderLedger {
     val scheduledReminderIdentifiers: Set<String>
-    fun setScheduledReminderIdentifiers(value: Set<String>)
+
+    /// On disk when it returns: an alarm outlives the process, so the note of it must be
+    /// there first.
+    suspend fun setScheduledReminderIdentifiers(value: Set<String>)
 }
 
 /// The in-memory counterpart, for tests. A fresh one is exactly a fresh install.
@@ -143,10 +149,13 @@ class InMemoryRoutineSettings : RoutineSettings {
     override fun setTrainingDayRepairVersion(value: Int) { repairVersion = value }
 }
 
+/// **A damaged file reads as an empty one**, or the app would close at every start with
+/// everybody's training behind it. Names go with it; nobody does — see `Profiles.people`.
+internal fun settingsFile(name: String) =
+    preferencesDataStore(name, corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() })
+
 /// Internal for the test that pins the key names; `SettingsStore` is its one owner.
-internal val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "getagrip.settings",
-)
+internal val Context.settingsDataStore: DataStore<Preferences> by settingsFile("getagrip.settings")
 
 /// The handful of preferences that are not part of a routine.
 ///
@@ -164,8 +173,8 @@ internal val Context.settingsDataStore: DataStore<Preferences> by preferencesDat
 /// **Fire-and-forget, but IN ORDER.** Separate `launch`es on the IO pool let an older write
 /// land last: a draft stash came back after Save cleared it, and a replan's reminder-id
 /// list (what the NEXT replan cancels from) was overwritten by its predecessor. All writes
-/// go through ONE `SerialWriteLane`; only `setProfileList` and `setWhatsNewShownNow` are
-/// awaited.
+/// go through ONE `SerialWriteLane`; only `setProfileList`, `setWhatsNewShownNow` and
+/// `setScheduledReminderIdentifiers` are awaited.
 @Stable
 class SettingsStore(
     context: Context,
@@ -324,7 +333,7 @@ class SettingsStore(
     /// write.
     suspend fun setProfileList(value: ProfileList, forgetting: List<ProfileID> = emptyList()): Boolean {
         try {
-            dataStore.edit { prefs ->
+            editOffMain { prefs ->
                 prefs[profileListKey] = value.toText()
                 forgetting.forEach { StoredPersonSettings.forget(it, prefs) }
             }
@@ -379,9 +388,17 @@ class SettingsStore(
         runBlocking { runCatching { dataStore.edit { it[whatsNewShownKey] = value } } }
     }
 
-    override fun setScheduledReminderIdentifiers(value: Set<String>) {
+    /// Past the lane, which nothing can wait for. In order all the same: only
+    /// `AndroidAlarmScheduler` writes it, one plan at a time.
+    override suspend fun setScheduledReminderIdentifiers(value: Set<String>) {
+        editOffMain { it[scheduledRemindersKey] = value.joinToString("\n") }
         scheduled = value
-        write { it[scheduledRemindersKey] = value.joinToString("\n") }
+    }
+
+    /// DataStore runs a change where it was asked for, and makes the next one wait. Asked for on
+    /// the main thread while `setWhatsNewShownNow` blocks that, neither would ever end.
+    private suspend fun editOffMain(change: (MutablePreferences) -> Unit) {
+        withContext(Dispatchers.IO) { dataStore.edit { change(it) } }
     }
 
     override fun setTrainingDayRepairVersion(value: Int) {

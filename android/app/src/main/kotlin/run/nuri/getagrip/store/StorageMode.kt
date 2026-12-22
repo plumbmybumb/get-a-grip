@@ -6,8 +6,7 @@ package run.nuri.getagrip.store
 import run.nuri.getagrip.engine.L10n
 
 /// Where the routines and session history actually ended up. Shown in Settings › About
-/// unconditionally: someone who thinks device-only history is backed up finds out when they
-/// lose the device.
+/// unconditionally, because where a history is kept is only missed once the phone is.
 ///
 /// TRANSLATION NOTE (Sources/Store/StorageMode.swift): iOS has three cases (App Group,
 /// CloudKit fallbacks). **Android has one**, `localOnly`: no CloudKit, Room in the app's
@@ -21,8 +20,6 @@ enum class StorageMode {
 
     val aboutLine: String
         get() = when (this) {
-            localOnly -> L10n.tr(
-                "Stored on this device only. Nothing syncs between devices."
-            )
+            localOnly -> L10n.tr("Stored on this device and in its backups.")
         }
 }

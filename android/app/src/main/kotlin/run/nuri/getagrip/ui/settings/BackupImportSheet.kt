@@ -130,6 +130,8 @@ private fun Card(backup: BackupImport) {
                     if (step.outcome.alreadyHere > 0) Line(tr("Already here: %d", step.outcome.alreadyHere))
                 } else {
                     Line(counts(file.counts), Modifier.testTag("backup.counts"))
+                    if (file.updates > 0) Line(tr("Updates routines you have: %d", file.updates))
+                    if (file.isFromNewerApp) Line(tr("From a newer Get a Grip. Update the app first to keep everything."))
                 }
                 if (file.skipped > 0) Line(tr("Skipped: %d", file.skipped))
                 if (backup.leftRemindersOff) Line(tr("Reminders are off for the new routines."))

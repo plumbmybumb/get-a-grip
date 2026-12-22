@@ -12,10 +12,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -26,6 +29,9 @@ import org.robolectric.annotation.Config
 import run.nuri.getagrip.engine.GaugeKind
 import run.nuri.getagrip.ui.units.WeightUnit
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -54,6 +60,26 @@ class PersonSettingsTests {
             .entries.associate { (key: Preferences.Key<*>, value) -> key.name to value }
     }
 
+    /// The first launch does both at once: reminders are noted while the one blocking write
+    /// holds the main thread, which the other must not be waiting for.
+    @Test fun aBlockingWriteNeverWaitsForOneAskedForOnTheSameThread() {
+        val settings = SettingsStore(context, owner)
+        val main = Executors.newSingleThreadExecutor()
+        val done = CountDownLatch(1)
+        try {
+            CoroutineScope(main.asCoroutineDispatcher()).launch {
+                launch { settings.setScheduledReminderIdentifiers(setOf("doigt.routine.A.r0480")) }
+                launch { settings.setProfileList(ProfileList()) }
+                yield()
+                settings.setWhatsNewShownNow(1)
+            }.invokeOnCompletion { done.countDown() }
+            assertTrue(done.await(20, TimeUnit.SECONDS), "the two wait for each other")
+        } finally {
+            // What it never got to run, or the file stays locked for every test after this one.
+            main.shutdownNow().forEach(Runnable::run)
+        }
+    }
+
     @Test fun yourValuesKeepTheKeysEveryVersionHasUsed() {
         val settings = SettingsStore(context, owner)
         settings.setLastStartedRoutineID(routine)
@@ -65,7 +91,7 @@ class PersonSettingsTests {
         settings.setDidAskNotificationPermission(true)
         settings.setDeniedNotifications(true)
         settings.setTrainingDayRepairVersion(1)
-        settings.setScheduledReminderIdentifiers(setOf("doigt.routine.A.r0480"))
+        runBlocking { settings.setScheduledReminderIdentifiers(setOf("doigt.routine.A.r0480")) }
         settings.setReviewRequested(true)
         settings.setFrezIntroSeen(true)
         settings.setCueSoundEnabled(true)

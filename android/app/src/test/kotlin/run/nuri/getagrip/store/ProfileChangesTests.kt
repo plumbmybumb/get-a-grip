@@ -3,9 +3,11 @@
 
 package run.nuri.getagrip.store
 
+import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.preferencesDataStoreFile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +34,7 @@ import run.nuri.getagrip.engine.SessionPlan
 import run.nuri.getagrip.engine.SetPlan
 import run.nuri.getagrip.runner.FinishedSessionDraft
 import run.nuri.getagrip.runner.FinishedSessionDraftStore
+import run.nuri.getagrip.ui.history.ShareCache
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -44,6 +47,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+
+private val Context.damagedSettings by settingsFile("damaged")
 
 /// Who there is, from one run of the app to the next: added, renamed, deleted, found and
 /// lost. Over the real settings file and real databases; a relaunch is a second set of
@@ -295,6 +300,8 @@ class ProfileChangesTests {
         alex.fill("Evening")
         run.finishWrites()
         val before = storedKeys()
+        val shared = File(ShareCache.directory(context), "last/alex.csv").apply { parentFile!!.mkdirs() }
+        shared.writeText("everything Alex pulled")
         assertTrue(run.profiles.delete(alex.id))
         run.kill()
         assertTrue(alex.id.exists())
@@ -306,6 +313,7 @@ class ProfileChangesTests {
         assertFalse(alex.id.exists())
         assertEquals(emptyList(), context.databaseList().filter { alex.id.extra.toString() in it }, "nor its side files")
         assertNull(drafts(alex.id).load())
+        assertFalse(shared.exists(), "nor what was last shared of them")
         assertEquals(before.filterNot { it.endsWith("." + alex.id.extra) }.toSet(), storedKeys())
         assertNull(next.settings.profileList.extra(alex.id.extra!!))
 
@@ -407,6 +415,22 @@ class ProfileChangesTests {
         next.kill()
         assertEquals(listOf("Me"), Run().started().names())
         assertFalse(alex.id.exists())
+    }
+
+    /// The file itself unreadable, where every start used to end in a crash.
+    @Test fun aDamagedSettingsFileCostsTheNamesAndNobody() = runBlocking<Unit> {
+        val run = Run().started()
+        val alex = run.add("Alex").apply { fill("Evening") }.id
+        run.finishWrites()
+        run.kill()
+        context.preferencesDataStoreFile("damaged").apply { parentFile!!.mkdirs() }.writeBytes(ByteArray(512))
+
+        val next = Run(context.damagedSettings).started()
+        assertEquals(listOf("Me", "Profile"), next.names())
+        assertTrue(alex.exists())
+        assertEquals(listOf("Evening"), next.show(alex).templates.routines.map { it.name })
+        assertTrue(next.profiles.rename(alex, "Alex"), "and it can be written again")
+        assertEquals(listOf("Me", "Alex"), next.names())
     }
 
     // MARK: - Somebody who cannot be opened

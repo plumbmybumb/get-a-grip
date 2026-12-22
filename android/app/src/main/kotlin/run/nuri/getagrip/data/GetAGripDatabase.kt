@@ -73,8 +73,17 @@ interface SessionTemplateDao {
 /// over every log.
 @Dao
 interface WorkoutLogDao {
-    @Query("SELECT * FROM WorkoutLog WHERE dayKey >= :earliest ORDER BY startedAt ASC")
+    // MARK: - Lists
+    //
+    // Without the plan and the pulls, which are nearly all of a row's size and more than a
+    // phone can hold at once in a long enough history. **Such a row is never written back**:
+    // it would take both from the one that is stored.
+
+    @Query("SELECT $LISTED FROM WorkoutLog WHERE dayKey >= :earliest ORDER BY startedAt ASC")
     suspend fun from(earliest: Int): List<WorkoutLogEntity>
+
+    @Query("SELECT $LISTED FROM WorkoutLog ORDER BY startedAt ASC")
+    suspend fun list(): List<WorkoutLogEntity>
 
     @Query("SELECT * FROM WorkoutLog ORDER BY startedAt ASC")
     suspend fun all(): List<WorkoutLogEntity>
@@ -100,6 +109,9 @@ interface WorkoutLogDao {
     @Query("SELECT * FROM WorkoutLog WHERE id = :id")
     suspend fun byId(id: UUID): WorkoutLogEntity?
 
+    @Query("SELECT * FROM WorkoutLog WHERE id IN (:ids) ORDER BY startedAt DESC")
+    suspend fun byIds(ids: List<UUID>): List<WorkoutLogEntity>
+
     @Query("SELECT * FROM WorkoutLog WHERE templateID = :templateID ORDER BY startedAt ASC")
     suspend fun byTemplate(templateID: UUID): List<WorkoutLogEntity>
 
@@ -110,6 +122,10 @@ interface WorkoutLogDao {
     @Query("UPDATE WorkoutLog SET dayKey = :dayKey WHERE id = :id")
     suspend fun refile(id: UUID, dayKey: Int)
 }
+
+private const val LISTED = "id, startedAt, finishedAt, dayKey, templateID, templateName, '' AS planData, " +
+    "'' AS resultsData, sessionsPerDayTarget, totalHeldSeconds, peakKg, avgKg, completedReps, plannedReps, " +
+    "rpe, fingerStrainRaw, durationMinutes, notes, kindRaw"
 
 /// The slice of a `WorkoutLog` row that says which day it is filed under, and why — see
 /// `TemplateStore.repairTrainingDays`.

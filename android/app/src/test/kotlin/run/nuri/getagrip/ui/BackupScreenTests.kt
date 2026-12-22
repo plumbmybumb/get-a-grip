@@ -265,6 +265,7 @@ class BackupScreenTests {
 
     @Test fun aBackupIsLookedAtConfirmedAndCounted() {
         launch()
+        compose.onNodeWithText("One file per profile.").assertDoesNotExist()
         val asked = ask("backup.import")
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, asked.intent.action)
         assertEquals("*/*", asked.intent.type)
@@ -272,8 +273,9 @@ class BackupScreenTests {
         settle { importing()?.step == BackupImport.Step.Ready }
         compose.onNodeWithText("Backup of Zoé", substring = true).assertExists()
         compose.onNodeWithTag("backup.counts").assertTextEquals("Routines: 2 · Workouts: 2 · Maxes: 2 · Tests: 1")
-        compose.onNodeWithText("Skipped", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("Reminders", substring = true).assertDoesNotExist()
+        listOf("Skipped", "Reminders", "Updates", "From a newer").forEach {
+            compose.onNodeWithText(it, substring = true).assertDoesNotExist()
+        }
         assertEquals(emptyList(), workouts(application.profiles.own), "nothing before the confirm tap")
 
         tap("Import")
@@ -302,6 +304,7 @@ class BackupScreenTests {
         // Over the body weight and over the data.
         compose.onAllNodesWithText("ALEX").assertCountEquals(2)
         compose.onNodeWithText("YOUR DATA").assertDoesNotExist()
+        compose.onNodeWithText("One file per profile.").assertExists()
         open(sample)
         button("Import").assertDoesNotExist()
         tap("Import into Alex")
@@ -329,11 +332,38 @@ class BackupScreenTests {
             if ("\"type\":\"routine\"" !in line) line
             else line.replace(Regex("\"updatedAt\":\\d+"), "\"updatedAt\":${Instant.now().toEpochMilli() - 1_000}")
         })
+        compose.onNodeWithText("Updates routines you have: 2").assertExists()
         tap("Import")
         settle { importing()?.step is BackupImport.Step.Done }
+        compose.onNodeWithText("Updates", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("backup.counts").assertTextEquals("Routines: 2 · Workouts: 0 · Maxes: 0 · Tests: 0")
         compose.onNodeWithText("Already here: 5").assertExists()
         compose.onNodeWithText("Reminders", substring = true).assertDoesNotExist()
+    }
+
+    /// It can be read, and what this version has no place for stays behind.
+    @Test fun aBackupFromANewerAppSaysToUpdateFirst() {
+        launch()
+        open(sample.replaceFirst("\"version\":1", "\"version\":1,\"mood\":\"good\""))
+        compose.onNodeWithText("From a newer Get a Grip. Update the app first to keep everything.").assertExists()
+        button("Import").assertExists()
+    }
+
+    /// Each holds everything about somebody. The one this run makes is not among them.
+    @Test fun copiesFromAKilledRunAreGoneAtLaunch() {
+        val left = listOf("backup-import", "backup-export").map { folder ->
+            File(application.cacheDir, "$folder/left").apply {
+                parentFile!!.mkdirs()
+                writeText(sample)
+                setLastModified(System.currentTimeMillis() - 60_000)
+            }
+        }
+        launch()
+        settle { left.none { it.exists() } }
+        open(sample)
+        tap("Import")
+        settle { importing()?.step is BackupImport.Step.Done }
+        assertEquals(2, workouts(application.profiles.own).size)
     }
 
     @Test fun cancelStoresNothingAndRefusedSaysWhy() {

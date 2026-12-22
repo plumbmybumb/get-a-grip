@@ -418,10 +418,14 @@ internal object MonotoneCubic {
 /// Where the chart's ticks fall, as Swift Charts picks them: round values from zero, and
 /// dates on calendar boundaries.
 internal object MaxChartAxes {
+    /// The heaviest load an axis is made for. A stored one can be too small to divide into
+    /// steps, or no number at all: those stand on a scale of 1.
+    fun scaleFor(maxValue: Double): Double = if (maxValue.isFinite() && maxValue >= 0.01) maxValue else 1.0
+
     /// Zero to a round ceiling at or above `maxValue`, in steps of 1, 2 or 5 × 10ⁿ, about
     /// `count` intervals.
     fun valueTicks(maxValue: Double, count: Int): List<Double> {
-        val ceiling = if (maxValue > 0 && maxValue.isFinite()) maxValue else 1.0
+        val ceiling = scaleFor(maxValue)
         val raw = ceiling / count
         val magnitude = Math.pow(10.0, kotlin.math.floor(kotlin.math.log10(raw)))
         val step = listOf(1.0, 2.0, 5.0, 10.0).map { it * magnitude }.first { it >= raw - 1e-9 }

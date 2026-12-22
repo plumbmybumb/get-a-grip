@@ -37,8 +37,12 @@ import java.util.UUID
 interface StoreGateway {
     suspend fun allRoutines(): List<SessionTemplateEntity>?
     suspend fun routine(id: UUID): SessionTemplateEntity?
+
+    /// Sessions WITHOUT their plans and pulls — see `WorkoutLogDao`. `log` and `logs` (newest
+    /// first) read whole ones.
     suspend fun logsFrom(dayKey: Int): List<WorkoutLogEntity>?
     suspend fun allLogs(): List<WorkoutLogEntity>?
+    suspend fun logs(ids: List<UUID>): List<WorkoutLogEntity>? = ids.mapNotNull { log(it) }
     suspend fun allMaxes(): List<MaxRecordEntity>?
 
     /// Every critical force test, oldest first. Null when the read FAILED.
@@ -132,7 +136,9 @@ class RoomStoreGateway(
     override suspend fun logsFrom(dayKey: Int): List<WorkoutLogEntity>? =
         read { db.logs().from(dayKey) }
 
-    override suspend fun allLogs(): List<WorkoutLogEntity>? = read { db.logs().all() }
+    override suspend fun allLogs(): List<WorkoutLogEntity>? = read { db.logs().list() }
+
+    override suspend fun logs(ids: List<UUID>): List<WorkoutLogEntity>? = read { db.logs().byIds(ids) }
 
     override suspend fun allMaxes(): List<MaxRecordEntity>? = read { db.maxes().all() }
 

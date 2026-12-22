@@ -21,7 +21,7 @@ import java.time.ZoneId
 /// week somebody trains.
 object AnalysisExportAssembler {
 
-    /// - logs: every session, any order — the formatter sorts.
+    /// - logs: every session with its plan, any order — the formatter sorts. Walked once.
     /// - maxRecords: every `MaxRecordEntity` ever written, any order.
     /// - reps: the caller's cached decode, one entry per log.
     /// - displayName: the live routine name, falling back to the frozen one (History's
@@ -29,7 +29,7 @@ object AnalysisExportAssembler {
     /// - today: from `DayClock`, never `Instant.now()` — the 8-week boundary is from the
     ///   day being lived.
     fun input(
-        logs: List<WorkoutLogEntity>,
+        logs: Iterable<WorkoutLogEntity>,
         maxRecords: List<MaxRecordEntity>,
         criticalForceRecords: List<CriticalForceRecordEntity> = emptyList(),
         /// True for a single workout's export: it prints no tests, but still LOOKS them up —
@@ -92,7 +92,7 @@ object AnalysisExportAssembler {
 
         // Frozen per session, so the CURRENT figure is the newest session's, keeping this
         // file free of the routine table.
-        val newestTarget = logs.maxByOrNull { it.startedAt }?.sessionsPerDayTarget
+        val newestTarget = sessions.maxByOrNull { it.startedAt }?.sessionsPerDayTarget
 
         return AnalysisExport.Input(
             sessions = sessions,

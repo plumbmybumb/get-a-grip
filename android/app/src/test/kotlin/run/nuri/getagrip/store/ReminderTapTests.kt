@@ -3,9 +3,11 @@
 
 package run.nuri.getagrip.store
 
+import android.app.AlarmManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -15,6 +17,7 @@ import org.robolectric.annotation.Config
 import run.nuri.getagrip.MainActivity
 import run.nuri.getagrip.runner.LiveUpdateNotification
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -51,6 +54,26 @@ class ReminderTapTests {
         assertNull(before.savedIntent.action)
         assertNull(after.savedIntent.action)
         assertNotEquals(after.requestCode, reminder.requestCode)
+    }
+
+    /// The system refuses an alarm in the middle of a plan: the ones before it are set, and
+    /// have to be known to be cancelled.
+    @Test fun aPlanThatFailsHalfwayLeavesNoAlarmNobodyKnowsAbout() = runBlocking<Unit> {
+        shadowOf(context).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val ledger = object : ReminderLedger {
+            override var scheduledReminderIdentifiers = emptySet<String>()
+            override suspend fun setScheduledReminderIdentifiers(value: Set<String>) { scheduledReminderIdentifiers = value }
+        }
+        fun reminder(name: String, hour: Int) = ReminderPlanner.PlannedReminder(name, "Morning", "Time to pull", hour, minute = 0)
+        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
+        val scheduler = AndroidAlarmScheduler(context, ledger)
+        scheduler.apply(listOf(reminder("before", 7)))
+
+        assertFails { scheduler.apply(listOf(reminder("first", 8), reminder("no such hour", 99), reminder("last", 10))) }
+        assertEquals(2, alarms.scheduledAlarms.size)
+        scheduler.apply(emptyList())
+        assertEquals(0, alarms.scheduledAlarms.size)
+        assertEquals(emptySet(), ledger.scheduledReminderIdentifiers)
     }
 
     @Test fun onlyATapIsATap() {

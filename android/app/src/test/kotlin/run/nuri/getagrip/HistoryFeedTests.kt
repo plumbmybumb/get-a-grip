@@ -118,6 +118,54 @@ class HistoryFeedTests {
         assertEquals(listOf(fresh.id), feed.logs.map { it.id }, "a read that began before the write is not current")
     }
 
+    /// Lists its rows without their pulls, as the database does, and counts who asks for them.
+    private class ListingSource(private val rows: List<WorkoutLogEntity>) : HistorySource {
+        var asked = 0
+        var fails = false
+        override suspend fun allLogs() = rows.map { it.copy(resultsData = "") }
+        override suspend fun whole(logs: List<WorkoutLogEntity>): List<WorkoutLogEntity>? {
+            asked += logs.size
+            return if (fails) null else rows.filter { row -> logs.any { it.id == row.id } }.reversed()
+        }
+        override suspend fun allMaxes() = emptyList<MaxRecordEntity>()
+    }
+
+    private fun trained(sessions: Int, pulls: Int): List<WorkoutLogEntity> = (0 until sessions).map { day ->
+        WorkoutLogEntity(startedAt = Instant.ofEpochSecond(day * 86_400L), completedReps = pulls,
+            resultsData = BlobCodec.encodeAll(List(pulls) { RepSummary(repIndex = it, grip = GripSpec(10 + day)) })!!)
+    }
+
+    @Test fun pullsAreKeptUpToALimitAndReadAgainPastIt() = runTest {
+        val rows = trained(sessions = 100, pulls = 10)
+        val source = ListingSource(rows)
+        val feed = HistoryFeed(source, this, StandardTestDispatcher(testScheduler), maxPullsKept = 300)
+        feed.refresh(); advanceUntilIdle()
+        assertEquals(100, source.asked)
+        rows.forEach { assertEquals(it.reps.first().grip, feed.leadingGrip(it)) }
+
+        val newest = feed.logs.take(30)
+        val older = feed.logs.drop(30)
+        newest.forEach { assertSame(feed.reps(it), feed.reps(it)) }
+        assertEquals(100, source.asked, "what is kept is not read again")
+        older.forEach { assertEquals(10, feed.reps(it).size) }
+        assertEquals(170, source.asked, "and the rest is never kept")
+
+        feed.refresh(); advanceUntilIdle()
+        assertEquals(170, source.asked, "a save reads only what is new")
+        assertEquals(rows.map { it.resultsData }.reversed(), feed.whole(feed.logs).map { it.resultsData }.toList())
+    }
+
+    @Test fun pullsThatCannotBeReadKeepTheLastCompleteSnapshot() = runTest {
+        val source = ListingSource(trained(sessions = 40, pulls = 1))
+        source.fails = true
+        val feed = HistoryFeed(source, this, StandardTestDispatcher(testScheduler))
+        feed.refresh(); advanceUntilIdle()
+        assertFalse(feed.hasLoaded)
+        source.fails = false
+        feed.refresh(); advanceUntilIdle()
+        assertEquals(40, feed.logs.size)
+    }
+
     @Test fun theFoldsArriveWithTheListsTheyDescribe() = runTest {
         val crimp = GripSpec(20, FingerSet.four, GripPosition.halfCrimp)
         val pinch = GripSpec(30, FingerSet.four, GripPosition.pinch)

@@ -5,6 +5,8 @@ package run.nuri.getagrip.ui
 
 import run.nuri.getagrip.ui.components.MaxChartAxes
 import run.nuri.getagrip.ui.components.MonotoneCubic
+import run.nuri.getagrip.ui.criticalforce.niceCeiling
+import run.nuri.getagrip.ui.history.TrendChartGeometry
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.Test
@@ -54,6 +56,16 @@ class MaxChartMathTests {
         assertEquals(listOf(0.0, 20.0, 40.0, 60.0, 80.0), MaxChartAxes.valueTicks(71.0, 4))
         assertEquals(listOf(0.0, 50.0, 100.0), MaxChartAxes.valueTicks(88.0, 3))
         assertTrue(MaxChartAxes.valueTicks(0.0, 4).last() > 0.0, "An empty chart still has a scale")
+    }
+
+    /// A backup can hold any number a file can: these used to end in no ticks, or in memory.
+    @Test fun aLoadOfNearlyNothingStillHasAScale() {
+        for (kg in listOf(0.0, Double.MIN_VALUE, 2.0E-323, 1e-300, 1e-12, 0.009, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+            for (ticks in listOf(MaxChartAxes.valueTicks(kg, 4), MaxChartAxes.valueTicks(kg, 3), TrendChartGeometry.valueTicks(kg))) {
+                assertTrue(ticks.size in 3..6 && ticks.last() >= 1.0 && ticks.last().isFinite(), "$kg: $ticks")
+            }
+            assertTrue(niceCeiling(kg) in 1.0..3.0, "$kg: ${niceCeiling(kg)}")
+        }
     }
 
     @Test fun datesLandOnCalendarBoundariesAndNeverCrowd() {

@@ -145,4 +145,15 @@ class RoutineDeckSelectionTests {
         }
         compose.onNodeWithTag("done").assertTextEquals("1")
     }
+
+    @Test fun twoHundredRoutinesComposeOnlyTheNearCards() {
+        val all = seed(*Array(200) { "Routine ${it + 1}" })
+        compose.setContent {
+            CompositionLocalProvider(LocalTemplateStore provides store) {
+                GetAGripTheme { RoutineDeck(routines = all, templates = store, selectedID = all[99].id) }
+            }
+        }
+        compose.onNodeWithText("Routine 100").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText("Routine ", substring = true).fetchSemanticsNodes().size < 10)
+    }
 }

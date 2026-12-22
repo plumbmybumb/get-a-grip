@@ -20,6 +20,7 @@ import run.nuri.getagrip.R
 import run.nuri.getagrip.engine.DayStamp
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.ReminderTime
+import run.nuri.getagrip.engine.RoutineDraft
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -104,7 +105,9 @@ object ReminderPlanner {
             // Front of the TRAINING day (from `DayStamp.ROLLOVER_HOUR`): a 01:00 reminder
             // is the last slot of the evening before, and counting it first would spend the
             // morning's suppression on it.
-            val sorted = routine.reminders.toSet().sorted()
+            // No more than a day can have sessions, which is all the app itself can set: a
+            // row from elsewhere may ask for one every minute.
+            val sorted = routine.reminders.toSet().sorted().take(RoutineDraft.sessionsRange.last)
             val owed = maxOf(0, sorted.size - maxOf(0, routine.outstandingToday))
             val suppressed = sorted.sortedBy { trainingDayMinute(it) }.take(owed).toSet()
             for (slot in sorted) {
@@ -192,11 +195,11 @@ class AndroidAlarmScheduler(
         // cancelled: the user has not said no.
         if (!canPost()) return
 
-        val scheduled = HashSet<String>()
-        for (item in planned) {
-            schedule(item)
-            scheduled.add(item.identifier)
-        }
+        // Old and new together, noted before the first is set: the system can refuse one
+        // halfway, and an alarm nobody knows about can never be cancelled.
+        val scheduled = planned.map { it.identifier }.toSet()
+        ledger.setScheduledReminderIdentifiers(ours + scheduled)
+        planned.forEach { schedule(it) }
 
         // Only now drop what the new plan no longer covers.
         (ours - scheduled).forEach { cancel(it) }

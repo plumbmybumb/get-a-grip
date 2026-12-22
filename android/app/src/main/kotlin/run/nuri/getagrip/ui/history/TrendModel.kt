@@ -61,6 +61,10 @@ data class TrendModel(
         /// flattery. Kilograms whatever the display unit, as on iOS.
         const val STEADY_BAND_KG = 0.5
 
+        /// Over all routines, newest first: far more than anybody trains, and an end to the
+        /// cards and lines a backup made by somebody else can ask for.
+        const val MAX_GRIPS = 1_000
+
         /// A rep the LOAD chart may count: it finished, and a gauge was watching. Gauge-free
         /// reps log 0 kg (truthfully: nothing was measured), and charting those zeros dragged
         /// a grip's line to the floor. The month grid still counts those sessions; only the
@@ -105,6 +109,7 @@ data class TrendModel(
             }
             val groups = HashMap<String, Group>()
             val order = mutableListOf<String>()
+            var grips = 0
 
             for (log in logs) {
                 if (isCancelled()) return TrendModel(emptyList())
@@ -121,8 +126,9 @@ data class TrendModel(
                 var chartedAny = false
                 for (rep in reps(log)) {
                     if (!chartable(rep)) continue
-                    chartedAny = true
                     val grip = rep.grip.key
+                    if (grip !in group.gripCounts && ++grips > MAX_GRIPS) continue
+                    chartedAny = true
                     group.gripCounts[grip] = rep.grip to ((group.gripCounts[grip]?.second ?: 0) + 1)
                     held[grip] = (held[grip] ?: 0.0) + rep.heldSeconds
                     weighted[grip] = (weighted[grip] ?: 0.0) + rep.avgKg * rep.heldSeconds

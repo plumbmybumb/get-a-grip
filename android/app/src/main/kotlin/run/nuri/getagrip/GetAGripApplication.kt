@@ -23,6 +23,7 @@ import run.nuri.getagrip.runner.LiveUpdateNotification
 import run.nuri.getagrip.runner.SessionForegroundService
 import run.nuri.getagrip.store.AlarmGraceBackstop
 import run.nuri.getagrip.store.AndroidAlarmScheduler
+import run.nuri.getagrip.store.BackupTransfer
 import run.nuri.getagrip.store.AndroidGaugeClientFactory
 import run.nuri.getagrip.store.DayClock
 import run.nuri.getagrip.store.DayClockReceiver
@@ -86,8 +87,10 @@ class GetAGripApplication : Application() {
         observeProcessLifecycle()
         // Export copies left behind by an earlier run. Off the main thread, and only what
         // is older than a day — see `ShareCache` for why not everything.
+        val launched = System.currentTimeMillis()
         storeScope.launch(Dispatchers.IO) {
             ShareCache.purge(ShareCache.directory(this@GetAGripApplication), ShareCache.staleAfterMillis)
+            BackupTransfer.removeLeftovers(this@GetAGripApplication, launched)
         }
         storeScope.launch { profiles.start() }
         storeScope.launch {

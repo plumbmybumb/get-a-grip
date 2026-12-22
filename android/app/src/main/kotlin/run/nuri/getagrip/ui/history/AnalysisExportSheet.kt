@@ -73,13 +73,15 @@ fun AnalysisExportSheet(request: AnalysisExportRequest, onClose: () -> Unit) {
     var detail by remember { mutableStateOf(AnalysisExport.CSVDetail.summary) }
     val selected = if (request.isWorkout) AnalysisExport.CSVScope.workout else range
     // The sheet is up the instant it is asked for; the rows are assembled behind it.
-    val input by produceState<AnalysisExport.Input?>(null, request) {
-        value = withContext(Dispatchers.Default) { request.assemble() }
+    // A failure is a read that failed, or a history that does not fit in memory as one text.
+    val assembled by produceState<Result<AnalysisExport.Input>?>(null, request) {
+        value = withContext(Dispatchers.Default) { runCatching { request.assemble() } }
     }
-    val document by produceState<AnalysisExport.CSVDocument?>(null, input, selected, detail) {
+    val input = assembled?.getOrNull()
+    val document by produceState<Result<AnalysisExport.CSVDocument>?>(null, input, selected, detail) {
         value = null
         val ready = input ?: return@produceState
-        value = withContext(Dispatchers.Default) { AnalysisExport.csv(ready, selected, detail) }
+        value = withContext(Dispatchers.Default) { runCatching { AnalysisExport.csv(ready, selected, detail) } }
     }
     var justCopied by remember(selected, detail) { mutableStateOf(false) }
     var shareFailed by remember(selected, detail) { mutableStateOf(false) }
@@ -126,8 +128,10 @@ fun AnalysisExportSheet(request: AnalysisExportRequest, onClose: () -> Unit) {
             }
             Text(tr("A CSV for your AI assistant or spreadsheet. Summary groups pulls by set and hand."),
                 style = MaterialTheme.typography.bodyMedium, color = palette.inkSecondary)
-            val ready = document
-            if (ready == null) {
+            val ready = document?.getOrNull()
+            if (assembled?.isFailure == true || document?.isFailure == true) {
+                Text(tr("Couldn't save. Try again."), color = palette.alarm)
+            } else if (ready == null) {
                 Text(tr("Preparing export…"), color = palette.inkSecondary)
                 CircularProgressIndicator()
             } else if (ready.isEmpty) {

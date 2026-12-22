@@ -14,7 +14,7 @@ import run.nuri.getagrip.R
 // twice: once positioned (`%1$s · %2$s`) and once under the unpositioned
 // alias `:engine` writes, so both resolve to the one positioned resource.
 
-val STRING_KEYS: Map<String, Int> = buildMap(1492) {
+val STRING_KEYS: Map<String, Int> = buildMap(1491) {
     string_keysChunk0(this)
     string_keysChunk1(this)
     string_keysChunk2(this)
@@ -1263,7 +1263,6 @@ private fun string_keysChunk8(into: MutableMap<String, Int>) {
     into["Stored on this device and in its backups."] = R.string.s_stored_on_this_device_and_in_its_backups
     into["Stored on this device and synced to your private iCloud when available."] = R.string.s_stored_on_this_device_and_synced_to_your_private_icloud
     into["Stored on this device only."] = R.string.s_stored_on_this_device_only
-    into["Stored on this device only. Nothing syncs between devices."] = R.string.a_stored_on_this_device_only_nothing_syncs_between_devices
     into["Summary"] = R.string.s_summary
     into["Support"] = R.string.s_support
     into["Swap"] = R.string.s_swap
@@ -1402,10 +1401,10 @@ private fun string_keysChunk8(into: MutableMap<String, Int>) {
     into["Weight units"] = R.string.s_weight_units
     into["Weighted hangs"] = R.string.s_weighted_hangs
     into["Weighted or max hangs done without the gauge."] = R.string.s_weighted_or_max_hangs_done_without_the_gauge
+    into["Weiheng"] = R.string.s_weiheng
 }
 
 private fun string_keysChunk9(into: MutableMap<String, Int>) {
-    into["Weiheng"] = R.string.s_weiheng
     into["What are you measuring?"] = R.string.s_what_are_you_measuring
     into["What it measures"] = R.string.s_what_it_measures
     into["What you can pull on each grip"] = R.string.s_what_you_can_pull_on_each_grip

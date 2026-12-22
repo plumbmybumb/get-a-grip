@@ -23,6 +23,7 @@ import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.RoutineDraft
 import run.nuri.getagrip.engine.RoutineShare
 import run.nuri.getagrip.runner.FinishedSessionDraftStore
+import run.nuri.getagrip.ui.history.ShareCache
 import java.io.File
 import java.util.UUID
 
@@ -304,6 +305,8 @@ class Profiles(
         val marked = list.extras.filter { it.isDeleted }.map { ProfileID(it.id) }
         if (marked.isEmpty()) return
         val gone = withContext(Dispatchers.IO) {
+            // Any of what was last shared may be theirs.
+            ShareCache.purge(ShareCache.directory(context))
             marked.filter { id ->
                 context.deleteDatabase(id.databaseName)
                 drafts(id).clear()

@@ -27,7 +27,6 @@
     <string name="a_d_months_ago">il y a %d mois</string>
     <string name="a_over_a_year_ago">il y a plus d\'un an</string>
     <string name="a_couldn_t_render_the_card_try_again">Impossible de dessiner la carte. Réessaie.</string>
-    <string name="a_stored_on_this_device_only_nothing_syncs_between_devices">Enregistré sur cet appareil seulement. Rien ne se synchronise entre appareils.</string>
     <string name="a_this_routine_asks_for_d_a_day">Cette routine en demande %d par jour.</string>
     <string name="a_couldn_t_open_the_camera_open_the_routine_link_instead">Impossible d’ouvrir la caméra. Ouvre plutôt le lien de la routine.</string>
     <string name="a_point_your_camera_at_a_get_a_grip_routine_qr_code">Vise le QR code d’une routine Get a Grip avec ta caméra.</string>

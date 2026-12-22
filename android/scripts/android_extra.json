@@ -109,11 +109,6 @@
       "fr": "Impossible de dessiner la carte. Réessaie."
     },
     {
-      "en": "Stored on this device only. Nothing syncs between devices.",
-      "fr": "Enregistré sur cet appareil seulement. Rien ne se synchronise entre appareils.",
-      "//": "Android stores locally; the iOS twin of this line talks about CloudKit."
-    },
-    {
       "en": "This routine asks for %d a day.",
       "fr": "Cette routine en demande %d par jour.",
       "//": "The Android summary screen says what the day still owes; the iOS summary does not carry this line."

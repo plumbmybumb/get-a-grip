@@ -108,6 +108,19 @@ class StoreHistoryReadTests {
         assertEquals(0, w.gateway.fullReads, "no whole-history read on either path")
     }
 
+    /// Every row at once is every workout there is, so a list goes without the two columns
+    /// that make up its size, and everything it draws is still there.
+    @Test
+    fun aListOfSessionsHoldsNoPlansAndNoPulls() = runTest {
+        val gateway = RoomStoreGateway(world().db, UnconfinedTestDispatcher())
+        val rows = (1..40).map { hang(it % 28 + 1, 18, 0, filedUnder = DayStamp.of(2026, 9, it % 28 + 1)) }
+        gateway.write { writer -> rows.forEach { writer.putLog(it) } }
+        val listed = rows.map { it.copy(planData = "", resultsData = "") }.toSet()
+        assertEquals(listed, assertNotNull(gateway.allLogs()).toSet())
+        assertEquals(listed, assertNotNull(gateway.logsFrom(0)).toSet())
+        assertEquals(rows.toSet(), assertNotNull(gateway.logs(rows.map { it.id })).toSet())
+    }
+
     /// The writer and the repair agree: a session is filed under the training day it
     /// STARTED in, wherever the save happens to land.
     @Test

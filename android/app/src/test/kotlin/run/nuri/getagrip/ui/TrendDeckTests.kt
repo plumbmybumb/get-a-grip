@@ -5,10 +5,8 @@ package run.nuri.getagrip.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,6 +36,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /// The deck's finished model outlives the tab, for exactly as long as it is still true.
 @RunWith(RobolectricTestRunner::class)
@@ -176,5 +175,29 @@ class TrendDeckTests {
 
         compose.runOnIdle { isShown = true }
         assertEquals(3, built().sessions)
+    }
+
+    /// Every workout under a name of its own: a card each, and only the near ones are made.
+    @Test fun thousandsOfNamesComposeAHandfulOfCards() {
+        val logs = (1..3_000).map { log(it).copy(templateID = null, templateName = "Name $it") }
+        val model = TrendModel.build(logs.reversed(), emptyMap())
+        assertEquals(TrendModel.MAX_GRIPS, model.routines.size)
+        assertEquals("Name 3000", model.routines.first().name)
+        feed.keepTrends(feed.logs, names, model)
+        compose.setContent { GetAGripTheme(darkTheme = false) { TrendDeck(feed, names) } }
+        compose.onNodeWithText("Name 3000").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText("Name ", substring = true).fetchSemanticsNodes().size < 20)
+        compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Name 3000"))).performScrollToIndex(999)
+        compose.onNodeWithText("Name 2001").assertIsDisplayed()
+    }
+
+    @Test fun thousandsOfGripsInOneRoutineMakeAHandfulOfChips() {
+        val pulls = (1..5_000).map { RepSummary(grip = GripSpec(10 + it), heldSeconds = 10.0, peakKg = 22.0, avgKg = 20.0) }
+        val model = TrendModel.build(listOf(log(1)), names, reps = { pulls })
+        assertEquals(TrendModel.MAX_GRIPS, model.routines.single().grips.size)
+        feed.keepTrends(feed.logs, names, model)
+        compose.setContent { GetAGripTheme(darkTheme = false) { TrendDeck(feed, names) } }
+        compose.onNodeWithText("Morning").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText("mm", substring = true).fetchSemanticsNodes().size < 40)
     }
 }

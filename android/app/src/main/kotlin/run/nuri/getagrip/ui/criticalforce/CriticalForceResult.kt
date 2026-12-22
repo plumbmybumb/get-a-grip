@@ -55,6 +55,7 @@ import run.nuri.getagrip.engine.DisplayText
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.roundToIntSaturating
 import run.nuri.getagrip.ui.components.CapsLabel
+import run.nuri.getagrip.ui.components.MaxChartAxes
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.LocalGripPalette
 import run.nuri.getagrip.ui.theme.Metrics
@@ -376,10 +377,11 @@ private fun axisText(value: Double): String =
     if (abs(value - value.roundToIntSaturating()) < 1e-6) "${value.roundToIntSaturating()}" else WeightUnits.formatDisplayed(value, 1)
 
 /// A round top for three gridlines: 1, 2, 2.5 or 5 × a power of ten, times three.
-private fun niceCeiling(value: Double): Double {
+internal fun niceCeiling(value: Double): Double {
     if (!(value > 0)) return 3.0
-    val raw = value / 3
+    val ceiling = MaxChartAxes.scaleFor(value)
+    val raw = ceiling / 3
     val magnitude = 10.0.pow(floor(log10(raw)))
     val step = listOf(1.0, 2.0, 2.5, 5.0, 10.0).map { it * magnitude }.first { it >= raw }
-    return ceil(value / step) * step
+    return ceil(ceiling / step) * step
 }

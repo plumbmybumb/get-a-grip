@@ -5,10 +5,16 @@ package run.nuri.getagrip.store
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.database.sqlite.SQLiteFullException
 import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
+import android.system.ErrnoException
+import android.system.OsConstants
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +59,8 @@ import run.nuri.getagrip.engine.Side
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
 import java.io.RandomAccessFile
 import java.time.Instant
 import java.util.UUID
@@ -82,6 +90,7 @@ class BackupTransferTests {
     private val opened = mutableSetOf<ProfileWorld>()
     private val folder = File(context.filesDir, "picked").apply { mkdirs() }
     private val copies = File(context.cacheDir, "backup-import")
+    private val drafts = File(context.cacheDir, "backup-export")
 
     /// The rows both platforms test with, and what they write them as.
     private val fixture = File("../../Fixtures/backup/sample.jsonl").readBytes()
@@ -108,6 +117,7 @@ class BackupTransferTests {
         context.databaseList().forEach { context.deleteDatabase(it) }
         context.filesDir.listFiles()?.forEach { it.deleteRecursively() }
         copies.deleteRecursively()
+        drafts.deleteRecursively()
         runBlocking { context.settingsDataStore.edit { it.clear() } }
     }
 
@@ -204,6 +214,8 @@ class BackupTransferTests {
     /// Opens for reading only, so nothing can be written to what it gives out.
     class FullDisk : ContentProvider() {
         val asked = mutableListOf<String>()
+        /// What the document held before. Zero for one that was just made.
+        var bytes = 0L
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
             asked += mode
             val file = File.createTempFile("full", null, context!!.cacheDir)
@@ -213,7 +225,9 @@ class BackupTransferTests {
         override fun call(method: String, arg: String?, extras: Bundle?): Bundle? = null.also { asked += method }
         override fun onCreate() = true
         override fun getType(uri: Uri): String? = null
-        override fun query(uri: Uri, a: Array<String>?, b: String?, c: Array<String>?, d: String?) = null
+        override fun query(uri: Uri, a: Array<String>?, b: String?, c: Array<String>?, d: String?): Cursor =
+            MatrixCursor(arrayOf(OpenableColumns.SIZE)).apply { addRow(arrayOf(bytes)) }
+
         override fun insert(uri: Uri, values: ContentValues?): Uri? = null
         override fun delete(uri: Uri, a: String?, b: Array<String>?) = 0
         override fun update(uri: Uri, values: ContentValues?, a: String?, b: Array<String>?) = 0
@@ -226,6 +240,26 @@ class BackupTransferTests {
         until { export.step != BackupExport.Step.Writing }
         assertEquals(BackupExport.Step.Failed, export.step)
         assertEquals(listOf("wt", "android:deleteDocument"), disk.asked)
+        assertEquals(emptyList(), drafts.list().orEmpty().toList(), "nor in our own folder")
+    }
+
+    /// Theirs from last week: not deleted, and not even opened before there is a whole one to
+    /// put in its place.
+    @Test fun aFailedExportOverAnOlderBackupDoesNotDeleteIt() = runBlocking<Unit> {
+        fill(profiles.own, sample)
+        val disk = Robolectric.setupContentProvider(FullDisk::class.java, "full.disk").apply { bytes = 4_096 }
+        suspend fun export() {
+            val export = profiles.exportBackup(Uri.parse("content://full.disk/document/1"))
+            until { export.step != BackupExport.Step.Writing }
+            assertEquals(BackupExport.Step.Failed, export.step)
+        }
+        // No room for ours.
+        drafts.writeText("in the way")
+        export()
+        assertEquals(emptyList(), disk.asked)
+        drafts.delete()
+        export()
+        assertEquals(listOf("wt"), disk.asked)
     }
 
     // MARK: - In
@@ -304,6 +338,9 @@ class BackupTransferTests {
             isOnDemand = false, sortIndex = 0, updatedAt = ours.updatedAt.plusMillis(1),
         )
         val older = first.copy(name = "Never", updatedAt = first.updatedAt.minusMillis(1))
+        val looked = read(Uri.fromFile(file(listOf(newer, older, routine.copy(id = UUID(7, 1))))), profiles.own)
+        assertEquals(1, looked.backup?.updates, "said before the confirm")
+        looked.close()
         assertEquals(BackupTransfer.Outcome(BackupCounts(routines = 1), 1), bring(file(listOf(newer, older)), profiles.own))
 
         val shown = profiles.own.templates.routines
@@ -460,6 +497,22 @@ class BackupTransferTests {
         assertNull(backup.problem)
         assertEquals(sample.size, assertNotNull(own.gateway.everything()).forBackup().size)
         assertEquals(68.0, settings.bodyWeightKg)
+    }
+
+    @Test fun aFullPhoneIsSaidToBeFull() = runBlocking<Unit> {
+        assertTrue(OsConstants.ENOSPC != 0)
+        val uri = Uri.parse("content://picked/1")
+        shadowOf(context.contentResolver).registerInputStreamSupplier(uri) {
+            object : InputStream() {
+                override fun read(): Int = throw IOException("write failed", ErrnoException("write", OsConstants.ENOSPC))
+            }
+        }
+        assertEquals(BackupProblem.noSpace, assertIs<BackupImport.Step.Refused>(read(uri, profiles.own).step).problem)
+
+        // The file fits and what it holds does not. Once there is room it can be tried again.
+        val full = BackupProblem.storing(IllegalStateException(SQLiteFullException("database or disk is full")))
+        assertEquals(BackupProblem.noSpace, full)
+        assertTrue(full.canTryAgain)
     }
 
     /// Looked at and closed again, before and after it was read.

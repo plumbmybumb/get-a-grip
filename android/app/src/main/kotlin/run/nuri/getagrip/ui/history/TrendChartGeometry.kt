@@ -3,6 +3,7 @@
 
 package run.nuri.getagrip.ui.history
 
+import run.nuri.getagrip.ui.components.MaxChartAxes
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -71,7 +72,7 @@ object TrendChartGeometry {
     /// The value axis: from ZERO (an area chart's floor, as Swift Charts draws it) to a round
     /// number over the top, in ~four steps of 1, 2, 2.5 or 5 × 10ⁿ.
     fun valueTicks(maxValue: Double, desired: Int = 4): List<Double> {
-        val top = if (maxValue.isFinite() && maxValue > 0) maxValue else 1.0
+        val top = MaxChartAxes.scaleFor(maxValue)
         val rough = top / desired
         val magnitude = 10.0.pow(floor(log10(rough)))
         val step = listOf(1.0, 2.0, 2.5, 5.0, 10.0).map { it * magnitude }.first { it >= rough }

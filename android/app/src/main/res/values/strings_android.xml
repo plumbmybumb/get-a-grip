@@ -28,7 +28,6 @@
     <string name="a_d_months_ago">%d months ago</string>
     <string name="a_over_a_year_ago">over a year ago</string>
     <string name="a_couldn_t_render_the_card_try_again">Couldn\'t render the card. Try again.</string>
-    <string name="a_stored_on_this_device_only_nothing_syncs_between_devices">Stored on this device only. Nothing syncs between devices.</string>
     <string name="a_this_routine_asks_for_d_a_day">This routine asks for %d a day.</string>
     <string name="a_couldn_t_open_the_camera_open_the_routine_link_instead">Couldn\'t open the camera. Open the routine link instead.</string>
     <string name="a_point_your_camera_at_a_get_a_grip_routine_qr_code">Point your camera at a Get a Grip routine QR code.</string>

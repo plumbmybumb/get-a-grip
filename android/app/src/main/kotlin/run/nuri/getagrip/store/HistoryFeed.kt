@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import run.nuri.getagrip.data.LifetimeStats
 import run.nuri.getagrip.data.MaxRecordEntity
 import run.nuri.getagrip.data.WorkoutLogEntity
@@ -23,8 +24,10 @@ import run.nuri.getagrip.engine.DayStamp
 import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.RepSummary
 import run.nuri.getagrip.ui.history.TrendModel
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /// The two whole tables History and the Maxes tab draw from.
 ///
@@ -47,6 +50,7 @@ class HistoryFeed(
     /// The store's write counter, read (never observed) so a tab switch can be told from a
     /// change. Zero forever over fixed lists.
     private val revision: () -> Long = { 0L },
+    private val maxPullsKept: Int = 200_000,
 ) {
 
     /// **Newest first**, like iOS's `@Query(sort: startedAt, order: .reverse)`.
@@ -89,12 +93,36 @@ class HistoryFeed(
     /// slower every week you train. Concurrent (the fold and the export fill it off the
     /// main thread); not observable (filling must invalidate nothing).
     ///
+    /// **Up to `maxPullsKept`**, newest first: years of training twice a day, and an end to
+    /// what a backup made by somebody else can fill the memory with. The rest is read again
+    /// each time.
+    ///
     /// A deleted log's entry stays, deliberately: undo re-inserts the SAME id with
     /// byte-identical `resultsData`, so it is still right.
     private val repsByID = ConcurrentHashMap<UUID, List<RepSummary>>()
+    private val pullsKept = AtomicInteger()
 
-    fun reps(log: WorkoutLogEntity): List<RepSummary> =
-        repsByID[log.id] ?: log.reps.also { repsByID.putIfAbsent(log.id, it) }
+    /// Background only: what is not kept is read here and now.
+    fun reps(log: WorkoutLogEntity): List<RepSummary> = repsByID[log.id] ?: when {
+        log.resultsData.isNotEmpty() -> decoded(log)
+        else -> runBlocking { source.whole(listOf(log)) }?.firstOrNull()?.let(::decoded).orEmpty()
+    }
+
+    private fun decoded(whole: WorkoutLogEntity): List<RepSummary> = whole.reps.also {
+        if (pullsKept.get() + it.size <= maxPullsKept && repsByID.putIfAbsent(whole.id, it) == null) {
+            pullsKept.addAndGet(it.size)
+        }
+    }
+
+    /// A row of `logs` with its plan and its pulls, or as it is when they cannot be read.
+    suspend fun whole(log: WorkoutLogEntity): WorkoutLogEntity = source.whole(listOf(log))?.firstOrNull() ?: log
+
+    /// The same for many, a few in memory at a time. Background only. Throws when the read
+    /// fails, because a document with sessions missing would look like a complete one.
+    fun whole(logs: List<WorkoutLogEntity>): Iterable<WorkoutLogEntity> =
+        logs.asSequence().chunked(READ_AT_ONCE).flatMap { part ->
+            runBlocking { source.whole(part) } ?: throw IOException("the database could not be read")
+        }.asIterable()
 
     /// The month grid's fold, memoized for the lists it came from; refolded off the main
     /// thread by `refresh` for the day last asked about.
@@ -159,6 +187,7 @@ class HistoryFeed(
         val readAt = revision()
         requestedRevision = readAt
         val ledgerKey = ledgerMemo
+        val known = leadingGrips
         refreshJob?.cancel()
         refreshJob = scope.launch {
             val fetchedLogs = source.allLogs()
@@ -168,17 +197,18 @@ class HistoryFeed(
             val folded = withContext(processingDispatcher) {
                 val ordered = fetchedLogs.sortedByDescending { it.startedAt }
                 val maxes = fetchedMaxes.sortedBy { it.recordedAt }
+                val grips = openingGrips(ordered, known) ?: return@withContext null
                 Folded(
                     logs = ordered,
                     maxRecords = maxes,
                     lifetime = ordered.lifetime,
                     maxGroups = groupsOf(maxes),
-                    leadingGrips = ordered.associate { it.id to reps(it).firstOrNull()?.grip },
+                    leadingGrips = grips,
                     ledger = ledgerKey?.let { LedgerMemo(ordered, it.today, it.trackingSince,
                         DayLedger(ordered, it.today, it.trackingSince)) },
                 )
             }
-            if (generation != refreshGeneration) return@launch
+            if (folded == null || generation != refreshGeneration) return@launch
             logs = folded.logs
             maxRecords = folded.maxRecords
             lifetime = folded.lifetime
@@ -191,6 +221,21 @@ class HistoryFeed(
         }
     }
 
+    /// Null when a read FAILED. Newest first, which is the order the pulls are kept in; what
+    /// an earlier refresh found is not read again.
+    private suspend fun openingGrips(ordered: List<WorkoutLogEntity>, known: Map<UUID, GripSpec?>): Map<UUID, GripSpec?>? {
+        val grips = HashMap<UUID, GripSpec?>()
+        val unread = ordered.filter { log ->
+            val kept = repsByID[log.id]
+            if (log.id in known || kept != null) grips[log.id] = known[log.id] ?: kept?.firstOrNull()?.grip
+            log.id !in grips
+        }
+        for (part in unread.chunked(READ_AT_ONCE)) {
+            for (log in source.whole(part) ?: return null) grips[log.id] = decoded(log).firstOrNull()?.grip
+        }
+        return grips
+    }
+
     private class Folded(
         val logs: List<WorkoutLogEntity>,
         val maxRecords: List<MaxRecordEntity>,
@@ -201,6 +246,8 @@ class HistoryFeed(
     )
 
     companion object {
+        private const val READ_AT_ONCE = 32
+
         /// A feed over two fixed lists, for previews and screens without a database.
         fun of(
             logs: List<WorkoutLogEntity>,
@@ -251,14 +298,17 @@ internal fun groupsOf(records: List<MaxRecordEntity>): List<MaxGripGroup> {
 /// **Null means the read FAILED, not "there is nothing"** — the `StoreGateway` contract;
 /// collapsing them blanks a screen on a transient error.
 interface HistorySource {
+    /// Possibly without their plans and pulls — see `StoreGateway.allLogs`.
     suspend fun allLogs(): List<WorkoutLogEntity>?
+    suspend fun whole(logs: List<WorkoutLogEntity>): List<WorkoutLogEntity>? = logs
     suspend fun allMaxes(): List<MaxRecordEntity>?
 }
 
-/// Narrow a `StoreGateway` to this feed's two reads: the app's one door to Room, borrowed
+/// Narrow a `StoreGateway` to this feed's reads: the app's one door to Room, borrowed
 /// rather than a second one opened.
 fun StoreGateway.asHistorySource(): HistorySource = object : HistorySource {
     override suspend fun allLogs(): List<WorkoutLogEntity>? = this@asHistorySource.allLogs()
+    override suspend fun whole(logs: List<WorkoutLogEntity>) = this@asHistorySource.logs(logs.map { it.id })
     override suspend fun allMaxes(): List<MaxRecordEntity>? = this@asHistorySource.allMaxes()
 }
 

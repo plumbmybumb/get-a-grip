@@ -77,13 +77,13 @@ class SettingsCardsTests {
     }
 
     @Test fun inLight() = theCardsRead("light", "Settings",
-        "Stored on this device only. Nothing syncs between devices.", "Copy the diagnostics to the clipboard")
+        "Stored on this device and in its backups.", "Copy the diagnostics to the clipboard")
 
     @Test @Config(qualifiers = "fr-w360dp-h740dp-night-xhdpi")
     fun inFrenchInTheDarkAtTheLargestText() {
         RuntimeEnvironment.setFontScale(2f)
         theCardsRead("dark-fr-large", "Réglages",
-            "Enregistré sur cet appareil seulement. Rien ne se synchronise entre appareils.",
+            "Enregistré sur cet appareil et dans ses sauvegardes.",
             "Copier les diagnostics dans le presse-papiers")
     }
 }

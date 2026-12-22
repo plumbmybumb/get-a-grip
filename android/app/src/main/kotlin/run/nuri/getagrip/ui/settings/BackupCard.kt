@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +35,7 @@ import run.nuri.getagrip.engine.BackupFormat
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.store.BackupExport
 import run.nuri.getagrip.ui.LocalExtraName
+import run.nuri.getagrip.ui.LocalProfiles
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.history.exportFileName
@@ -101,6 +103,10 @@ internal fun BackupCard(exporting: BackupExport.Step?, onExport: (Uri) -> Unit, 
             }
             CardRow(tr("Import a backup"), Icons.Outlined.FileDownload, Modifier.testTag("backup.import")) {
                 opening.pick(arrayOf("*/*"), otherwise = L10n.tr("Couldn't import"))
+            }
+            if ((LocalProfiles.current?.people?.size ?: 1) > 1) {
+                Text(tr("One file per profile."), style = MaterialTheme.typography.bodySmall,
+                    color = LocalGripPalette.current.inkTertiary)
             }
         }
     }

@@ -64,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -84,7 +85,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import run.nuri.getagrip.data.MaxRecordEntity
 import run.nuri.getagrip.data.WorkoutLogEntity
 import run.nuri.getagrip.engine.AnalysisExport
@@ -184,16 +187,20 @@ fun HistoryScreen(
                     LaunchedEffect(Unit) { back() }
                     return@composable
                 }
-                // A VALUE, copied once per log: the blob through the feed's once-ever cache,
-                // the max records the save wrote. Nothing here walks the history.
-                val content = remember(log, feed.maxRecords) {
-                    SessionDetailContent.of(log, sessionDisplayName(log, routineNames), feed.reps(log),
-                        if (log.kind == SessionKind.hang || log.kind == SessionKind.benchmark) {
-                            feed.maxRecords.map(SessionDetailContent.RecordFact::of)
-                        } else emptyList())
+                // A VALUE, copied once per log: its plan and pulls, which the list is without,
+                // and the max records the save wrote. Nothing here walks the history.
+                val records = feed.maxRecords
+                val content by produceState<SessionDetailContent?>(null, log, records) {
+                    value = withContext(Dispatchers.Default) {
+                        val whole = feed.whole(log)
+                        SessionDetailContent.of(whole, sessionDisplayName(log, routineNames), feed.reps(whole),
+                            if (log.kind == SessionKind.hang || log.kind == SessionKind.benchmark) {
+                                records.map(SessionDetailContent.RecordFact::of)
+                            } else emptyList())
+                    }
                 }
                 SessionDetailScreen(
-                    content = content,
+                    content = content ?: return@composable,
                     onBack = back,
                     onExport = {
                         exportRequest = buildExportRequest(feed, routineNames, clock.today, log,
@@ -424,7 +431,7 @@ private fun buildExportRequest(
     // "% of critical force" reports the CF that stood at its start.
     return AnalysisExportRequest(isWorkout = workout != null, extraName = extraName) {
         AnalysisExportAssembler.input(
-            logs = logs,
+            logs = feed.whole(logs),
             maxRecords = maxRecords,
             criticalForceRecords = criticalForce,
             criticalForceLookupOnly = workout != null,

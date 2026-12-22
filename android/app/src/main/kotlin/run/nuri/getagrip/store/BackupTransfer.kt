@@ -4,7 +4,12 @@
 package run.nuri.getagrip.store
 
 import android.content.Context
+import android.database.sqlite.SQLiteFullException
 import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import android.system.ErrnoException
+import android.system.OsConstants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -22,6 +27,7 @@ import run.nuri.getagrip.engine.BackupRow
 import run.nuri.getagrip.engine.BackupWorkout
 import run.nuri.getagrip.engine.BackupWriter
 import run.nuri.getagrip.engine.L10n
+import run.nuri.getagrip.ui.history.ShareCache
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -52,6 +58,48 @@ internal object BackupTransfer {
         }
     }
 
+    /// Into the document the system's screen gave us, which may be last week's backup and is
+    /// empty the moment it is opened: whole in a file of ours first, and copied from there.
+    suspend fun export(context: Context, gateway: StoreGateway, header: BackupHeader, to: Uri): Int =
+        withContext(Dispatchers.IO) {
+            val resolver = context.contentResolver
+            val draft = File(File(context.cacheDir, OUT_DIR), UUID.randomUUID().toString())
+            // Just made for this, unless it holds something or will not say.
+            val isNew = sizeOf(to, context) == 0L
+            try {
+                val leftOut = export(gateway, header) {
+                    draft.parentFile!!.mkdirs()
+                    draft.outputStream()
+                }
+                // Truncated: what was there may be longer.
+                val document = resolver.openOutputStream(to, "wt") ?: throw IOException("no such file")
+                document.use { out -> draft.inputStream().use { it.copyTo(out) } }
+                leftOut
+            } catch (error: Throwable) {
+                // Half a backup is worth nothing, and looks like one.
+                if (isNew) runCatching { DocumentsContract.deleteDocument(resolver, to) }
+                throw error
+            } finally {
+                draft.delete()
+            }
+        }
+
+    private fun sizeOf(document: Uri, context: Context): Long? = runCatching {
+        context.contentResolver.query(document, arrayOf(OpenableColumns.SIZE), null, null, null)
+            ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+    }.getOrNull()
+
+    private const val IN_DIR = "backup-import"
+    private const val OUT_DIR = "backup-export"
+
+    /// Copies a killed run left behind: everything about somebody, readable. `launched` spares
+    /// what this run has begun since.
+    fun removeLeftovers(context: Context, launched: Long) {
+        for (folder in listOf(IN_DIR, OUT_DIR)) {
+            ShareCache.purge(File(context.cacheDir, folder), olderThanMillis = 0, now = launched)
+        }
+    }
+
     // MARK: - In
 
     /// A backup of our own copying, read once from end to end: it is whole, and this is what
@@ -60,6 +108,10 @@ internal object BackupTransfer {
         val header: BackupHeader,
         val counts: BackupCounts,
         val skipped: Int,
+        /// Routines it has a newer version of than ours.
+        val updates: Int,
+        /// Something in it this version has no place for.
+        val isFromNewerApp: Boolean,
         val file: File,
         /// Both readings are dated against it, or the second could refuse what the first took.
         val now: Instant,
@@ -67,12 +119,14 @@ internal object BackupTransfer {
 
     /// Where a backup is copied to. One at a time, and whatever a killed run left goes with
     /// it. Not `ShareCache`'s folder, which is handed to other apps.
-    fun newCopy(context: Context): File = File(File(context.cacheDir, "backup-import"), UUID.randomUUID().toString())
+    fun newCopy(context: Context): File = File(File(context.cacheDir, IN_DIR), UUID.randomUUID().toString())
 
     /// Copied first: the picked file can change, move or take its permission back between the
     /// two readings, and one in somebody's cloud comes down once instead of twice.
     suspend fun check(
         context: Context, picked: Uri, file: File, now: Instant = Instant.now(),
+        /// When the routines that are here were last changed.
+        ours: Map<UUID, Instant> = emptyMap(),
     ): Checked = withContext(Dispatchers.IO) {
         try {
             file.parentFile!!.run { deleteRecursively(); mkdirs() }
@@ -93,8 +147,15 @@ internal object BackupTransfer {
             }
             file.inputStream().use { stream ->
                 val reader = BackupReader(stream, now)
-                while (reader.next() != null) ensureActive()
-                Checked(reader.header, reader.counts, reader.skippedRows, file, now)
+                var updates = 0
+                while (true) {
+                    val row = reader.next() ?: break
+                    if (row is BackupRoutine && ours[row.id]?.let { BackupFormat.isNewer(row.updatedAt, than = it) } == true) {
+                        updates += 1
+                    }
+                    ensureActive()
+                }
+                Checked(reader.header, reader.counts, reader.skippedRows, updates, reader.skippedFields > 0, file, now)
             }
         } catch (error: Throwable) {
             file.delete()
@@ -166,22 +227,34 @@ internal object BackupTransfer {
 
 /// Why nothing was imported.
 enum class BackupProblem {
-    couldNotRead, needsNewerApp, couldNotSave;
+    couldNotRead, needsNewerApp, couldNotSave, noSpace;
+
+    /// With the same file, once something else has changed.
+    val canTryAgain: Boolean get() = this == couldNotSave || this == noSpace
 
     val message: String
         get() = when (this) {
             couldNotRead -> L10n.tr("Couldn't read this backup. Nothing was changed.")
             needsNewerApp -> L10n.tr("This backup needs a newer Get a Grip. Update the app to import it.")
             couldNotSave -> L10n.tr("Couldn't save. Try again.")
+            noSpace -> L10n.tr("Not enough free space.")
         }
 
     companion object {
         /// While the file is all there is: nothing has touched the database yet.
-        fun reading(error: Exception): BackupProblem =
-            if (error is BackupRefusal.newerVersion) needsNewerApp else couldNotRead
+        fun reading(error: Exception): BackupProblem = when {
+            isFull(error) -> noSpace
+            error is BackupRefusal.newerVersion -> needsNewerApp
+            else -> couldNotRead
+        }
 
         /// The second reading and the database at once. Only the file fails with these two.
         fun storing(error: Exception): BackupProblem =
-            if (error is BackupRefusal || error is IOException) reading(error) else couldNotSave
+            if (error is BackupRefusal || error is IOException || isFull(error)) reading(error) else couldNotSave
+
+        /// A full phone, whether the file or the database met it.
+        private fun isFull(error: Throwable): Boolean = generateSequence(error) { it.cause }.any {
+            it is SQLiteFullException || (it as? ErrnoException)?.errno == OsConstants.ENOSPC
+        }
     }
 }

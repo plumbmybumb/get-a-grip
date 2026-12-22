@@ -4,20 +4,19 @@
 package run.nuri.getagrip.ui.history
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -151,8 +150,8 @@ private class ByIdentity<T : Any>(val value: T) {
 ///
 /// Every card stands the deck's full height: a half-mast card beside a full chart reads as a
 /// rendering fault. Cards report their natural height and each takes the tallest as its
-/// floor — the pager composes every page (`beyondViewportPageCount`), since there is one per
-/// routine, a handful at most.
+/// floor, so the pager composes more than it shows: all of them for anybody's routines, and
+/// never thousands, which a backup made by somebody else can hold.
 @Composable
 private fun Deck(
     routines: List<TrendModel.Routine>,
@@ -169,7 +168,7 @@ private fun Deck(
         // Today's deck geometry, verbatim: cards on the house grid, the neighbour peeking 20 dp.
         contentPadding = PaddingValues(start = Metrics.hPadding, end = Metrics.hPadding + 8.dp),
         pageSpacing = 8.dp,
-        beyondViewportPageCount = routines.size,
+        beyondViewportPageCount = minOf(routines.size, NEARBY_CARDS),
         key = { page -> routines.getOrNull(page)?.key ?: page },
         verticalAlignment = Alignment.Top,
     ) { page ->
@@ -181,6 +180,8 @@ private fun Deck(
         )
     }
 }
+
+private const val NEARBY_CARDS = 8
 
 @Composable
 private fun TrendCard(
@@ -242,14 +243,11 @@ private fun GripPicker(
     selected: String?,
     onSelect: (String) -> Unit,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(vertical = 2.dp),
+    LazyRow(
+        Modifier.fillMaxWidth().padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        for (option in options) {
+        items(options, key = { it.key }) { option ->
             val spoken = option.grip.spoken
             Chip(
                 title = option.grip.shortName,
