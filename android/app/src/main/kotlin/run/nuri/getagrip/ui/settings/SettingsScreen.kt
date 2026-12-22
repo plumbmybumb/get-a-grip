@@ -105,6 +105,7 @@ import run.nuri.getagrip.store.BackupExport
 import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.store.LocalPersonSettings
 import run.nuri.getagrip.store.LocalSettingsStore
+import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.pressFeedback
 import run.nuri.getagrip.ui.l10n.tr
@@ -592,6 +593,12 @@ private fun AboutCard() {
 
     Card {
         CapsLabel(tr("About"))
+        Spacer(Modifier.size(4.dp))
+        Text(
+            LocalTemplateStore.current.storageMode.aboutLine,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.inkSecondary,
+        )
         Spacer(Modifier.size(4.dp))
         LabelledValue(tr("App"), "Get a Grip")
         LabelledValue(tr("Version"), version)
