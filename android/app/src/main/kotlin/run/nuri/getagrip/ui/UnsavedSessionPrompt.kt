@@ -27,6 +27,7 @@ import run.nuri.getagrip.ui.theme.LocalGripPalette
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import run.nuri.getagrip.ui.theme.armedText
 
 /// **"Unsaved session from …" — Save or Discard.** A session that finished and was never
 /// saved (the process was reclaimed behind its summary) is offered once, on the next launch
@@ -70,7 +71,7 @@ internal fun UnsavedSessionPrompt(recovery: UnsavedSessionRecovery) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("The app closed before this session was saved."))
-                failure?.let { Text(it, color = palette.armed, style = MaterialTheme.typography.bodySmall) }
+                failure?.let { Text(it, color = palette.armedText, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {

@@ -61,15 +61,15 @@ class LiveUpdateContentTests {
 
     /// **One ladder, shared with the runner screen and the iOS card.** Steel while resting
     /// or leading in, amber the moment it is on you, bleu while the clock runs. Blue is
-    /// "pulling", not yellow — amber means *waiting on you*, which is why `paused` shares
-    /// the armed colour and `releasing` was folded into rest rather than given a fifth word.
+    /// "pulling", not yellow — amber means *waiting on you*, and that is what `releasing`
+    /// does: nothing goes on until you let go.
     @Test
     fun everyPhaseHasItsWordAndItsFixedTint() {
         val expected = listOf(
             Triple(SessionActivityPhase.leadIn, "Get ready", LiveUpdateContent.TINT_CALM),
             Triple(SessionActivityPhase.armed, "Pull now", LiveUpdateContent.TINT_ARMED),
             Triple(SessionActivityPhase.pulling, "Holding", LiveUpdateContent.TINT_PULLING),
-            Triple(SessionActivityPhase.releasing, "Let go", LiveUpdateContent.TINT_CALM),
+            Triple(SessionActivityPhase.releasing, "Let go", LiveUpdateContent.TINT_ARMED),
             Triple(SessionActivityPhase.switching, "Switch hands", LiveUpdateContent.TINT_ARMED),
             Triple(SessionActivityPhase.resting, "Rest", LiveUpdateContent.TINT_CALM),
             Triple(SessionActivityPhase.paused, "Paused", LiveUpdateContent.TINT_PAUSED),

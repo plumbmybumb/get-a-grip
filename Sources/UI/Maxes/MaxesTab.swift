@@ -704,7 +704,8 @@ struct MaxesTab: View {
     /// Bleu, because measured kilograms get the measurement colour. Critical force can still
     /// have a line per hand here, and those differ by DASH, not hue, surviving greyscale.
     private func chart(_ group: GripGroup, sides: [Side]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let hands = hasHands(group, sides: sides)
+        return VStack(alignment: .leading, spacing: 6) {
             Chart {
                 ForEach(sides, id: \.self) { side in
                     let series = group.records.filter { $0.side == side }
@@ -726,7 +727,7 @@ struct MaxesTab: View {
                                  series: .value("Hand", "max·" + side.name))
                             .interpolationMethod(.monotone)
                             .foregroundStyle(Accent.bleu)
-                            .lineStyle(dash(for: side))
+                            .lineStyle(dash(for: side, besideHands: hands))
                         PointMark(x: .value("Date", record.recordedAt),
                                   y: .value("Max", weightUnit.fromKg(record.kg)))
                             .foregroundStyle(Accent.bleu)
@@ -743,7 +744,7 @@ struct MaxesTab: View {
                                  series: .value("Hand", "cf·" + side.name))
                             .interpolationMethod(.monotone)
                             .foregroundStyle(StatusTint.calm)
-                            .lineStyle(dash(for: side))
+                            .lineStyle(dash(for: side, besideHands: hands))
                         PointMark(x: .value("Date", test.recordedAt),
                                   y: .value("Critical force", weightUnit.fromKg(test.criticalForceKg)))
                             .foregroundStyle(StatusTint.calm)
@@ -791,8 +792,7 @@ struct MaxesTab: View {
     @ViewBuilder
     private func chartLegend(_ group: GripGroup, sides: [Side]) -> some View {
         let series = !group.tests.isEmpty && !group.records.isEmpty
-        let allSides = Set(sides).union(criticalForceSides(group))
-        let hands = allSides.contains(.left) || allSides.contains(.right)
+        let hands = hasHands(group, sides: sides)
         let colours = HStack(spacing: 14) {
             legendItem(String(localized: "Max"), color: Accent.bleu, style: dash(for: .both))
             legendItem(String(localized: "Critical force"), color: StatusTint.calm, style: dash(for: .both))
@@ -830,10 +830,15 @@ struct MaxesTab: View {
         }
     }
 
-    /// Left solid and right dashed, as on the chart with a line per hand.
-    private func dash(for side: Side) -> StrokeStyle {
+    private func hasHands(_ group: GripGroup, sides: [Side]) -> Bool {
+        (sides + criticalForceSides(group)).contains { $0 != .both }
+    }
+
+    /// Left solid and right dashed, as on the chart with a line per hand, and a shared line
+    /// beside them thin, as there.
+    private func dash(for side: Side, besideHands: Bool = false) -> StrokeStyle {
         switch side {
-        case .both:  StrokeStyle(lineWidth: 2.5, lineCap: .round)
+        case .both:  StrokeStyle(lineWidth: besideHands ? 1 : 2.5, lineCap: .round)
         case .left:  StrokeStyle(lineWidth: 2, lineCap: .round)
         case .right: StrokeStyle(lineWidth: 2, lineCap: .butt, dash: [9, 5])
         }

@@ -71,8 +71,8 @@ data class LiveUpdateContent(
         }
 
         fun cardTint(phase: SessionActivityPhase): Int = when (phase) {
-            SessionActivityPhase.leadIn, SessionActivityPhase.releasing, SessionActivityPhase.resting -> TINT_CALM
-            SessionActivityPhase.armed, SessionActivityPhase.switching -> TINT_ARMED
+            SessionActivityPhase.leadIn, SessionActivityPhase.resting -> TINT_CALM
+            SessionActivityPhase.armed, SessionActivityPhase.releasing, SessionActivityPhase.switching -> TINT_ARMED
             SessionActivityPhase.pulling -> TINT_PULLING
             SessionActivityPhase.paused -> TINT_PAUSED
         }

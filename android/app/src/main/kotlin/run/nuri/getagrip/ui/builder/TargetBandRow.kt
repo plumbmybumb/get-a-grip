@@ -3,6 +3,7 @@
 
 package run.nuri.getagrip.ui.builder
 
+import run.nuri.getagrip.ui.theme.armedText
 import run.nuri.getagrip.ui.units.WeightUnits
 
 import androidx.compose.animation.AnimatedVisibility
@@ -369,7 +370,7 @@ fun TargetBandRow(
                 fontWeight = FontWeight.SemiBold,
                 // Amber when a hand will go untargeted: the collapsed row's only way to say so.
                 color = when {
-                    unresolved -> palette.armed
+                    unresolved -> palette.armedText
                     hasTarget -> palette.inkPrimary
                     else -> palette.inkTertiary
                 },
@@ -390,7 +391,7 @@ fun TargetBandRow(
                 caption,
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
-                color = palette.armed,
+                color = palette.armedText,
             )
         }
 
@@ -526,7 +527,7 @@ fun TargetBandRow(
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium,
                         // Amber only when a hand goes untargeted; a per-hand breakdown is not a warning.
-                        color = if (unresolved) palette.armed else palette.inkTertiary,
+                        color = if (unresolved) palette.armedText else palette.inkTertiary,
                     )
                 }
             }

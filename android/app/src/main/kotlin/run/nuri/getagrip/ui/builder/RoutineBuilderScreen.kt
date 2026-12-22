@@ -698,7 +698,7 @@ private fun BuilderTitle(title: String, subtitle: String, canSave: Boolean, modi
                 subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
-                color = if (canSave) palette.inkSecondary else palette.armed,
+                color = if (canSave) palette.inkSecondary else palette.armedText,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

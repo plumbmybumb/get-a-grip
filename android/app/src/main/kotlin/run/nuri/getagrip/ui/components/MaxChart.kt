@@ -64,8 +64,8 @@ data class MaxSeries(val side: Side, val points: List<MaxPoint>)
 /// critical force measured one hand at a time.
 ///
 /// **Hands differ by DASH, not hue**, so the distinction survives greyscale and every kind
-/// of colour vision: solid for both hands, `[6, 4]` dashed for the left, `[1.5, 3.5]`
-/// dotted for the right. The wash under the curve appears ONLY on a single-series chart,
+/// of colour vision: solid for the left, dashed for the right, and a thin line for both
+/// hands beside them. The wash under the curve appears ONLY on a single-series chart,
 /// where it cannot smear two hands into one shape.
 ///
 /// Drawn as the iOS card draws it with Swift Charts: MONOTONE curves through every test
@@ -112,10 +112,10 @@ fun MaxChart(
             drawMaxChart(drawable, tint, tests, criticalForceTint, axes, measurer)
         }
         // A DRAWN key — each entry a sample of the very stroke it names — instead of the
-        // sentence "blue max · grey critical force · dashed left · dotted right", which asked
+        // sentence "blue max · grey critical force · solid left · dashed right", which asked
         // the reader to translate words back into lines (Nuri, 2026-09-30). Colour entries only
         // when both series are on the chart; hand entries only when a hand has its own line.
-        // Hidden from TalkBack: the card speaks the numbers, and nobody needs which is dotted.
+        // Hidden from TalkBack: the card speaks the numbers, and nobody needs which is dashed.
         val series = drawable.isNotEmpty() && tests.isNotEmpty()
         val hands = (drawable + tests).any { it.side != Side.both }
         if (series || hands) {
@@ -151,7 +151,7 @@ private fun LegendItem(title: String, colour: Color, side: Side) {
                 start = Offset(1.dp.toPx(), size.height / 2),
                 end = Offset(size.width - 1.dp.toPx(), size.height / 2),
                 strokeWidth = strokeWidth(side).toPx(),
-                cap = StrokeCap.Round,
+                cap = cap(side),
                 pathEffect = dash(side)?.let {
                     PathEffect.dashPathEffect(floatArrayOf(it.first.dp.toPx(), it.second.dp.toPx()))
                 },
@@ -248,6 +248,7 @@ private fun DrawScope.drawMaxChart(
 
     val single = series.size == 1 && criticalForce.isEmpty()
 
+    val besideHands = (series + criticalForce).any { it.side != Side.both }
     fun line(line: MaxSeries, colour: Color, square: Boolean) {
         val ordered = line.points.sortedBy { it.x }
         val xs = FloatArray(ordered.size) { x(ordered[it].x) }
@@ -279,8 +280,8 @@ private fun DrawScope.drawMaxChart(
                 path = path,
                 color = colour,
                 style = Stroke(
-                    width = strokeWidth(line.side).toPx(),
-                    cap = StrokeCap.Round,
+                    width = strokeWidth(line.side, besideHands).toPx(),
+                    cap = cap(line.side),
                     join = StrokeJoin.Round,
                     pathEffect = dash(line.side)?.let {
                         PathEffect.dashPathEffect(floatArrayOf(it.first.dp.toPx(), it.second.dp.toPx()))
@@ -348,16 +349,15 @@ private val SQUARE_HALF = 2.2.dp
 internal val POINT_CLEARANCE = 4.dp
 internal val AXIS_GAP = 4.dp
 
-private fun strokeWidth(side: Side) = if (side == Side.both) 2.5.dp else 2.dp
+/// A shared line beside a hand's own is the thin one, as on `HandMaxChart`.
+private fun strokeWidth(side: Side, besideHands: Boolean = false) =
+    if (side != Side.both) 2.dp else if (besideHands) 1.dp else 2.5.dp
 
-/// The iOS dash patterns, verbatim: `[6, 4]` for the left hand, `[1.5, 3.5]` for the
-/// right, nothing for both. They are far enough apart to tell at a glance on a 130 dp
-/// chart, which is the only test that matters.
-private fun dash(side: Side): Pair<Double, Double>? = when (side) {
-    Side.both -> null
-    Side.left -> 6.0 to 4.0
-    Side.right -> 1.5 to 3.5
-}
+/// Left solid and right dashed, as on `HandMaxChart` and iOS.
+private fun dash(side: Side): Pair<Double, Double>? = if (side == Side.right) 9.0 to 5.0 else null
+
+/// Butt ends keep the gaps of a dashed line open.
+private fun cap(side: Side) = if (side == Side.right) StrokeCap.Butt else StrokeCap.Round
 
 /// Monotone cubic interpolation (Fritsch–Carlson), what Swift Charts calls `.monotone`: a
 /// smooth curve through every point that is monotone wherever the data is, so it never
