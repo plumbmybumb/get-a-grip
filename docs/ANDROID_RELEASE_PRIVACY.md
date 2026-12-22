@@ -30,7 +30,7 @@ is needed simply to open the documents. Source lives in the existing
 | Background session | `SessionForegroundService` uses `connectedDevice`, with an ongoing session notification. |
 | QR scan | Optional camera, on-device ZXing decoding. No camera-frame saving/uploading. |
 | Reminders | Local scheduled notifications; no remote marketing push. |
-| Exports and routine sharing | User chooses share recipient, file destination or clipboard. CSV can contain detailed fitness history and stable record IDs; routine QR/link contains the routine. Cache copies can remain until cleared. No automatic AI upload. |
+| Exports and routine sharing | User chooses share recipient, file destination or clipboard. CSV can contain detailed fitness history and stable record IDs; routine QR/link contains the routine. The backup file holds one person's whole training, their name and body weight, as readable text; it goes only where the user sends it, and importing one reads the file the user picks. Cache copies can remain until cleared. No automatic AI upload. |
 | Support | `SupportMail.kt` opens an editable external email draft. Includes app/OS version, phone model, gauge and locale. Diagnostics are offered separately before inclusion. Nothing is sent until the user sends their email. |
 | Developer-held data | Sent support messages, sender address, delivery metadata and chosen attachments. Provider processes email. Temporary in-app diagnostics are not automatically uploaded. |
 | Website | External browser visits reach Vercel. Support/legal page source adds no analytics or advertising script. Ordinary host requests are separate from the training database. |

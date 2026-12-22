@@ -1,5 +1,38 @@
 # Release record and the queue behind it
 
+## iOS 1.6.0 (33) and Android 1.6.0 (21) — asked for by the people who use it
+
+Everything here answers a support mail or a GitHub issue, plus one speed pass. Both platforms
+ship together: the shared cases are in `Fixtures/`, and a routine made on one opens on the other.
+
+**What changed, both platforms unless noted.**
+
+- **Rest after both hands** (GitHub issue 8). `HandMode.alternateRounds`: one hand, a fixed 5 s to
+  switch, the other hand, then the whole rest. Chosen from the title of "Rest between pulls";
+  existing routines are never converted. The runner draws both hands: the one that pulled empties
+  and refills while it rests, and both show the coming grip during a rest.
+- **The set break includes the lead-in** (GitHub issue 18, pull request 19). A 60 s break with a
+  5 s lead-in lasts 60 s and plays one countdown. **Older routines with a lead-in get breaks that
+  are shorter by it.** The screen's bar runs down with the number.
+- **Holding on across a change of hand** asks to let go first. Before, a rest of 0 s could credit
+  the second hand with the first one's pull.
+- **REP n/m in the current set** (GitHub issue 6) instead of the pull of the whole session, on the
+  phone, the watch, the Live Activity and the Android notification.
+- **Profiles.** Each extra person is a folder (iOS) or a database (Android) of their own with
+  routines, history, maxes and settings. Extras stay on the device: no iCloud, no watch, no
+  reminders. The owner's store keeps its name, path and sync.
+- **Own exercises.** `GripPosition` holds a typed name. An exercise has its own max, targets and
+  trend, and never borrows a grip's. Drawn as a pull handle wherever a hand is drawn.
+- **Backup file** (`docs/BACKUP_FORMAT.md`): one person to one file, merged by id on import, in one
+  save. iPhone and Android read each other's files.
+- **Left and right**: a card after a session and in History, and a line per hand in the max chart,
+  which can be dragged to read a day.
+- **Vibration switch**, **Don't save** on the max review, planned counts on the finish screen, a
+  **What's new** sheet once after an update.
+- **Set-up kept short:** targets as a percentage of critical force appear only once there is one on
+  file, "Pause the clock" only with a target, and New max keeps its two buttons in view.
+- **Speed**: PENDING
+
 ## iOS 1.5.2 (32) and Android 1.5.1 (20) — the hardening pass (released 13 and 14 Nov 2026)
 
 An audit of the repository, both apps and both engines, followed by fuzzing the share-link,
