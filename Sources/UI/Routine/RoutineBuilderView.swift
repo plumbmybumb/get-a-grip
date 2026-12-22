@@ -73,6 +73,7 @@ struct RoutineBuilderView: View {
                 }
                 // `-builderTargetBasis routine`: the routine band is of critical force.
                 // `-builderTargetBasis set`: set 1 carries its own 70–80 % of critical force.
+                // `-builderTargetBasis kilograms` / `none`: 10–15 kg for every set, or no target.
                 switch BuilderDebug.string("-builderTargetBasis") {
                 case "routine"?:
                     draft.plan.targetBasis = .criticalForce
@@ -80,6 +81,11 @@ struct RoutineBuilderView: View {
                     draft.plan.sets[0].targetLoPercent = 0.70
                     draft.plan.sets[0].targetHiPercent = 0.80
                     draft.plan.sets[0].targetBasis = .criticalForce
+                case let kind? where kind == "kilograms" || kind == "none":
+                    draft.plan.targetLoPercent = nil
+                    draft.plan.targetHiPercent = nil
+                    draft.plan.targetLoKg = kind == "none" ? nil : 10
+                    draft.plan.targetHiKg = kind == "none" ? nil : 15
                 default:
                     break
                 }
@@ -185,6 +191,7 @@ private struct BuilderDocument: View {
                 // disabled Save's explanation, right beside it: `subtitleText` swaps to the
                 // validation issue the instant Save refuses.
                 .navigationSubtitle(subtitleText)
+                .keepsNavigationBar()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { cancel() }
@@ -359,7 +366,9 @@ private struct BuilderDocument: View {
         // Cancel still asks before discarding it.
         // Never over an import: the routine on screen is the one the person chose to edit.
         if mode.walksPages, let rescued = templates.restoreDraft(), rescued != draft {
-            draft = BuilderDraftPreparation.editable(rescued)
+            // As it was: page 1 shows a routine target itself, and spreading it over the sets
+            // of a routine that has none yet would lose it.
+            draft = rescued
         }
     }
 
@@ -530,7 +539,7 @@ extension BuilderDocument {
                 // scroll-edge treatment, and 18 pt between three blocks was 12 pt of fold.
                 VStack(alignment: .leading, spacing: onePageRhythm ? 14 : 18) {
                     switch page {
-                    case .rhythm:   rhythmPage
+                    case .rhythm:   rhythmPage(proxy)
                     case .sets:     setsPage(proxy)
                     case .schedule: schedulePage
                     }
@@ -651,13 +660,13 @@ extension BuilderDocument {
     // MARK: Page 1 — Rhythm
 
     @ViewBuilder
-    fileprivate var rhythmPage: some View {
+    fileprivate func rhythmPage(_ proxy: ScrollViewProxy) -> some View {
         nameBlock
         RhythmSection(access: access,
                       defaults: draft.plan.routineLevel,
                       firstSetReps: draft.plan.executable.sets.first?.repsPerSide ?? 6)
             .equatable()
-        routineLoadBlock
+        routineLoadBlock(proxy)
     }
 
     /// Timed lengths the routine-wide band can be of: every length measured on any grip
@@ -672,12 +681,13 @@ extension BuilderDocument {
         draft.plan.sets.contains { $0.hasTarget || $0.hasPercentTarget }
     }
 
-    private var routineLoadBlock: some View {
+    private func routineLoadBlock(_ proxy: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             // No caps label: the row names itself, and page 1 has to fit one screen.
             MaterialCard(verticalPadding: 4, surface: .flat) {
                 RoutineTargetRow(
                     band: draft.plan.targetPercentBand,
+                    kilograms: draft.plan.targetBand,
                     setsVary: someSetHasTarget,
                     basis: draft.plan.targetMaxSeconds,
                     basisOptions: routineBasisOptions,
@@ -689,19 +699,24 @@ extension BuilderDocument {
                         access.mutate { draft in
                             draft.plan.targetLoPercent = band?.lowerBound
                             draft.plan.targetHiPercent = band?.upperBound
+                            draft.plan.targetLoKg = nil
+                            draft.plan.targetHiKg = nil
                             if band == nil {
                                 draft.plan.targetMaxSeconds = nil
                                 draft.plan.targetBasisRaw = nil
                             }
-                            // One band for every set: their own targets give way.
-                            for i in draft.plan.sets.indices {
-                                draft.plan.sets[i].targetLoPercent = nil
-                                draft.plan.sets[i].targetHiPercent = nil
-                                draft.plan.sets[i].targetMaxSeconds = nil
-                                draft.plan.sets[i].targetBasisRaw = nil
-                                draft.plan.sets[i].targetLoKg = nil
-                                draft.plan.sets[i].targetHiKg = nil
-                            }
+                            draft.plan.clearSetTargets()
+                        }
+                    },
+                    onKilogramsChange: { band in
+                        access.mutate { draft in
+                            draft.plan.targetLoKg = band.lowerBound
+                            draft.plan.targetHiKg = band.upperBound
+                            draft.plan.targetLoPercent = nil
+                            draft.plan.targetHiPercent = nil
+                            draft.plan.targetMaxSeconds = nil
+                            draft.plan.targetBasisRaw = nil
+                            draft.plan.clearSetTargets()
                         }
                     },
                     onBasisChange: { seconds in
@@ -713,9 +728,18 @@ extension BuilderDocument {
                             // A critical force has no length.
                             if basis == .criticalForce { draft.plan.targetMaxSeconds = nil }
                         }
+                    },
+                    onReveal: {
+                        // Next runloop, once the row has its new height.
+                        Task { @MainActor in
+                            withAnimation(Motion.state(reduceMotion)) {
+                                proxy.scrollTo("anchor.target", anchor: .top)
+                            }
+                        }
                     })
                     .equatable()
             }
+            .id("anchor.target")
             // Each set names what it lacks; here it is said once.
             if let missing = missingTargetNote {
                 Label(missing, systemImage: "exclamationmark.circle")
@@ -855,7 +879,8 @@ extension BuilderDocument {
     fileprivate var schedulePage: some View {
         everyDayBlock
         FineTuningSection(access: access, defaults: draft.plan.routineLevel,
-                          hasTarget: draft.plan.targetPercentBand != nil || someSetHasTarget)
+                          hasTarget: draft.plan.targetBand != nil || draft.plan.targetPercentBand != nil
+                              || someSetHasTarget)
             .equatable()
         if templates.saveError != nil {
             Text("Couldn't save the change. Try again.")
@@ -902,5 +927,37 @@ private extension View {
         #else
         self
         #endif
+    }
+}
+
+private extension View {
+    /// Cancel and Save stay put. A short screen (a closed Duo) folds the bar away on scroll,
+    /// which left the page dots floating over the text.
+    @ViewBuilder
+    func keepsNavigationBar() -> some View {
+        // Only in the 27 SDK, and CI builds on Xcode 26.
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) {
+            toolbarMinimizationBehavior(.never, for: .navigationBar)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
+
+private extension SessionPlan {
+    /// One target for every set: their own give way.
+    mutating func clearSetTargets() {
+        for i in sets.indices {
+            sets[i].targetLoPercent = nil
+            sets[i].targetHiPercent = nil
+            sets[i].targetMaxSeconds = nil
+            sets[i].targetBasisRaw = nil
+            sets[i].targetLoKg = nil
+            sets[i].targetHiKg = nil
+        }
     }
 }

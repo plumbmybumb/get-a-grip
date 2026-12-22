@@ -226,9 +226,10 @@ struct TargetBandRow: View {
                     selectUnit(.criticalForce)
                 }
             }
-            Chip(title: weightUnit.name, isSelected: currentUnit == .kilograms) {
+            Chip(title: weightUnit.symbol, isSelected: currentUnit == .kilograms) {
                 selectUnit(.kilograms)
             }
+            .accessibilityLabel(weightUnit.name)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(String(localized: "Target load unit"))

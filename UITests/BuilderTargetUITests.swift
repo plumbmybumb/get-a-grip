@@ -73,11 +73,45 @@ final class BuilderTargetUITests: XCTestCase {
         app.buttons["Back"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["Sets, page 2 of 3"].firstMatch.waitForExistence(timeout: 3))
         app.buttons["Back"].firstMatch.tap()
+        XCTAssertFalse(app.buttons["20–30 %"].exists, "How much is asked once the kind is chosen")
+        app.buttons["% of max"].firstMatch.tap()
         let preset = app.buttons["20–30 %"].firstMatch
-        reveal(preset, in: app)
-        preset.tap()
+        waitFor(preset, NSPredicate(format: "isSelected == true"), timeout: 3)
         schedule(from: app)
         reveal(app.staticTexts["Pause the clock"].firstMatch, in: app)
+    }
+
+    /// One target in kilograms for every set, typed on the first page.
+    func testTheRoutineTakesOneTargetInKilograms() {
+        let app = launchApp(arguments: ["-mockDevice", "-seedTwoRoutines", "-previewBuilderNew",
+                                        "-builderSeedSets", "2", "-builderPage", "1", "-builderOpenTarget"])
+        defer { app.terminate() }
+        let kilograms = app.buttons["Kilograms"].firstMatch
+        XCTAssertTrue(kilograms.waitForExistence(timeout: 8))
+        reveal(kilograms, in: app)
+        kilograms.tap()
+        waitFor(target(in: app), NSPredicate(format: "value == %@", "10.0–15.0 kg"), timeout: 3)
+        XCTAssertFalse(app.buttons["20–30 %"].exists)
+
+        let from = app.buttons["Increase From"].firstMatch
+        reveal(from, in: app)
+        from.tap()
+        waitFor(target(in: app), NSPredicate(format: "value == %@", "10.5–15.0 kg"), timeout: 3)
+
+        app.buttons["Next"].firstMatch.tap()
+        let set = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "20 mm edge")).firstMatch
+        XCTAssertTrue(set.waitForExistence(timeout: 3))
+        set.tap()
+        let inherited = app.staticTexts["Routine target: 10.5–15.0 kg."].firstMatch
+        XCTAssertTrue(inherited.waitForExistence(timeout: 3))
+        XCTAssertEqual(target(in: app).value as? String, "Routine")
+
+        app.buttons["Back"].firstMatch.tap()
+        let none = app.buttons["None"].firstMatch
+        XCTAssertTrue(none.waitForExistence(timeout: 3))
+        reveal(none, in: app)
+        none.tap()
+        waitFor(target(in: app), NSPredicate(format: "value == %@", "None"), timeout: 3)
     }
 
     private func schedule(from app: XCUIApplication) {

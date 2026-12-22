@@ -29,8 +29,8 @@ enum BuilderPage: Int, CaseIterable, Identifiable {
 #if DEBUG
 /// Headless states for `simctl` screenshots, which cannot tap: `-builderPage N`,
 /// `-builderExpandSet N`, `-builderSeedSets N`, `-builderCustomTiming N`,
-/// `-builderScrollTo expanded|end`, `-builderTargetBasis routine|set` (with `-builderSeedSets`),
-/// `-builderOpenTarget`.
+/// `-builderScrollTo expanded|end`, `-builderOpenTarget`,
+/// `-builderTargetBasis routine|set|kilograms|none` (with `-builderSeedSets`).
 enum BuilderDebug {
     static func string(_ flag: String) -> String? {
         let args = ProcessInfo.processInfo.arguments
@@ -64,16 +64,20 @@ struct BuilderPageDots: View {
     }
 }
 
-// MARK: - The routine's target, as a percentage
+// MARK: - The routine's target
 
-/// The load every set follows unless it says otherwise — a percentage of each grip's own
-/// max, so one band lands on the right kilograms for every grip at once. Kilograms stay
-/// per set: a kilogram figure only means something for one grip.
+/// The load every set follows unless it says otherwise: a percentage, so one band lands on
+/// the right kilograms for every grip at once, or the same kilograms for all of them (Nuri,
+/// 2026-12-22). Two short questions, what kind and how much, so the first thing it shows is
+/// three chips.
 ///
 /// Shut by default, like `TargetBandRow`: the header states the load.
 struct RoutineTargetRow: View, Equatable {
-    /// The routine's band, nil = none.
+    /// The routine's percentage, nil = none.
     let band: ClosedRange<Double>?
+    /// The routine's kilograms, nil = none. Never beside a percentage: setting one clears
+    /// the other.
+    let kilograms: ClosedRange<Double>?
     /// Some set carries a target of its own, so "None" here is not the whole story.
     let setsVary: Bool
     /// Which max the band is of — nil is the peak. See `SetPlan.targetMaxSeconds`.
@@ -87,11 +91,14 @@ struct RoutineTargetRow: View, Equatable {
     let hasCriticalForce: Bool
     /// Writes the routine band and clears every set's own target: one band for all.
     let onChange: (ClosedRange<Double>?) -> Void
+    let onKilogramsChange: (ClosedRange<Double>) -> Void
     let onBasisChange: (Int?) -> Void
     let onTargetBasisChange: (TargetBasis) -> Void
+    /// The open row grew: bring it into view, or its choices stay under the Next button.
+    let onReveal: () -> Void
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.band == b.band && a.setsVary == b.setsVary
+        a.band == b.band && a.kilograms == b.kilograms && a.setsVary == b.setsVary
             && a.basis == b.basis && a.basisOptions == b.basisOptions
             && a.targetBasis == b.targetBasis && a.hasCriticalForce == b.hasCriticalForce
     }
@@ -100,6 +107,7 @@ struct RoutineTargetRow: View, Equatable {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.weightUnit) private var weightUnit
     @State private var expanded = false
     @State private var custom = false
 
@@ -114,49 +122,16 @@ struct RoutineTargetRow: View, Equatable {
         VStack(alignment: .leading, spacing: 10) {
             header
             if expanded {
-                ChipGrid(base: 3) {
-                    Chip(title: String(localized: "None"), isSelected: band == nil && !custom && !setsVary) {
-                        custom = false
-                        onChange(nil)
-                    }
-                    ForEach(Self.bands, id: \.label) { option in
-                        Chip(title: String(localized: "\(option.label) %"),
-                             isSelected: band == option.range && !custom) {
-                            custom = false
-                            onChange(option.range)
-                        }
-                    }
-                    Chip(title: String(localized: "Custom"), isSelected: custom) {
-                        custom = true
-                        if band == nil { onChange(0.20...0.30) }
-                    }
-                }
-                if custom {
-                    IntValueRow(title: String(localized: "From"), unit: "%",
-                                value: percentBinding(\.lowerBound), range: 1...100,
-                                limit: 1...100, control: .stepper)
-                    IntValueRow(title: String(localized: "To"), unit: "%",
-                                value: percentBinding(\.upperBound), range: 1...100,
-                                limit: 1...100, control: .stepper)
-                }
-                // What the percentage is OF — kilograms stay per set, so two choices here.
-                if band != nil, hasCriticalForce || ofCriticalForce {
-                    ChipGrid(base: 2) {
-                        Chip(title: String(localized: "% of max"), isSelected: !ofCriticalForce) {
-                            onTargetBasisChange(.max)
-                        }
-                        Chip(title: String(localized: "% of critical force"), isSelected: ofCriticalForce) {
-                            onTargetBasisChange(.criticalForce)
-                        }
-                    }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel(String(localized: "Target load unit"))
-                }
+                kindChips
+                // A step further down than chip from chip: how much is the next question.
+                if band != nil { percentEditor.padding(.top, 6) }
+                if kilograms != nil { kilogramEditor }
                 if band != nil, !ofCriticalForce, !basisOptions.isEmpty {
                     MaxBasisChips(selection: basis, options: basisOptions, onSelect: onBasisChange)
                 }
             }
         }
+        .onChange(of: openParts) { old, new in if new > old { onReveal() } }
         .onAppear {
             if let band, !Self.bands.contains(where: { $0.range == band }) { custom = true }
             #if DEBUG
@@ -164,6 +139,98 @@ struct RoutineTargetRow: View, Equatable {
             if ProcessInfo.processInfo.arguments.contains("-builderOpenTarget") { expanded = true }
             #endif
         }
+    }
+
+    /// How much of the editor is showing: it grows when the row opens and when a choice asks
+    /// for more.
+    private var openParts: Int {
+        guard expanded else { return 0 }
+        return 1 + (band == nil && kilograms == nil ? 0 : 1) + (custom ? 1 : 0)
+    }
+
+    /// What the target is OF. Critical force only once there is one to be a percentage of.
+    private var kindChips: some View {
+        ChipGrid(base: 3, lastFillsRow: true) {
+            Chip(title: String(localized: "None"), isSelected: band == nil && kilograms == nil && !setsVary) {
+                custom = false
+                onChange(nil)
+            }
+            Chip(title: String(localized: "% of max"), isSelected: band != nil && !ofCriticalForce) {
+                choosePercent(.max)
+            }
+            Chip(title: weightUnit.symbol, isSelected: kilograms != nil) {
+                guard kilograms == nil else { return }
+                custom = false
+                onKilogramsChange(startingKilograms)
+            }
+            .accessibilityLabel(weightUnit.name)
+            if hasCriticalForce || ofCriticalForce {
+                Chip(title: String(localized: "% of critical force"), isSelected: band != nil && ofCriticalForce) {
+                    choosePercent(.criticalForce)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(String(localized: "Target load unit"))
+    }
+
+    private var percentEditor: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ChipGrid(base: 3, lastFillsRow: true) {
+                ForEach(Self.bands, id: \.label) { option in
+                    Chip(title: String(localized: "\(option.label) %"),
+                         isSelected: band == option.range && !custom) {
+                        custom = false
+                        onChange(option.range)
+                    }
+                }
+                Chip(title: String(localized: "Custom"), isSelected: custom) { custom = true }
+            }
+            if custom {
+                IntValueRow(title: String(localized: "From"), unit: "%",
+                            value: percentBinding(\.lowerBound), range: 1...100,
+                            limit: 1...100, control: .stepper)
+                IntValueRow(title: String(localized: "To"), unit: "%",
+                            value: percentBinding(\.upperBound), range: 1...100,
+                            limit: 1...100, control: .stepper)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var kilogramEditor: some View {
+        kilogramRow(String(localized: "From"), \.lowerBound)
+        kilogramRow(String(localized: "To"), \.upperBound)
+    }
+
+    private func kilogramRow(_ title: String, _ edge: KeyPath<ClosedRange<Double>, Double>) -> some View {
+        let limit = amountRange
+        return ValueRow(title: title, unit: weightUnit.symbol, value: kilogramBinding(edge),
+                        range: limit, step: weightUnit == .kg ? 0.5 : 1, decimals: 1,
+                        control: .stepper, spokenUnit: weightUnit.spokenName)
+    }
+
+    /// In the unit on screen, in whole steps of it.
+    private var amountRange: ClosedRange<Double> {
+        (weightUnit == .kg ? 0.5 : 1)...weightUnit.fromKg(250).rounded(.down)
+    }
+
+    /// Where a typed load starts: light, and round numbers in the unit on screen.
+    private var startingKilograms: ClosedRange<Double> {
+        weightUnit == .kg ? 10...15 : weightUnit.toKg(25)...weightUnit.toKg(35)
+    }
+
+    private func choosePercent(_ kind: TargetBasis) {
+        guard let band else {
+            custom = false
+            onChange(0.20...0.30)
+            if kind != targetBasis { onTargetBasisChange(kind) }
+            return
+        }
+        // The same numbers of something else: what moves is the kilograms.
+        guard kind != targetBasis else { return }
+        custom = custom || !Self.bands.contains { $0.range == band }
+        onTargetBasisChange(kind)
     }
 
     private var header: some View {
@@ -196,7 +263,7 @@ struct RoutineTargetRow: View, Equatable {
                         .font(.system(.title3, weight: .semibold))
                         .monospacedDigit()
                         .contentTransition(.numericText())
-                        .foregroundStyle(band == nil ? Ink.tertiary : Ink.primary)
+                        .foregroundStyle(band == nil && kilograms == nil ? Ink.tertiary : Ink.primary)
                         // One line, always: at AX3 on a 13 mini "18–22 %" broke and left
                         // the "%" alone under the numbers.
                         .lineLimit(1)
@@ -218,6 +285,7 @@ struct RoutineTargetRow: View, Equatable {
     }
 
     private var valueText: String {
+        if let kilograms { return weightUnit.bandText(kilograms) }
         if let band {
             return "\(Int(saturating: (band.lowerBound * 100).rounded()))–\(Int(saturating: (band.upperBound * 100).rounded())) %"
         }
@@ -233,6 +301,19 @@ struct RoutineTargetRow: View, Equatable {
                 let lo = edge == \.lowerBound ? value : current.lowerBound
                 let hi = edge == \.upperBound ? value : current.upperBound
                 onChange(min(lo, hi)...max(lo, hi))
+            })
+    }
+
+    private func kilogramBinding(_ edge: KeyPath<ClosedRange<Double>, Double>) -> Binding<Double> {
+        Binding(
+            get: { weightUnit.fromKg((kilograms ?? startingKilograms)[keyPath: edge]) },
+            set: { typed in
+                let current = kilograms ?? startingKilograms
+                let value = weightUnit.toKg(typed)
+                // Past the other end moves it too, so From and To never swap.
+                onKilogramsChange(edge == \.lowerBound
+                    ? value...max(value, current.upperBound)
+                    : min(value, current.lowerBound)...value)
             })
     }
 }

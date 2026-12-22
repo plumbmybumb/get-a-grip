@@ -228,7 +228,7 @@ struct RoutineImportSheet: View {
         var parts: [String] = []
         if let hold = set.holdSeconds { parts.append(String(localized: "\(PlanMath.durationText(hold)) hold")) }
         if let rest = set.restSeconds { parts.append(String(localized: "\(PlanMath.durationText(rest)) rest")) }
-        if let band = set.targetBand {
+        if let band = PlanMath.targetKilograms(set, in: plan) {
             parts.append(String(localized: "\(weightUnit.number(band.lowerBound))–\(weightUnit.number(band.upperBound)) \(weightUnit.symbol) target"))
         } else if let band = set.targetPercentBand {
             let lo = Int(saturating: (band.lowerBound * 100).rounded())
@@ -428,7 +428,7 @@ struct RoutineImportSheet: View {
     }
 
     private var hasKilogramTargets: Bool {
-        sets.contains { $0.targetBand != nil }
+        sets.contains { PlanMath.targetKilograms($0, in: plan) != nil }
     }
 
     // MARK: - The decision

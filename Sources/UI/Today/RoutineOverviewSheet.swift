@@ -243,7 +243,7 @@ struct RoutineOverviewSheet: View {
     private func targetText(_ set: SetPlan) -> String? {
         // Show the prescription. Percentages stay percentages until the runner
         // resolves them against each hand's saved max at session start.
-        if let kg = set.targetBand { return weightUnit.bandText(kg) }
+        if let kg = PlanMath.targetKilograms(set, in: plan) { return weightUnit.bandText(kg) }
         guard let band = PlanMath.targetPercent(set, in: plan) else { return nil }
         let lo = (band.lowerBound * 100).formatted(.number.precision(.fractionLength(0...1)))
         let hi = (band.upperBound * 100).formatted(.number.precision(.fractionLength(0...1)))

@@ -177,13 +177,13 @@ struct SetRowView: View, Equatable {
         return Text("\(text)\(Text(" · " + timing).foregroundStyle(Ink.primary))")
     }
 
-    /// The set's load as it will run: its own kilograms, its own percentage, or the
-    /// routine's percentage it follows. nil = no target.
+    /// The set's load as it will run: its own kilograms or percentage, or the routine's
+    /// target it follows. nil = no target.
     private var loadText: String? {
-        if let band = set.targetBand {
+        if let band = PlanMath.targetKilograms(set, in: defaults) {
             return String(localized: "\(weightUnit.number(band.lowerBound))–\(weightUnit.number(band.upperBound)) \(weightUnit.symbol)")
         }
-        if let percent = set.targetPercentBand ?? defaults.targetPercentBand {
+        if let percent = PlanMath.targetPercent(set, in: defaults) {
             let range = "\(percentText(percent.lowerBound))–\(percentText(percent.upperBound)) %"
             // Named on the shut row too: 90 % of a 10 s max is not 90 % of the peak, and
             // 80 % of critical force is not 80 % of anything else.
@@ -291,12 +291,15 @@ struct SetRowView: View, Equatable {
         }
     }
 
-    /// Whether the ROUTINE sets a percentage this row would otherwise follow.
-    private var inheritsTarget: Bool { defaults.targetPercentBand != nil }
+    /// Whether the ROUTINE sets a target this row would otherwise follow.
+    private var inheritsTarget: Bool { defaults.targetBand != nil || defaults.targetPercentBand != nil }
 
     /// What the inherited percentage means for THIS grip. Without a max the row must say
     /// so rather than show a percentage that resolves to nothing at session time.
     private var inheritedTargetText: String {
+        if let band = defaults.targetBand {
+            return String(localized: "Routine target: \(weightUnit.bandText(band)).")
+        }
         guard let percent = defaults.targetPercentBand else { return "" }
         let range = "\(percentText(percent.lowerBound))–\(percentText(percent.upperBound)) %"
         // PER HAND, through the shared formatter, so no two screens quote different
@@ -431,11 +434,11 @@ struct SetRowView: View, Equatable {
         if let rest = set.restSeconds, rest != defaults.restSeconds { parts.append(String(localized: "\(rest) second rest")) }
         if let band = set.targetBand {
             parts.append(String(localized: "target \(weightUnit.number(band.lowerBound)) to \(weightUnit.number(band.upperBound)) \(weightUnit.spokenName)"))
-        } else if let percent = set.targetPercentBand ?? defaults.targetPercentBand,
+        } else if let percent = PlanMath.targetPercent(set, in: defaults),
                   PlanMath.targetBasis(set, in: defaults) == .criticalForce {
             // Always spoken, like a timed basis: it changes what the percentage means.
             parts.append(String(localized: "target \(percentText(percent.lowerBound)) to \(percentText(percent.upperBound)) percent of your critical force"))
-        } else if let percent = set.targetPercentBand ?? defaults.targetPercentBand,
+        } else if let percent = PlanMath.targetPercent(set, in: defaults),
                   let seconds = PlanMath.maxSeconds(set, in: defaults) {
             // A timed basis is always spoken: it changes what the percentage means.
             parts.append(String(localized: "target \(percentText(percent.lowerBound)) to \(percentText(percent.upperBound)) percent of your \(seconds) second max"))

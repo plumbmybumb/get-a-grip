@@ -37,11 +37,12 @@ extension SessionPlan {
 
     /// What a set row draws from the routine: the inherited hold, rest and lead-in
     /// (`PlanMath.setSeconds`, the tension line), the hand mode (rep counts, the
-    /// per-hand target) and the routine's percentage band.
+    /// per-hand target) and the routine's target.
     var setRowKey: SetRowKey {
         SetRowKey(holdSeconds: holdSeconds, restSeconds: restSeconds,
                   leadInSeconds: leadInSeconds, handMode: handMode,
                   targetLoPercent: targetLoPercent, targetHiPercent: targetHiPercent,
+                  targetLoKg: targetLoKg, targetHiKg: targetHiKg,
                   targetMaxSeconds: targetMaxSeconds,
                   targetBasisRaw: targetBasisRaw)
     }
@@ -69,6 +70,8 @@ struct SetRowKey: Equatable {
     let handMode: HandMode
     let targetLoPercent: Double?
     let targetHiPercent: Double?
+    let targetLoKg: Double?
+    let targetHiKg: Double?
     let targetMaxSeconds: Int?
     let targetBasisRaw: String?
 }
