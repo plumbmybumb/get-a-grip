@@ -2953,6 +2953,16 @@
         }
       }
     },
+    "BIG UPDATE! :D": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GROSSE MISE À JOUR ! :D"
+          }
+        }
+      }
+    },
     "BOTH": {
       "localizations": {
         "fr": {
@@ -11675,6 +11685,16 @@
         }
       }
     },
+    "Thanks for submitting your requests! Hope this makes it even better for you.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merci pour toutes tes demandes ! J'espère que l'appli sera encore mieux pour toi."
+          }
+        }
+      }
+    },
     "The camera isn't available. Try again later, or open the routine link.": {
       "localizations": {
         "fr": {
@@ -12613,16 +12633,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ce que tu peux tirer sur chaque prise"
-          }
-        }
-      }
-    },
-    "What's new": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nouveautés"
           }
         }
       }

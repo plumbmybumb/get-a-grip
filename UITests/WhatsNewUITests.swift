@@ -8,6 +8,7 @@ import XCTest
 @MainActor
 final class WhatsNewUITests: XCTestCase {
     private let everyLine = [
+        "Thanks for submitting your requests! Hope this makes it even better for you.",
         "Rest per hand", "Each hand rests on its own timer. Edit a routine and tap Rest between pulls.",
         "Profiles", "Train and test other people, each with their own history.",
         "Your own exercises", "Wrists, biceps, anything. Tap Other exercise… when you pick a grip.",
@@ -140,7 +141,7 @@ final class WhatsNewUITests: XCTestCase {
         XCTAssertTrue(title(in: app).waitForExistence(timeout: 10), line: line)
     }
 
-    private func title(in app: XCUIApplication) -> XCUIElement { app.staticTexts["What's new"].firstMatch }
+    private func title(in app: XCUIApplication) -> XCUIElement { app.staticTexts["BIG UPDATE! :D"].firstMatch }
 
     private func button(in app: XCUIApplication) -> XCUIElement { app.buttons["whatsNew.continue"].firstMatch }
 

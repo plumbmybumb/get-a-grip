@@ -92,8 +92,8 @@ internal fun WhatsNewPrompt(isFree: () -> Boolean) {
 
 private const val CLEAR_FOR_MILLIS = 300L
 
-/// The news of this release: four things, a line each. The next release that has news replaces
-/// the rows and raises `WhatsNew.CURRENT`.
+/// The news of this release: a thank-you, then four things, a line each. The next release that
+/// has news replaces the rows and raises `WhatsNew.CURRENT`.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WhatsNewSheet(onClose: () -> Unit) {
@@ -113,8 +113,13 @@ internal fun WhatsNewSheet(onClose: () -> Unit) {
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(tr("What's new"), style = MaterialTheme.typography.headlineSmall, color = palette.inkPrimary,
-                    modifier = Modifier.semantics { heading() })
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(tr("BIG UPDATE! :D"), style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold, color = palette.inkPrimary,
+                        modifier = Modifier.semantics { heading() })
+                    Text(tr("Thanks for submitting your requests! Hope this makes it even better for you."),
+                        style = MaterialTheme.typography.bodyLarge, color = palette.inkPrimary)
+                }
                 News(tr("Rest per hand"), tr("Each hand rests on its own timer. Edit a routine and tap Rest between pulls.")) {
                     HandMark()
                 }

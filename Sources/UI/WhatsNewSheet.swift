@@ -4,7 +4,7 @@
 import SwiftUI
 import UIKit
 
-/// The news of this release: four things, a line each. The next release that has news
+/// The news of this release: a thank-you, then four things, a line each. The next release that has news
 /// replaces the rows and raises `WhatsNew.current`.
 struct WhatsNewSheet: View {
     var onClose: () -> Void
@@ -33,10 +33,16 @@ struct WhatsNewSheet: View {
 
     private var news: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("What's new")
-                .font(.system(.title2, weight: .bold))
-                .foregroundStyle(Ink.primary)
-                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("BIG UPDATE! :D")
+                    .font(.system(.title, weight: .heavy))
+                    .foregroundStyle(Ink.primary)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Thanks for submitting your requests! Hope this makes it even better for you.")
+                    .font(.system(.body))
+                    .foregroundStyle(Ink.primary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
             row(.hand, String(localized: "Rest per hand"),
                 String(localized: "Each hand rests on its own timer. Edit a routine and tap Rest between pulls."))
             row(.symbol("glyph.profile"), String(localized: "Profiles"),
@@ -64,7 +70,7 @@ struct WhatsNewSheet: View {
     }
 
     /// Close to the real one, so the sheet does not open tall and then shrink.
-    private static let estimatedHeight: CGFloat = 500
+    private static let estimatedHeight: CGFloat = 560
 
     private func row(_ mark: WhatsNewMark.Drawing, _ name: String, _ line: String) -> some View {
         HStack(alignment: .top, spacing: 14) {

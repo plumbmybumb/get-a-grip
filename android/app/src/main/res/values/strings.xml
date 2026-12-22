@@ -306,6 +306,7 @@
     <string name="s_b">B</string>
     <string name="s_best_pull">BEST PULL %1$s %2$s · %3$s%4$s</string>
     <string name="s_best_pull_kg">BEST PULL %1$s KG · %2$s%3$s</string>
+    <string name="s_big_update_d">BIG UPDATE! :D</string>
     <string name="s_both_15ee98">BOTH</string>
     <string name="s_both_hands_next_9f127c">BOTH HANDS NEXT</string>
     <string name="s_back">Back</string>
@@ -1134,6 +1135,7 @@
     <string name="s_testing_day_today_plus_lld_hang_sessions">Testing day today, plus %d hang sessions</string>
     <string name="s_testing_day_today_plus_a_hang_session">Testing day today, plus a hang session</string>
     <string name="s_thank_you">Thank you,</string>
+    <string name="s_thanks_for_submitting_your_requests_hope_this_makes_it_e">Thanks for submitting your requests! Hope this makes it even better for you.</string>
     <string name="s_the_camera_isn_t_available_try_again_later_or_open_the_r">The camera isn\'t available. Try again later, or open the routine link.</string>
     <string name="s_the_clock">The clock</string>
     <string name="s_the_clock_never_waits">The clock never waits</string>
@@ -1224,7 +1226,6 @@
     <string name="s_what_are_you_measuring">What are you measuring?</string>
     <string name="s_what_it_measures">What it measures</string>
     <string name="s_what_you_can_pull_on_each_grip">What you can pull on each grip</string>
-    <string name="s_what_s_new">What\'s new</string>
     <string name="s_when_the_ai_has_written_the_code_block_copy_it_and_paste">When the AI has written the code block, copy it and paste it here. You\'ll see the routine before it\'s saved.</string>
     <string name="s_whenever">Whenever</string>
     <string name="s_whenever_you_re_fresh">Whenever you\'re fresh</string>

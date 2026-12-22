@@ -372,7 +372,7 @@ class WhatsNewFlowTests {
                 compose.waitForIdle()
             }
             val picture = "android-$name" + if (scale > 1f) "-largest" else ""
-            compose.onNodeWithText(L10n.tr("What's new")).performScrollTo()
+            compose.onNodeWithText(L10n.tr("BIG UPDATE! :D")).performScrollTo()
             shot(picture)
             for (key in EVERY_LINE) assertWhole(L10n.tr(key), key == EVERY_LINE.last(), scale)
             if (scale > 1f) shot("$picture-end")
@@ -424,7 +424,8 @@ class WhatsNewFlowTests {
 
     private companion object {
         val EVERY_LINE = listOf(
-            "What's new",
+            "BIG UPDATE! :D",
+            "Thanks for submitting your requests! Hope this makes it even better for you.",
             "Rest per hand", "Each hand rests on its own timer. Edit a routine and tap Rest between pulls.",
             "Profiles", "Train and test other people, each with their own history.",
             "Your own exercises", "Wrists, biceps, anything. Tap Other exercise… when you pick a grip.",

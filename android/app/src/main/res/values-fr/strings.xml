@@ -305,6 +305,7 @@
     <string name="s_b">G+D</string>
     <string name="s_best_pull">MEILLEUR TIRAGE %1$s %2$s · %3$s%4$s</string>
     <string name="s_best_pull_kg">MEILLEUR TIRAGE %1$s KG · %2$s%3$s</string>
+    <string name="s_big_update_d">GROSSE MISE À JOUR ! :D</string>
     <string name="s_both_15ee98">LES DEUX</string>
     <string name="s_both_hands_next_9f127c">DEUX MAINS ENSUITE</string>
     <string name="s_back">Retour</string>
@@ -1132,6 +1133,7 @@
     <string name="s_testing_day_today_plus_lld_hang_sessions">Jour de test aujourd\'hui, plus %d séances de poutre</string>
     <string name="s_testing_day_today_plus_a_hang_session">Jour de test aujourd\'hui, plus une séance de poutre</string>
     <string name="s_thank_you">Thank you,</string>
+    <string name="s_thanks_for_submitting_your_requests_hope_this_makes_it_e">Merci pour toutes tes demandes ! J\'espère que l\'appli sera encore mieux pour toi.</string>
     <string name="s_the_camera_isn_t_available_try_again_later_or_open_the_r">L\'appareil photo n\'est pas disponible. Réessaie plus tard, ou ouvre le lien de la routine.</string>
     <string name="s_the_clock">Le chrono</string>
     <string name="s_the_clock_never_waits">Le chrono n’attend jamais</string>
@@ -1222,7 +1224,6 @@
     <string name="s_what_are_you_measuring">Que mesures-tu ?</string>
     <string name="s_what_it_measures">Ce qu’il mesure</string>
     <string name="s_what_you_can_pull_on_each_grip">Ce que tu peux tirer sur chaque prise</string>
-    <string name="s_what_s_new">Nouveautés</string>
     <string name="s_when_the_ai_has_written_the_code_block_copy_it_and_paste">Quand l\'IA a écrit le bloc de code, copie-le et colle-le ici. Tu verras la routine avant qu\'elle soit enregistrée.</string>
     <string name="s_whenever">Libre</string>
     <string name="s_whenever_you_re_fresh">Quand tu es frais</string>
