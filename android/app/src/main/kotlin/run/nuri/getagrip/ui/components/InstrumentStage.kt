@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -20,9 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +45,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -50,8 +53,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.unit.sp
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.ui.theme.DarkPalette
 import run.nuri.getagrip.ui.theme.GripPalette
@@ -382,17 +388,36 @@ private fun DockAction(
                 if (!enabled && disabledReason != null) contentDescription = L10n.tr("%s. %s", title, disabledReason)
             },
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(
-                title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-            )
+        if (icon != null) IconAndTitle(icon, title)
+        else Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/// The words already say what the icon pictures, so where both do not fit the icon steps aside
+/// (iOS `DockActionLabel`), and a word still too long for its cell shrinks before it would break.
+@Composable
+private fun IconAndTitle(icon: ImageVector, title: String) {
+    val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold,
+        color = LocalContentColor.current)
+    Layout({
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        BasicText(title, style = style, maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize))
+    }) { (picture, words), constraints ->
+        val mark = picture.measure(Constraints())
+        val beside = mark.width + 6.dp.roundToPx()
+        val fits = beside + words.maxIntrinsicWidth(Constraints.Infinity) <= constraints.maxWidth
+        val text = words.measure(Constraints(maxWidth = constraints.maxWidth).offset(horizontal = if (fits) -beside else 0))
+        val width = text.width + if (fits) beside else 0
+        val height = maxOf(mark.height, text.height)
+        layout(width, height) {
+            if (fits) mark.placeRelative(0, (height - mark.height) / 2)
+            text.placeRelative(width - text.width, (height - text.height) / 2)
         }
     }
 }
