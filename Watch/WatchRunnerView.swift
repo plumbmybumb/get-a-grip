@@ -209,6 +209,9 @@ struct WatchRunnerView: View {
                     .font(.caption2)
                     .foregroundStyle(quiet)
                     .monospacedDigit()
+                    // The 40 mm face is a few points short of one line.
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             if !timerOnly, !snapshot.hasSignal {
                 Text("waiting for the gauge")
