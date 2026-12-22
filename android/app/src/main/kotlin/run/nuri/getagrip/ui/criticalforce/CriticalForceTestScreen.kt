@@ -115,6 +115,7 @@ import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.store.LocalPersonSettings
 import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.store.TemplateStore
+import run.nuri.getagrip.ui.LocalExtraName
 import run.nuri.getagrip.ui.components.AdaptiveActionRow
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.HandsHeader
@@ -136,11 +137,13 @@ import run.nuri.getagrip.ui.components.rememberStageGeometry
 import run.nuri.getagrip.ui.components.HoldToStopTestButton
 import run.nuri.getagrip.ui.components.IntValueRow
 import run.nuri.getagrip.ui.components.PositionChipRow
+import run.nuri.getagrip.ui.components.TabTitle
 import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.components.rememberUsedExercises
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.maxes.GaugeZeroButton
 import run.nuri.getagrip.ui.maxes.relative
+import run.nuri.getagrip.ui.named
 import run.nuri.getagrip.ui.theme.GripPalette
 import run.nuri.getagrip.ui.theme.InstrumentSurface
 import run.nuri.getagrip.ui.theme.LocalGripPalette
@@ -312,7 +315,7 @@ private fun FormScreen(request: CriticalForceTestRequest, ended: String?, onClos
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(tr("Critical force"), style = MaterialTheme.typography.titleMedium) },
+                title = { TabTitle(tr("Critical force"), MaterialTheme.typography.titleMedium, nameLines = 2) },
                 navigationIcon = {
                     if (ended == null) {
                         IconButton(onClick = onClose, modifier = Modifier.testTag("cf.cancel")) {
@@ -476,10 +479,7 @@ private fun Setup(request: CriticalForceTestRequest) {
                         FingerPips(grip.fingers, grip.position) { request.grip = request.grip.withFingers(it) }
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CapsLabel(tr("POSITION"))
-                    PositionChipRow(request.grip, rememberUsedExercises()) { request.grip = it }
-                }
+                PositionChipRow(tr("POSITION"), request.grip, rememberUsedExercises()) { request.grip = it }
             }
         }
     }
@@ -680,7 +680,8 @@ private fun Panel(request: CriticalForceTestRequest, tint: Color) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CapsLabel(if (request.side == Side.both) grip.shortName else "${grip.shortName} · ${request.side.displayName}")
+            CapsLabel(named(if (request.side == Side.both) grip.shortName else "${grip.shortName} · ${request.side.displayName}"),
+                textAlign = LocalExtraName.current?.let { TextAlign.Center })
             BasicText(
                 word,
                 style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold, color = tint,
@@ -831,7 +832,7 @@ private fun ResultScreen(request: CriticalForceTestRequest, onDiscard: () -> Uni
                         if (summaries.size > 1) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                CapsLabel(tr("CRITICAL FORCE"))
+                                CapsLabel(named(tr("CRITICAL FORCE")), textAlign = LocalExtraName.current?.let { TextAlign.Center })
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     summaries.forEach { (side, summary) ->
                                         CriticalForceHandColumn(side, summary, selected = side == shown?.first,
@@ -841,7 +842,7 @@ private fun ResultScreen(request: CriticalForceTestRequest, onDiscard: () -> Uni
                                 shown?.let { CriticalForceStatsRow(it.second) }
                             }
                         } else if (shown != null) {
-                            CriticalForceHeadline(shown.second)
+                            CriticalForceHeadline(shown.second, whose = LocalExtraName.current)
                         }
                     }
                 }

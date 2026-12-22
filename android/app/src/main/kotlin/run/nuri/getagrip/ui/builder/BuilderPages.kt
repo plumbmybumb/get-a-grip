@@ -136,6 +136,9 @@ internal fun RoutineTargetRow(
     onBasisChange: (Int?) -> Unit = {},
     /// What the band is a percentage OF: the max, or critical force. See `TargetBasis`.
     targetBasis: TargetBasis = TargetBasis.max,
+    /// Some grip in the routine has a critical force on file. Without one the band is of the
+    /// max, and there is nothing to choose.
+    hasCriticalForce: Boolean = false,
     onTargetBasisChange: (TargetBasis) -> Unit = {},
     /// Writes the routine band and clears every set's own target: one band for all.
     onChange: (ClosedFloatingPointRange<Double>?) -> Unit,
@@ -270,7 +273,7 @@ internal fun RoutineTargetRow(
                 } }
                 // What the percentage is OF — kilograms stay per set, so two choices here.
                 AnimatedVisibility(
-                    visible = band != null,
+                    visible = band != null && (hasCriticalForce || ofCriticalForce),
                     enter = expandVertically(Motion.state(reduceMotion)) + fadeIn(Motion.state(reduceMotion)),
                     exit = shrinkVertically(Motion.state(reduceMotion)) + fadeOut(Motion.state(reduceMotion)),
                 ) {

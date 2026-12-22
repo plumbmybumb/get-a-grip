@@ -28,10 +28,10 @@ struct HandMark: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: gap) {
             if fingers.isEmpty {
-                let mark = HandGeometry.plainMark(finger: barWidth, gap: gap)
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                let box = HandGeometry.handleBox(finger: barWidth, gap: gap)
+                HandleMark()
                     .fill(tint)
-                    .frame(width: mark.width, height: mark.height)
+                    .frame(width: box.width, height: box.height)
             } else {
                 ForEach(0..<4, id: \.self) { slot in
                     let anatomical = mirrored ? 3 - slot : slot

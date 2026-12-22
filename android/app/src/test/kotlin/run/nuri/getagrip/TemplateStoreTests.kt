@@ -1353,18 +1353,13 @@ class TemplateStoreTests {
         assertEquals(6, w.store.recentGrips.map { it.key }.toSet().size)
     }
 
-    /// The RECENT rail must never be blank on a first build — an empty rail on the very
-    /// first set row is a dead end where the fastest path should be.
+    /// "From your routines" offers only what a routine holds: nothing before the first one.
     @Test
-    fun recentGripsFallBackToASeedPaletteWhenThereIsNoHistory() = runTest {
+    fun thereAreNoRecentGripsWithoutARoutine() = runTest {
         val w = makeWorld()
         w.store.syncDerived()
         assertEquals(0, routines(w).size)
-
-        val seeded = w.store.recentGrips
-        assertTrue(seeded.isNotEmpty())
-        assertTrue(seeded.size <= 6)
-        assertEquals(seeded.size, seeded.map { it.key }.toSet().size)
+        assertTrue(w.store.recentGrips.isEmpty())
     }
 
     // MARK: - Maxes

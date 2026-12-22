@@ -257,12 +257,15 @@ final class HandDigitsTests: XCTestCase {
         XCTAssertGreaterThan(left.minY, 10 * HandGeometry.barAspect)
     }
 
-    /// An exercise has no fingers: one block with the hand's own outline, the same for both
-    /// hands, so it fills as one level and nothing beside it moves.
-    func testAnExerciseIsOneBlockTheSizeOfTheHand() {
+    /// An exercise has no fingers: one handle in the hand's own box, the same for both hands.
+    /// Its bar is the one thing that fills, and nothing beside it moves.
+    func testAnExerciseIsOneHandleTheSizeOfTheHand() {
+        let box = CGRect(x: 0, y: 0, width: 55, height: 10 * HandGeometry.barAspect)
         for side in [Side.left, .right] {
             let exercise = hand([], side)
-            XCTAssertEqual(exercise.used, [CGRect(x: 0, y: 0, width: 55, height: 10 * HandGeometry.barAspect)])
+            XCTAssertEqual(exercise.handle, box)
+            XCTAssertEqual(exercise.used, [HandGeometry.handleBar(in: box)])
+            XCTAssertNil(hand(.four, side).handle)
             XCTAssertTrue(exercise.unused.isEmpty)
             XCTAssertEqual(exercise.size, hand(.four, side).size)
             XCTAssertEqual(hand([], side, reservesThumb: true).size, hand(.four, side, reservesThumb: true).size)

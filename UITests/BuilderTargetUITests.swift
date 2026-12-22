@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: MPL-2.0
+// Original contributions Copyright 2026 Nuri Bruner.
+
+import XCTest
+
+/// The builder offers a target's choices only where they mean something: the routine's own
+/// where there is one, critical force where one is on file, the clock where there is a range.
+@MainActor
+final class BuilderTargetUITests: XCTestCase {
+    /// Two sets under a routine target. The seeded history has a critical force for the first
+    /// set's grip and none for the second's.
+    private func launchSets(expanding set: Int) -> XCUIApplication {
+        launchApp(arguments: ["-mockDevice", "-seedTwoRoutines", "-seedHistory", "-previewBuilderNew",
+                              "-builderSeedSets", "2", "-builderPage", "2",
+                              "-builderExpandSet", "\(set)", "-builderOpenTarget"])
+    }
+
+    private func target(in app: XCUIApplication) -> XCUIElement { app.buttons["Target load"].firstMatch }
+
+    func testASetWithoutACriticalForceFollowsTheRoutineAndChoosesAUnitUnderCustom() {
+        let app = launchSets(expanding: 2)
+        defer { app.terminate() }
+        XCTAssertTrue(target(in: app).waitForExistence(timeout: 8))
+        XCTAssertEqual(target(in: app).value as? String, "Routine")
+        XCTAssertTrue(app.buttons["Routine"].firstMatch.isSelected)
+        XCTAssertFalse(app.buttons["None"].exists, "The set does not run without a target")
+
+        let preset = app.buttons["40–60 %"].firstMatch
+        reveal(preset, in: app)
+        preset.tap()
+        waitFor(preset, NSPredicate(format: "isSelected == true"), timeout: 3)
+        XCTAssertFalse(app.buttons["% of max"].exists, "Nothing to choose beside a preset")
+
+        app.buttons["Custom"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Kilograms"].firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["% of max"].exists)
+        XCTAssertFalse(app.buttons["% of critical force"].exists)
+
+        app.buttons["Routine"].firstMatch.tap()
+        waitFor(target(in: app), NSPredicate(format: "value == %@", "Routine"), timeout: 3)
+    }
+
+    func testASetWithACriticalForceOffersItBesideAPreset() {
+        let app = launchSets(expanding: 1)
+        defer { app.terminate() }
+        let preset = app.buttons["40–60 %"].firstMatch
+        reveal(preset, in: app)
+        XCTAssertFalse(app.buttons["% of critical force"].exists, "The set has no target of its own yet")
+        preset.tap()
+        let force = app.buttons["% of critical force"].firstMatch
+        XCTAssertTrue(force.waitForExistence(timeout: 3))
+        reveal(force, in: app)
+        force.tap()
+        waitFor(force, NSPredicate(format: "isSelected == true"), timeout: 3)
+    }
+
+    /// The page dots stand above the page, and the clock is asked about once there is a range.
+    func testTheClockIsAskedAboutOnlyWithATarget() {
+        let app = launchApp(arguments: ["-mockDevice", "-seedTwoRoutines", "-seedHistory", "-previewBuilderNew",
+                                        "-builderSeedSets", "1", "-builderPage", "1", "-builderOpenTarget"])
+        defer { app.terminate() }
+        let none = app.buttons["None"].firstMatch
+        XCTAssertTrue(none.waitForExistence(timeout: 8))
+        let dots = app.descendants(matching: .any)["Rhythm, page 1 of 3"].firstMatch
+        XCTAssertLessThan(dots.frame.maxY, app.textFields.firstMatch.frame.minY)
+        XCTAssertTrue(app.buttons["% of critical force"].firstMatch.exists)
+
+        reveal(none, in: app)
+        none.tap()
+        schedule(from: app)
+        XCTAssertFalse(app.staticTexts["Pause the clock"].exists)
+
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["Sets, page 2 of 3"].firstMatch.waitForExistence(timeout: 3))
+        app.buttons["Back"].firstMatch.tap()
+        let preset = app.buttons["20–30 %"].firstMatch
+        reveal(preset, in: app)
+        preset.tap()
+        schedule(from: app)
+        reveal(app.staticTexts["Pause the clock"].firstMatch, in: app)
+    }
+
+    private func schedule(from app: XCUIApplication) {
+        app.buttons["Next"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["Sets, page 2 of 3"].firstMatch.waitForExistence(timeout: 3))
+        app.buttons["Next"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["FINE TUNING"].firstMatch.waitForExistence(timeout: 3))
+    }
+}

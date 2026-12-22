@@ -26,7 +26,7 @@ struct BackupCard: View {
     var body: some View {
         MaterialCard(surface: .flat) {
             VStack(alignment: .leading, spacing: 10) {
-                CapsLabel(String(localized: "Your data"))
+                CapsLabel(extraName ?? String(localized: "Your data"))
                 row(String(localized: "Export a backup"), systemImage: "square.and.arrow.up",
                     isBusy: profiles.isExporting) { export() }
                     .background { ShareSheet(file: $sharing) }
@@ -124,7 +124,8 @@ struct BackupCard: View {
 
     private func read(_ file: URL) {
         let profile = profiles.active
-        incoming = BackupImport(file, into: profile, named: profiles.person(profile.id)?.name ?? "")
+        incoming = BackupImport(file, into: profile,
+                                named: profiles.people.count > 1 ? profiles.person(profile.id)?.name : nil)
     }
 
     private func refuse(_ problem: BackupProblem) {

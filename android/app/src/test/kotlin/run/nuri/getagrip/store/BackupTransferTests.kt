@@ -330,6 +330,22 @@ class BackupTransferTests {
         assertTrue(routines.drop(1).all { it.remindersData == routine.remindersData }, "the times are kept for later")
     }
 
+    /// What there is to say about reminders: only routines that were not here before, and only
+    /// those that had them.
+    @Test fun onlyNewRoutinesCountAsHavingLostTheirReminders() = runBlocking<Unit> {
+        val here = routine.copy(remindersEnabled = true)
+        fill(profiles.own, listOf(here))
+        val updated = here.copy(name = "Updated", updatedAt = here.updatedAt.plusMillis(1))
+        assertEquals(0, bring(file(listOf(updated)), profiles.own).newWithReminders)
+
+        fun new(id: Long, reminds: Boolean) = routine.copy(id = UUID(7, id), remindersEnabled = reminds)
+        val more = listOf(updated.copy(updatedAt = updated.updatedAt.plusMillis(1)), new(1, true), new(2, false), new(3, true))
+        val outcome = bring(file(more), profiles.own)
+        assertEquals(4, outcome.added.routines)
+        assertEquals(2, outcome.newWithReminders)
+        assertEquals(0, bring(file(more), profiles.own).newWithReminders, "a second time there is nothing new")
+    }
+
     @Test fun anImportIntoSomebodyElseReachesNobodyElse() = runBlocking<Unit> {
         val own = profiles.own
         assertNotNull(own.templates.create(RoutineDraft.starter))

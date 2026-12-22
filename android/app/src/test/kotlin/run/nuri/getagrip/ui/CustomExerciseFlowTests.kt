@@ -145,7 +145,7 @@ class CustomExerciseFlowTests {
         compose.onNodeWithContentDescription("Edge").assertDoesNotExist()
         compose.onNode(hasText(name) and hasClickAction()).assertIsSelected()
         capture("$images-1-new-max")
-        compose.onNodeWithTag("newMax.enter").performScrollTo().performClick()
+        compose.onNodeWithTag("newMax.enter").performClick()
         for ((side, kg) in listOf("Left" to "20", "Right" to "16")) {
             compose.onNodeWithContentDescription("$side hand, 0.0 kg. Double tap to type a value.").performScrollTo().performClick()
             compose.onNode(hasSetTextAction()).performTextInput(kg)

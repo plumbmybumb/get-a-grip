@@ -35,7 +35,7 @@ import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/// The names on offer beside "Other…", and what an exercise is left out of.
+/// The names on offer after the grips, and what an exercise is left out of.
 ///
 /// The twin of Tests/UsedExercisesTests.swift.
 @RunWith(RobolectricTestRunner::class)

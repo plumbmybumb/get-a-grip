@@ -3589,16 +3589,6 @@
         }
       }
     },
-    "Compare your hands after a session and in the max chart.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compare tes mains après une séance et dans le graphique des max."
-          }
-        }
-      }
-    },
     "Connect": {
       "localizations": {
         "fr": {
@@ -4359,6 +4349,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Supprimer"
+          }
+        }
+      }
+    },
+    "Delete %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer %@"
           }
         }
       }
@@ -6212,6 +6212,16 @@
         }
       }
     },
+    "Import": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer"
+          }
+        }
+      }
+    },
     "Import a backup": {
       "localizations": {
         "fr": {
@@ -6608,16 +6618,6 @@
         }
       }
     },
-    "Left and right": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gauche et droite"
-          }
-        }
-      }
-    },
     "Left first": {
       "localizations": {
         "fr": {
@@ -6688,12 +6688,12 @@
         }
       }
     },
-    "Left, right, then rest. Choose it when you edit a routine.": {
+    "Left, right, then rest. Edit a routine and tap Rest between pulls.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gauche, droite, puis repos. À choisir en modifiant une routine."
+            "value": "Gauche, droite, puis repos. Modifie une routine et touche Repos entre tirages."
           }
         }
       }
@@ -8558,12 +8558,12 @@
         }
       }
     },
-    "Other…": {
+    "Other exercise…": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autre…"
+            "value": "Autre exercice…"
           }
         }
       }
@@ -9398,6 +9398,16 @@
         }
       }
     },
+    "Reminders are off for the new routines.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les rappels des nouvelles routines sont désactivés."
+          }
+        }
+      }
+    },
     "Remove": {
       "localizations": {
         "fr": {
@@ -9503,7 +9513,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Repos entre les tirages"
+            "value": "Repos entre tirages"
           }
         }
       }
@@ -9700,6 +9710,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rituel ou libre"
+          }
+        }
+      }
+    },
+    "Routine": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routine"
           }
         }
       }
@@ -10381,6 +10401,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Série %1$lld · %2$@"
+          }
+        }
+      }
+    },
+    "Set breaks now include the get-ready countdown.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La pause entre séries inclut maintenant le décompte."
           }
         }
       }
@@ -11545,16 +11575,6 @@
         }
       }
     },
-    "The break between sets now includes the lead-in.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La pause entre séries inclut maintenant le décompte."
-          }
-        }
-      }
-    },
     "The camera isn't available. Try again later, or open the routine link.": {
       "localizations": {
         "fr": {
@@ -12607,12 +12627,12 @@
         }
       }
     },
-    "Wrists, biceps, anything. Tap Other… when you pick a grip.": {
+    "Wrists, biceps, anything. Tap Other exercise… when you pick a grip.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Poignets, biceps, ce que tu veux. Touche Autre… en choisissant une prise."
+            "value": "Poignets, biceps, ce que tu veux. Touche Autre exercice… en choisissant une prise."
           }
         }
       }

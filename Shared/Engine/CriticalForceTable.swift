@@ -43,6 +43,11 @@ struct CriticalForceTable: Hashable, Sendable {
         table.exact(grip: grip, side: side)
     }
 
+    /// Whether any hand has a critical force on this grip.
+    func hasAny(grip: String) -> Bool {
+        Side.allCases.contains { exact(grip: grip, side: $0) != nil }
+    }
+
     var isEmpty: Bool { table.isEmpty }
 
     // MARK: - The fold

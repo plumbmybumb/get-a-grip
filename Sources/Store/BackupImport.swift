@@ -21,15 +21,15 @@ final class BackupImport: Identifiable {
     private(set) var backup: BackupTransfer.Checked?
     /// Why the last try stored nothing, while another one may.
     private(set) var problem: BackupProblem?
-    /// Who receives it.
-    let receiver: String
+    /// Who receives it; nil while there is nobody else it could be.
+    let receiver: String?
 
     @ObservationIgnored private let profile: Profile
     @ObservationIgnored private let limit: Duration
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var assertion = UIBackgroundTaskIdentifier.invalid
 
-    init(_ picked: URL, into profile: Profile, named receiver: String,
+    init(_ picked: URL, into profile: Profile, named receiver: String?,
          limit: Duration = ICloudArrival.limit) {
         self.profile = profile
         self.receiver = receiver
@@ -44,6 +44,13 @@ final class BackupImport: Identifiable {
                 step = .refused(BackupProblem(error))
             }
         }
+    }
+
+    /// New routines whose reminders were on where they came from, and are off now. Only
+    /// yours can be turned back on, so nobody else is told.
+    var hasSilencedReminders: Bool {
+        guard profile.id == .own, case .done(let outcome) = step else { return false }
+        return outcome.silenced > 0
     }
 
     /// The confirm button.

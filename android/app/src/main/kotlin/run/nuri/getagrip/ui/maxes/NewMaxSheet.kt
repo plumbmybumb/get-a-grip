@@ -60,9 +60,26 @@ fun NewMaxSheet(
                 })
             }
         }
+    }, bottomBar = {
+        // Fixed, so neither way to record the max hides under the fold. The keyboard covers it.
+        val measure = tr("Measure on the gauge")
+        val enter = tr("Enter by hand")
+        Box(Modifier.fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+                .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            .readablePageWidth()
+            .padding(horizontal = Metrics.hPadding).padding(top = 10.dp, bottom = 6.dp)) {
+            AdaptiveActionRow(listOf(listOf(measure), listOf(enter))) { index, cell ->
+                if (index == 0) {
+                    PrimaryButton(measure, modifier = cell.testTag("newMax.measure")) { choosingMode = true }
+                } else {
+                    SecondaryButton(enter, modifier = cell.testTag("newMax.enter")) { onEnter(draft.grip) }
+                }
+            }
+        }
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).readablePageWidth()
-            .verticalScroll(rememberScrollState()).imePadding()
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().readablePageWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = Metrics.hPadding, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -115,18 +132,7 @@ fun NewMaxSheet(
                         FingerPips(grip.fingers, grip.position) { draft.grip = draft.grip.withFingers(it) }
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CapsLabel(tr("GRIP"))
-                    PositionChipRow(draft.grip, rememberUsedExercises()) { draft.grip = it }
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryButton(tr("Measure on the gauge"), modifier = Modifier.testTag("newMax.measure")) {
-                    choosingMode = true
-                }
-                SecondaryButton(tr("Enter by hand"), modifier = Modifier.fillMaxWidth().testTag("newMax.enter")) {
-                    onEnter(draft.grip)
-                }
+                PositionChipRow(tr("GRIP"), draft.grip, rememberUsedExercises()) { draft.grip = it }
             }
         }
     }

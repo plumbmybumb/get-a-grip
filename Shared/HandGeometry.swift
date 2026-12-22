@@ -28,11 +28,33 @@ enum HandGeometry {
     /// sizing a container does not have to know which index it is.
     static var longestFactor: CGFloat { lengthFactor.max() ?? 1 }
 
-    /// **An exercise somebody named has no fingers to draw**, so its mark is the hand as ONE
-    /// plain block: as wide as the four fingers, as tall as the longest, with a finger's own
-    /// corners (`finger / 2`). Neither a bar nor a circle, so it reads as neither a digit nor
-    /// a session, and it takes the hand's place without moving anything beside it.
-    static func plainMark(finger: CGFloat, gap: CGFloat, aspect: CGFloat = barAspect) -> CGSize {
+    /// **An exercise somebody named has no fingers to draw**, so its mark is a pull handle: a
+    /// rounded bar with a cord from each end, meeting at the top centre. Its box is the hand's
+    /// own, as wide as the four fingers and as tall as the longest, so it takes the hand's
+    /// place without moving anything beside it. `HandleMark` draws it.
+    static func handleBox(finger: CGFloat, gap: CGFloat, aspect: CGFloat = barAspect) -> CGSize {
         CGSize(width: finger * 4 + gap * 3, height: finger * aspect * longestFactor)
+    }
+
+    /// The handle's parts as shares of its box: heavy enough to stay a bar on a cord at the
+    /// size of a chip.
+    static let handleBarWidth: CGFloat = 0.84
+    static let handleBarHeight: CGFloat = 0.42
+    static let handleCordWidth: CGFloat = 0.13
+
+    /// The bar, centred along the box's lower edge. Its ends are half circles.
+    static func handleBar(in box: CGRect) -> CGRect {
+        let size = CGSize(width: box.width * handleBarWidth, height: box.height * handleBarHeight)
+        return CGRect(x: box.midX - size.width / 2, y: box.maxY - size.height,
+                      width: size.width, height: size.height)
+    }
+
+    /// The cords' centre line, from the middle of one rounded end over the top centre to the
+    /// other. Half a cord below the box's upper edge, so the drawn cord just reaches it.
+    static func handleCords(in box: CGRect) -> [CGPoint] {
+        let bar = handleBar(in: box)
+        return [CGPoint(x: bar.minX + bar.height / 2, y: bar.midY),
+                CGPoint(x: box.midX, y: box.minY + box.height * handleCordWidth / 2),
+                CGPoint(x: bar.maxX - bar.height / 2, y: bar.midY)]
     }
 }

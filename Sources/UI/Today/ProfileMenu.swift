@@ -26,9 +26,9 @@ struct ProfileMenu: View {
             if current != .own {
                 Divider()
                 // A submenu, as for a routine: a tap meant for Rename opens a second small
-                // menu and deletes nobody.
+                // menu and deletes nobody. The red step says whom.
                 Menu {
-                    Button("Delete", systemImage: "trash", role: .destructive) {
+                    Button("Delete \(profiles.person(current)?.name ?? "")", systemImage: "trash", role: .destructive) {
                         closing { profiles.deleteActive() }
                     }
                 } label: {

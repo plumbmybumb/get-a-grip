@@ -144,7 +144,10 @@ private fun ProfileMenu(
         if (showingDelete) {
             MenuItem(tr("Back"), Icons.AutoMirrored.Outlined.ArrowBack) { showingDelete = false }
             Divider()
-            MenuItem(tr("Delete"), Icons.Outlined.Delete, tint = palette.alarm) { onDismiss(); onDelete() }
+            MenuItem(tr("Delete %s", profiles.name(current)), Icons.Outlined.Delete, tint = palette.alarm) {
+                onDismiss()
+                onDelete()
+            }
             return@DropdownMenu
         }
         profiles.people.forEach { person ->

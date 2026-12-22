@@ -38,6 +38,7 @@ struct SettingsView: View {
     @Environment(Profiles.self) private var profiles
     @Environment(SettingsStore.self) private var settings
     @Environment(PersonalSettings.self) private var personal
+    @Environment(\.extraName) private var extraName
     @Environment(\.weightUnit) private var weightUnit
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The Sound card's one-tick preview player — see `previewCueLevel`.
@@ -52,7 +53,8 @@ struct SettingsView: View {
             weightUnitsCard.staggerIn(2)
             bodyWeightCard.staggerIn(3)
             soundCard.staggerIn(4)
-            remindersCard.staggerIn(4)
+            // Only yours are ever scheduled.
+            if extraName == nil { remindersCard.staggerIn(4) }
             BackupCard().staggerIn(5)
             // ABOVE About: About is the statements the app OWES you (storage,
             // attribution, licence); a door out to a person is an action, not small print.

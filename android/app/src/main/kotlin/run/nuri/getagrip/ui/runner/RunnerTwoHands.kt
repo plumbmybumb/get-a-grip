@@ -53,6 +53,7 @@ import run.nuri.getagrip.runner.RestFocusPresentation
 import run.nuri.getagrip.runner.RunnerSession
 import run.nuri.getagrip.runner.RunnerSnapshot
 import run.nuri.getagrip.ui.components.PalmGeometry
+import run.nuri.getagrip.ui.components.PullHandle
 import run.nuri.getagrip.ui.theme.GripPalette
 import run.nuri.getagrip.ui.theme.LocalGripPalette
 import run.nuri.getagrip.ui.theme.armedText
@@ -271,7 +272,8 @@ internal fun handTint(snapshot: RunnerSnapshot, side: Side, tint: Color, palette
 /// as in `FingerGlyph`. The fingers on the edge fill from the bottom, the others are outlines.
 ///
 /// A fill is each finger's OWN shape cut at the level, never a shorter finger: a short capsule
-/// reads as a different finger.
+/// reads as a different finger. An exercise's handle has one bar, which fills from left to right,
+/// under cords that keep the hand's colour however empty it is.
 @Composable
 private fun HandFill(
     grip: GripSpec,
@@ -305,7 +307,10 @@ private fun HandFill(
                 else unused.addRoundRect(RoundRect(rect.deflate(stroke / 2), radius))
             }
             val filling = shapes.filter { it.second }.map { it.first }
+            val cords = if (grip.fingers.isEmpty) PullHandle.cordsPath(
+                Rect(origin, Size(PalmGeometry.handWidthDp(), PalmGeometry.BAR_LENGTH) * scale)) else null
             onDrawBehind {
+                if (cords != null) drawPath(cords, tint)
                 drawPath(unused, outline, style = Stroke(stroke))
                 val level = fraction()
                 if (level >= 1f) {
@@ -313,7 +318,9 @@ private fun HandFill(
                 } else {
                     drawPath(used, track)
                     if (level > 0f) clipPath(used) {
-                        for (rect in filling) {
+                        for (rect in filling) if (cords != null) {
+                            drawRect(tint, rect.topLeft, Size(rect.width * level, rect.height))
+                        } else {
                             val filled = rect.height * level
                             drawRect(tint, Offset(rect.left, rect.bottom - filled), Size(rect.width, filled))
                         }
@@ -330,10 +337,10 @@ private const val THUMB_HEIGHT = PalmGeometry.BAR_WIDTH * 0.62f
 private const val HAND_HEIGHT_WITH_THUMB = PalmGeometry.BAR_LENGTH + THUMB_GAP + THUMB_HEIGHT
 
 /// Every digit's box in `PalmGeometry`'s dp, left to right on screen, and whether it is on the
-/// edge. An exercise has no fingers: one plain block the size of the hand, on either side.
+/// edge. An exercise has no fingers: the bar of its handle, the same on either side.
 internal fun handShapes(fingers: FingerSet, side: Side): List<Pair<Rect, Boolean>> {
     val base = PalmGeometry.BAR_LENGTH
-    if (fingers.isEmpty) return listOf(Rect(0f, 0f, PalmGeometry.handWidthDp(), base) to true)
+    if (fingers.isEmpty) return listOf(PullHandle.bar(Rect(0f, 0f, PalmGeometry.handWidthDp(), base)) to true)
     val shapes = (0 until 4).mapTo(mutableListOf()) { slot ->
         val anatomical = PalmGeometry.anatomical(slot, side)
         val x = slot * PalmGeometry.PITCH

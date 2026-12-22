@@ -14,6 +14,13 @@ import SwiftUI
 /// minutes with a live graph already redrawing.
 struct AppBackground: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var displayScale
+
+    /// Called once at launch: the textures are 40 ms of work that the first frame would
+    /// otherwise do on the main thread.
+    static func prepare() {
+        Task.detached(priority: .userInitiated) { _ = SlateTexture.images }
+    }
 
     #if DEBUG
     /// DIAGNOSTIC: `-flatBackground` swaps this whole stack for one opaque fill.
@@ -40,19 +47,30 @@ struct AppBackground: View {
     private var layered: some View {
         ZStack {
             MeshGradient(width: 3, height: 3, points: Self.meshPoints, colors: Self.meshColors(scheme))
-                .overlay(
+                // The BRACES matter. `.overlay(RadialGradient(…))` compiles too, but takes the
+                // gradient as a STYLE, which the CPU paints into a bitmap larger than the
+                // screen (33 MB on an unfolded Duo): once per screen shown, and without end
+                // behind a session at the largest text sizes. In braces it is a VIEW, and the
+                // graphics chip draws it. On a real Duo, tried blind, scrolling was bad with
+                // the bitmap and good without it (2026-12-22).
+                .overlay {
                     // Whisper of top-left light; low opacity so the fade cannot band into rings.
                     RadialGradient(colors: [.white.opacity(0.06), .clear],
                                    center: .init(x: 0.28, y: 0.12), startRadius: 8, endRadius: 520)
-                )
+                }
             // Broad tonal cloud first, then the crisp tooth on top of it.
-            Image(uiImage: SlateTexture.mottle)
-                .resizable()
-                .scaledToFill()
-                .allowsHitTesting(false)
-            Image(uiImage: SlateTexture.grain)
-                .resizable(resizingMode: .tile)
-                .allowsHitTesting(false)
+            if let mottle = SlateTexture.images.mottle {
+                Image(decorative: mottle, scale: 1)
+                    .resizable()
+                    .scaledToFill()
+                    .allowsHitTesting(false)
+            }
+            if let grain = SlateTexture.images.grain {
+                // 1 texel = 1 DEVICE PIXEL, so fine grain reads as fine, not blurred.
+                Image(decorative: grain, scale: max(2, displayScale))
+                    .resizable(resizingMode: .tile)
+                    .allowsHitTesting(false)
+            }
             // A lit surface: the corners fall off slightly ("material", not "grey
             // rectangle"), and it dithers the mesh against OLED banding.
             RadialGradient(colors: [.clear, .black.opacity(scheme == .dark ? 0.20 : 0.085)],
@@ -100,13 +118,15 @@ struct AppBackground: View {
 /// pressed stone rather than digital speckle. Generated once with CoreImage; the grain
 /// TILES (~256KB), the mottle is a stretched sheet (blur cannot tile without seaming).
 ///
-/// **Nothing here force-unwraps; the fallback is an EMPTY image.** These lazy statics
-/// render inside whichever screen first draws the background, and CoreImage can return
-/// nothing under memory pressure. An empty `UIImage` just omits one layer.
-@MainActor
+/// **Nothing here force-unwraps.** CoreImage can return nothing under memory pressure, and
+/// a missing image just omits one layer.
 private enum SlateTexture {
-    /// 1 texel = 1 DEVICE PIXEL, so fine grain reads as fine, not blurred.
-    private static var pixelScale: CGFloat { max(2, UITraitCollection.current.displayScale) }
+    static let images: (mottle: CGImage?, grain: CGImage?) = {
+        // Drawn by the CPU. A push from iCloud launches the app in the background, where the
+        // graphics chip refuses work, and what is missing here stays missing for the whole run.
+        let context = CIContext(options: [.useSoftwareRenderer: true])
+        return (mottle(context), grain(context))
+    }()
 
     private static func gray(_ image: CIImage, alpha: CGFloat) -> CIImage? {
         let mono = CIFilter.colorControls()
@@ -118,11 +138,11 @@ private enum SlateTexture {
         return fade.outputImage
     }
 
-    static let grain: UIImage = {
+    private static func grain(_ context: CIContext) -> CGImage? {
         let side: CGFloat = 256
         let rect = CGRect(x: 0, y: 0, width: side, height: side)
         guard let noise = CIFilter.randomGenerator().outputImage?.cropped(to: rect) else {
-            return UIImage()
+            return nil
         }
         // Two octaves, sharp plus half-pixel-blurred: pure white noise alone reads
         // as digital speckle.
@@ -131,14 +151,12 @@ private enum SlateTexture {
         let composite = CIFilter.sourceOverCompositing()
         composite.inputImage = fine
         composite.backgroundImage = soft
-        guard let blended = composite.outputImage?.cropped(to: rect),
-              let cg = CIContext().createCGImage(blended, from: rect) else { return UIImage() }
-        return UIImage(cgImage: cg, scale: pixelScale, orientation: .up)
-    }()
+        return composite.outputImage.flatMap { context.createCGImage($0.cropped(to: rect), from: rect) }
+    }
 
-    static let mottle: UIImage = {
+    private static func mottle(_ context: CIContext) -> CGImage? {
         let rect = CGRect(x: 0, y: 0, width: 320, height: 660)
-        guard let noise = CIFilter.randomGenerator().outputImage else { return UIImage() }
+        guard let noise = CIFilter.randomGenerator().outputImage else { return nil }
         let clouds = gray(
             noise
                 .transformed(by: CGAffineTransform(scaleX: 14, y: 14))
@@ -147,9 +165,6 @@ private enum SlateTexture {
                 .cropped(to: rect),
             alpha: 0.075
         )
-        guard let clouds, let cg = CIContext().createCGImage(clouds, from: rect) else {
-            return UIImage()
-        }
-        return UIImage(cgImage: cg, scale: 1, orientation: .up)
-    }()
+        return clouds.flatMap { context.createCGImage($0, from: rect) }
+    }
 }

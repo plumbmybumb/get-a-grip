@@ -278,7 +278,7 @@ struct SetRowView: View, Equatable {
             // kg-only toggle that could not show a per-set percent band, which the Max
             // day ramp is made of.
             TargetBandRow(set: setBinding, maxes: maxes, criticalForces: criticalForces,
-                          handMode: defaults.handMode)
+                          handMode: defaults.handMode, followsRoutine: inheritsTarget)
 
             // With no band of its own, the set follows the routine's, said under the
             // row that could override it.

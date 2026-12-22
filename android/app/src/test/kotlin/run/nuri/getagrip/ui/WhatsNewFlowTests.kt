@@ -425,12 +425,11 @@ class WhatsNewFlowTests {
     private companion object {
         val EVERY_LINE = listOf(
             "What's new",
-            "Rest after both hands", "Left, right, then rest. Choose it when you edit a routine.",
+            "Rest after both hands", "Left, right, then rest. Edit a routine and tap Rest between pulls.",
             "Profiles", "Train and test other people, each with their own history.",
-            "Your own exercises", "Wrists, biceps, anything. Tap Other… when you pick a grip.",
-            "Left and right", "Compare your hands after a session and in the max chart.",
+            "Your own exercises", "Wrists, biceps, anything. Tap Other exercise… when you pick a grip.",
             "Backup", "Move your training to another device, from Settings.",
-            "The break between sets now includes the lead-in.",
+            "Set breaks now include the get-ready countdown.",
         )
     }
 }

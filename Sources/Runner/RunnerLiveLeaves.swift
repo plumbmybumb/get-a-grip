@@ -26,20 +26,33 @@ struct LiveForceReadout: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(weightUnit.number(device.currentKg))
-                .font(.system(size: size, weight: .thin))
-                    .displayTracking(size)
-                .monospacedDigit()
+            let number = weightUnit.number(device.currentKg)
+            // `minimumScaleFactor` lays a text out again for every new string, up to ten times
+            // a second here and 13 ms a time. So it measures a hidden copy with every digit 0:
+            // the digits are monospaced, so that is exactly as wide, and it changes only when
+            // a digit comes or goes. The number is drawn over it.
+            figures(String(number.map { $0.isNumber ? "0" : $0 }))
+                .hidden()
+                .overlay(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
+                    figures(number)
+                }
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                // A measurement snaps; only clocks roll.
-                .contentTransition(.identity)
                 .foregroundStyle(tint)
             Text(weightUnit.symbol)
                 .font(.system(size: unitSize))
                 .foregroundStyle(Ink.tertiary)
         }
         .accessibilityHidden(true)
+    }
+
+    private func figures(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: size, weight: .thin))
+            .displayTracking(size)
+            .monospacedDigit()
+            // A measurement snaps; only clocks roll.
+            .contentTransition(.identity)
     }
 }
 

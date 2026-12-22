@@ -105,7 +105,8 @@ data class SessionDetailContent(
     val startedAt: Instant,
     val minutes: Int?,
     val reps: List<RepSummary>,
-    /// Pull counts per set from the frozen PLAN, so pulls never reached still draw as track.
+    /// Pull counts per set from the frozen PLAN, so pulls never reached still draw as track and
+    /// count in their set's row. Empty when the plan cannot be read; both then go by the reps.
     val setSizes: List<Int>,
     val plannedReps: Int,
     val completedReps: Int,
@@ -172,9 +173,7 @@ data class SessionDetailContent(
             startedAt = log.startedAt,
             minutes = log.sessionMinutes,
             reps = reps,
-            setSizes = if (log.kind == SessionKind.hang) {
-                log.plan?.let { plan -> setSizes(PlanMath.sequence(plan).map { it.setIndex }) } ?: emptyList()
-            } else emptyList(),
+            setSizes = log.plan?.takeIf { log.kind == SessionKind.hang }?.let(PlanMath::setReps).orEmpty(),
             plannedReps = log.plannedReps,
             completedReps = log.completedReps,
             heldSeconds = Math.round(log.totalHeldSeconds).toInt(),
@@ -321,7 +320,7 @@ fun SessionDetailScreen(
             Facts(content)
             if (content.savedMaxes.isNotEmpty()) SavedMaxes(content)
             if (content.reps.isNotEmpty()) {
-                SetBreakdown(content.reps, palette, setsExpanded, showsReps = true,
+                SetBreakdown(content.reps, content.setSizes, palette, setsExpanded, showsReps = true,
                     measured = content.measured) { setsExpanded = !setsExpanded }
             }
         }

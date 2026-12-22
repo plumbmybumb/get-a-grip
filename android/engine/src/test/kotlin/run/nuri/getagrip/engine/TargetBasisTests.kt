@@ -119,6 +119,15 @@ class TargetBasisTests {
         assertTrue(cfTable(Side.left to 0.0, Side.right to -3.0, Side.both to Double.NaN).isEmpty)
     }
 
+    /// Any hand on file offers "% of critical force" for the grip; another grip's never does.
+    @Test fun anyHandOnFileCountsForItsOwnGripOnly() {
+        assertFalse(CriticalForceTable().hasAny(key))
+        for (side in Side.entries) {
+            assertTrue(cfTable(side to 14.0).hasAny(key))
+            assertFalse(cfTable(side to 14.0).hasAny("15|IMRL|halfCrimp"))
+        }
+    }
+
     @Test fun theFoldTakesTheNewestValidStandardTestPerGripAndHand() {
         val t0 = Instant.ofEpochSecond(1_000_000)
         fun entry(side: Side, kg: Double, dt: Long, proto: String = "7:3x24") =

@@ -5,7 +5,6 @@ package run.nuri.getagrip.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,8 +50,8 @@ import kotlinx.coroutines.withContext
 import run.nuri.getagrip.R
 import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.store.LocalWhatsNew
+import run.nuri.getagrip.ui.components.HandleMark
 import run.nuri.getagrip.ui.components.PalmGeometry
-import run.nuri.getagrip.ui.components.PlainMark
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.LocalGripPalette
@@ -93,7 +92,7 @@ internal fun WhatsNewPrompt(isFree: () -> Boolean) {
 
 private const val CLEAR_FOR_MILLIS = 300L
 
-/// The news of this release: five things, a line each. The next release that has news replaces
+/// The news of this release: four things, a line each. The next release that has news replaces
 /// the rows and raises `WhatsNew.CURRENT`.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,22 +115,19 @@ internal fun WhatsNewSheet(onClose: () -> Unit) {
             ) {
                 Text(tr("What's new"), style = MaterialTheme.typography.headlineSmall, color = palette.inkPrimary,
                     modifier = Modifier.semantics { heading() })
-                News(tr("Rest after both hands"), tr("Left, right, then rest. Choose it when you edit a routine.")) {
+                News(tr("Rest after both hands"), tr("Left, right, then rest. Edit a routine and tap Rest between pulls.")) {
                     HandMark()
                 }
                 News(tr("Profiles"), tr("Train and test other people, each with their own history.")) {
                     Glyph(R.drawable.ic_glyph_profile)
                 }
-                News(tr("Your own exercises"), tr("Wrists, biceps, anything. Tap Other… when you pick a grip.")) {
-                    PlainMark(finger(), gap(), finger() * FINGER_ASPECT, palette.graphite)
-                }
-                News(tr("Left and right"), tr("Compare your hands after a session and in the max chart.")) {
-                    PairMark()
+                News(tr("Your own exercises"), tr("Wrists, biceps, anything. Tap Other exercise… when you pick a grip.")) {
+                    HandleMark(finger(), gap(), finger() * FINGER_ASPECT, palette.graphite)
                 }
                 News(tr("Backup"), tr("Move your training to another device, from Settings.")) {
                     Glyph(R.drawable.ic_glyph_export)
                 }
-                Text(tr("The break between sets now includes the lead-in."),
+                Text(tr("Set breaks now include the get-ready countdown."),
                     style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
             }
             PrimaryButton(tr("Continue"), modifier = Modifier.padding(vertical = 16.dp).testTag("whatsNew.continue")) {
@@ -184,17 +180,6 @@ private fun HandMark() {
                 Box(Modifier.fillMaxWidth().height(height * 0.55f).background(ink))
             }
         }
-    }
-}
-
-/// Left filled, right hollow, as in the builder's strip.
-@Composable
-private fun PairMark() {
-    val ink = LocalGripPalette.current.graphite
-    Row(horizontalArrangement = Arrangement.spacedBy(gap())) {
-        val hand = Modifier.size(finger() * 1.5f, finger() * 3)
-        Box(hand.background(ink, CircleShape))
-        Box(hand.border(1.5.dp, ink, CircleShape))
     }
 }
 

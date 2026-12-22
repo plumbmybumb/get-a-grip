@@ -2581,16 +2581,6 @@
         }
       }
     },
-    "Rep %lld of %lld" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rép %lld sur %lld"
-          }
-        }
-      }
-    },
     "Set %lld of %lld · Rep %lld of %lld" : {
       "localizations" : {
         "fr" : {

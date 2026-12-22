@@ -243,11 +243,6 @@ struct ValueRow: View {
 
     @ViewBuilder
     private var ladderTitle: some View {
-        let name = Text(title)
-            .font(.system(.subheadline, weight: .medium))
-            .foregroundStyle(Ink.primary)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
         if let titleMenu {
             Menu {
                 Picker(title, selection: Binding(get: { title }, set: titleMenu.choose)) {
@@ -256,13 +251,30 @@ struct ValueRow: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             } label: {
-                name
+                ladderName(menuTitle)
                     .frame(minHeight: 44)
                     .contentShape(.rect)
             }
         } else {
-            name
+            ladderName(Text(title))
         }
+    }
+
+    private func ladderName(_ name: Text) -> some View {
+        name
+            .font(.system(.subheadline, weight: .medium))
+            .foregroundStyle(Ink.primary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The title with `HandsHeader`'s arrows, which say it opens. They are part of the text,
+    /// so they stand after its last word however it wraps, and the space cannot break.
+    private var menuTitle: Text {
+        let arrows = Text(Image(systemName: "chevron.up.chevron.down"))
+            .font(.caption2)
+            .foregroundStyle(Accent.graphite)
+        return Text("\(Text(title + "\u{00A0}"))\(arrows)")
     }
 
     /// The next stop above or below the CURRENT value — which may sit between stops after

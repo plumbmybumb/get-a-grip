@@ -22,6 +22,7 @@ struct DoigtApp: App {
     #endif
 
     init() {
+        AppBackground.prepare()
         SessionActivityController.clearOrphanedActivities()
         // Listening before there is a database for iCloud to bring anything to.
         #if DEBUG

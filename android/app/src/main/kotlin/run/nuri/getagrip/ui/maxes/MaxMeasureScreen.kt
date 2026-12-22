@@ -105,6 +105,7 @@ import run.nuri.getagrip.ui.components.StageGeometry
 import run.nuri.getagrip.ui.components.phaseWash
 import run.nuri.getagrip.ui.components.rememberStageGeometry
 import run.nuri.getagrip.ui.l10n.tr
+import run.nuri.getagrip.ui.named
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.GripPalette
 import run.nuri.getagrip.ui.theme.LocalGripPalette
@@ -271,7 +272,7 @@ fun MaxMeasureScreen(
                     title = {
                         Column {
                             Text(tr("Measure a max"), style = MaterialTheme.typography.titleMedium)
-                            Text(grip.displayName, style = MaterialTheme.typography.bodySmall, color = palette.inkTertiary)
+                            Text(named(grip.displayName), style = MaterialTheme.typography.bodySmall, color = palette.inkTertiary)
                         }
                     },
                     navigationIcon = {

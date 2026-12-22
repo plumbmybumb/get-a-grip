@@ -172,6 +172,21 @@ class PlanMathTests {
         }
     }
 
+    /// What a set's row is counted against: the same pulls the runner walks, at the place each
+    /// one is recorded under.
+    @Test
+    fun setRepsAreTheSequenceSetBySet() {
+        for (mode in HandMode.entries) {
+            val plan = SessionPlan(handMode = mode, sets = listOf(3, 0, 5, 1).map { SetPlan(repsPerSide = it) })
+            val sizes = PlanMath.setReps(plan)
+            assertEquals(listOf(3, 5, 1).map { it * mode.sideCount }, sizes, "$mode")
+            assertEquals(PlanMath.sequence(plan).groupBy { it.setIndex }.mapValues { it.value.size },
+                sizes.withIndex().associate { it.index to it.value }, "$mode")
+            assertEquals(PlanMath.totalReps(plan), sizes.sum())
+        }
+        assertEquals(emptyList(), PlanMath.setReps(SessionPlan(sets = emptyList())))
+    }
+
     @Test
     fun bothHandsDoesNotDoubleTheReps() {
         val plan = SessionPlan(

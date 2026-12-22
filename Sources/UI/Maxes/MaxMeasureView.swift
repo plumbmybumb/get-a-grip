@@ -67,9 +67,7 @@ struct MaxMeasureView: View {
                 }
             }
             .background { AppBackground() }
-            .navigationTitle("Measure a max")
-            .navigationBarTitleDisplayMode(.inline)
-            .navigationSubtitle(grip.displayName)
+            .numberTitle("Measure a max", line: grip.displayName)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

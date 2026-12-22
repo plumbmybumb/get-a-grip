@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import run.nuri.getagrip.ui.components.TabTitle
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.InstrumentSurface
 import run.nuri.getagrip.ui.theme.LocalGripPalette
@@ -26,7 +27,10 @@ internal fun MaxesFlowScaffold(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     closeEnabled: Boolean = true,
+    /// Whose maxes these are, under the title, while they are not yours.
+    named: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val palette = LocalGripPalette.current
@@ -36,7 +40,10 @@ internal fun MaxesFlowScaffold(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
+                title = {
+                    val style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
+                    if (named) TabTitle(title, style, nameLines = 2) else Text(title, style = style)
+                },
                 navigationIcon = {
                     IconButton(onClick = onClose, enabled = closeEnabled) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"))
@@ -47,6 +54,7 @@ internal fun MaxesFlowScaffold(
                     titleContentColor = palette.inkPrimary, navigationIconContentColor = palette.inkPrimary),
             )
         },
+        bottomBar = bottomBar,
         content = content,
     )
 }

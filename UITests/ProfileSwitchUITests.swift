@@ -79,8 +79,12 @@ final class ProfileSwitchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Alex · Sessions and trends"].waitForExistence(timeout: 5))
         tab("Benchmarks", in: app)
         XCTAssertTrue(app.staticTexts["Alex"].waitForExistence(timeout: 5))
+        // Settings is the phone's, but for whose backup it is.
         tab("Settings", in: app)
-        XCTAssertFalse(line(beginning: "Alex", in: app).exists)
+        XCTAssertTrue(app.buttons["backup.import"].waitForExistence(timeout: 5))
+        XCTAssertFalse(line(beginning: "Alex · ", in: app).exists)
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "Alex")).count, 1)
+        XCTAssertFalse(app.switches["settings.remindsOnThisDevice"].exists, "nobody else has reminders")
 
         // Named again.
         tab("Today", in: app)
@@ -196,6 +200,51 @@ final class ProfileSwitchUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["Sessions a day"].waitForExistence(timeout: 10))
             XCTAssertEqual(app.switches["Remind me"].exists, offered)
             attachScreenshot(app, name: offered ? "schedule-yours" : "schedule-theirs")
+            app.terminate()
+            let settings = launch(["-tab", "3"], keepingPeople: true)
+            defer { settings.terminate() }
+            XCTAssertTrue(settings.buttons["backup.import"].waitForExistence(timeout: 10))
+            XCTAssertEqual(settings.switches["settings.remindsOnThisDevice"].exists, offered)
+        }
+    }
+
+    /// Every cover and sheet that takes or saves a number says whose it is, and says nothing
+    /// while it is yours.
+    func testWhoseNumberItIsStandsWhereItIsTaken() {
+        for (arguments, name, grip) in [(["-showProfile"], "Alex", "15|IMRL|openHand"),
+                                        ([], nil as String?, "20|IMRL|halfCrimp")] {
+            let app = launch(["-seedRoutine", "-seedHistory", "-seedProfile", "Alex", "-tab", "2",
+                              "-expandBenchmarks"] + arguments)
+            defer { app.terminate() }
+            func check(_ screen: String, file: StaticString = #filePath, line: UInt = #line) {
+                let bar = app.navigationBars[screen]
+                XCTAssertTrue(bar.waitForExistence(timeout: 10), screen, file: file, line: line)
+                let said = bar.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Alex"))
+                XCTAssertEqual(said.firstMatch.exists, name != nil, screen, file: file, line: line)
+                attachScreenshot(app, name: "\(screen) \(name ?? "yours")")
+            }
+            let edit = app.buttons["maxes.edit.\(grip)"]
+            reveal(edit, in: app)
+            edit.tap()
+            check("Edit maxes")
+            app.buttons["maxEdit.cancel"].tap()
+            let measure = app.buttons["maxes.measure.\(grip)"].firstMatch
+            reveal(measure, in: app)
+            measure.tap()
+            let begin = app.buttons["max.mode.both"]
+            XCTAssertTrue(begin.waitForExistence(timeout: 5))
+            begin.tap()
+            check("Measure a max")
+            let review = app.buttons["max.measure.save"]
+            waitFor(review, NSPredicate(format: "isEnabled == true"), timeout: 60)
+            review.tap()
+            check("Review pulls")
+            app.terminate()
+
+            let test = launch(["-tab", "2", "-previewCriticalForceResult"], keepingPeople: true)
+            defer { test.terminate() }
+            XCTAssertTrue(test.buttons["cf.save"].waitForExistence(timeout: 10))
+            XCTAssertEqual(line(beginning: "Alex · ", in: test).exists, name != nil)
         }
     }
 
@@ -317,12 +366,13 @@ final class ProfileSwitchUITests: XCTestCase {
     }
 
     private func deleteWhoeverIsOnScreen(in app: XCUIApplication) {
+        let name = menu(in: app).value as? String ?? ""
         menu(in: app).tap()
         app.buttons["Delete"].firstMatch.tap()
-        // The second menu, whose one row is the delete itself.
-        let delete = app.buttons.matching(NSPredicate(format: "label == %@", "Delete"))
-        waitFor(delete.firstMatch, NSPredicate(format: "isHittable == true"), timeout: 5)
-        delete.element(boundBy: delete.count - 1).tap()
+        // The second menu, whose one row is the delete itself, and says whom.
+        let delete = app.buttons["Delete \(name)"].firstMatch
+        waitFor(delete, NSPredicate(format: "isHittable == true"), timeout: 5)
+        delete.tap()
     }
 
     private func line(beginning text: String, in app: XCUIApplication) -> XCUIElement {

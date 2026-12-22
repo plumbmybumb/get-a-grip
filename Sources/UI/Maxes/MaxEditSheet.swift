@@ -38,8 +38,7 @@ struct MaxEditSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollEdgeEffectStyle(.soft, for: .bottom)
             .background { AppBackground() }
-            .navigationTitle("Edit maxes")
-            .navigationBarTitleDisplayMode(.inline)
+            .numberTitle("Edit maxes")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { onClose() }

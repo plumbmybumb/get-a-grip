@@ -73,11 +73,12 @@ struct BackupImportSheet: View {
                     title(name(of: file.header))
                     if case .done(let outcome) = backup.step {
                         counts(outcome.added)
-                        line(String(localized: "Already here: \(outcome.alreadyHere)"))
+                        if outcome.alreadyHere > 0 { line(String(localized: "Already here: \(outcome.alreadyHere)")) }
                     } else {
                         counts(file.counts)
                     }
                     if file.skipped > 0 { line(String(localized: "Skipped: \(file.skipped)")) }
+                    if backup.hasSilencedReminders { line(String(localized: "Reminders are off for the new routines.")) }
                 }
             }
         } else {
@@ -131,7 +132,8 @@ struct BackupImportSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    PrimaryGlassButton(title: String(localized: "Import into \(backup.receiver)")) {
+                    PrimaryGlassButton(title: backup.receiver.map { String(localized: "Import into \($0)") }
+                                       ?? String(localized: "Import")) {
                         backup.confirm()
                     }
                     .accessibilityIdentifier("backup.confirm")
