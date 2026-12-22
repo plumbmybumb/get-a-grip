@@ -192,7 +192,6 @@ private struct WatchTodayList: View {
     /// The same words the phone's card uses: minutes, then rounds. A whenever routine
     /// is never owed, so it says so instead of counting toward a target it has not got.
     private func subtitle(_ routine: SessionTemplate) -> String {
-        let minutes = max(1, Int((Double(routine.estimatedSeconds) / 60).rounded()))
         let done = completed(routine)
         let tally: String
         if routine.isOnDemand {
@@ -200,7 +199,7 @@ private struct WatchTodayList: View {
         } else {
             tally = String(localized: "\(done) of \(max(1, routine.sessionsPerDay)) today")
         }
-        return String(localized: "≈\(minutes) min · \(tally)")
+        return String(localized: "\(PlanMath.approxMinutes(routine.estimatedSeconds)) · \(tally)")
     }
 
     /// `hangCompletions` plus the hand-logged hangs, exactly as `TemplateStore.completed`
