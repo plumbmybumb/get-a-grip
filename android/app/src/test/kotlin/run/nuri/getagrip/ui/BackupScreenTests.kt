@@ -10,6 +10,7 @@ import android.net.Uri
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -298,7 +299,8 @@ class BackupScreenTests {
     @Test fun withTwoPeopleTheCardAndTheButtonSayWho() {
         alexIsTraining()
         launch()
-        compose.onNodeWithText("ALEX").assertExists()
+        // Over the body weight and over the data.
+        compose.onAllNodesWithText("ALEX").assertCountEquals(2)
         compose.onNodeWithText("YOUR DATA").assertDoesNotExist()
         open(sample)
         button("Import").assertDoesNotExist()
