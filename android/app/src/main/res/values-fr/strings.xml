@@ -1226,6 +1226,7 @@
     <string name="s_workouts_lld_pulls_lld_maxes_lld">Séances : %1$d · Tirages : %2$d · Max : %3$d</string>
     <string name="s_workouts_lld_pulls_lld_maxes_lld_critical_force_tests_ll">Séances : %1$d · Tirages : %2$d · Max : %3$d · Tests de force critique : %4$d</string>
     <string name="s_wrecked">Explosé</string>
+    <string name="s_wrists_biceps_anything_tap_other_exercise_when_you_pick">Poignets, biceps, ce que tu veux. Touche Autre exercice… en choisissant une prise.</string>
     <string name="s_wrists_biceps_anything_tap_other_when_you_pick_a_grip">Poignets, biceps, ce que tu veux. Touche Autre… en choisissant une prise.</string>
     <string name="s_write_failed_twice_for">Échec d\'écriture à deux reprises pour %1$s : %2$s</string>
     <string name="s_your_max_on_this_grip">TON MAX SUR CETTE PRISE</string>

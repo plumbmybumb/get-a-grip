@@ -1228,6 +1228,7 @@
     <string name="s_workouts_lld_pulls_lld_maxes_lld">Workouts: %1$d · Pulls: %2$d · Maxes: %3$d</string>
     <string name="s_workouts_lld_pulls_lld_maxes_lld_critical_force_tests_ll">Workouts: %1$d · Pulls: %2$d · Maxes: %3$d · Critical force tests: %4$d</string>
     <string name="s_wrecked">Wrecked</string>
+    <string name="s_wrists_biceps_anything_tap_other_exercise_when_you_pick">Wrists, biceps, anything. Tap Other exercise… when you pick a grip.</string>
     <string name="s_wrists_biceps_anything_tap_other_when_you_pick_a_grip">Wrists, biceps, anything. Tap Other… when you pick a grip.</string>
     <string name="s_write_failed_twice_for">Write failed twice for %1$s: %2$s</string>
     <string name="s_your_max_on_this_grip">YOUR MAX ON THIS GRIP</string>

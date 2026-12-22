@@ -42,7 +42,7 @@ struct WhatsNewSheet: View {
             row(.symbol("glyph.profile"), String(localized: "Profiles"),
                 String(localized: "Train and test other people, each with their own history."))
             row(.handle, String(localized: "Your own exercises"),
-                String(localized: "Wrists, biceps, anything. Tap Other… when you pick a grip."))
+                String(localized: "Wrists, biceps, anything. Tap Other exercise… when you pick a grip."))
             row(.pair, String(localized: "Left and right"),
                 String(localized: "Compare your hands after a session and in the max chart."))
             row(.symbol("glyph.export"), String(localized: "Backup"),

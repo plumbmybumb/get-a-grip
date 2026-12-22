@@ -14,7 +14,7 @@ import run.nuri.getagrip.R
 // twice: once positioned (`%1$s · %2$s`) and once under the unpositioned
 // alias `:engine` writes, so both resolve to the one positioned resource.
 
-val STRING_KEYS: Map<String, Int> = buildMap(1486) {
+val STRING_KEYS: Map<String, Int> = buildMap(1487) {
     string_keysChunk0(this)
     string_keysChunk1(this)
     string_keysChunk2(this)
@@ -1417,6 +1417,7 @@ private fun string_keysChunk9(into: MutableMap<String, Int>) {
     into["Workouts: %d · Pulls: %d · Maxes: %d"] = R.string.s_workouts_lld_pulls_lld_maxes_lld
     into["Workouts: %d · Pulls: %d · Maxes: %d · Critical force tests: %d"] = R.string.s_workouts_lld_pulls_lld_maxes_lld_critical_force_tests_ll
     into["Wrecked"] = R.string.s_wrecked
+    into["Wrists, biceps, anything. Tap Other exercise… when you pick a grip."] = R.string.s_wrists_biceps_anything_tap_other_exercise_when_you_pick
     into["Wrists, biceps, anything. Tap Other… when you pick a grip."] = R.string.s_wrists_biceps_anything_tap_other_when_you_pick_a_grip
     into["Write failed twice for %1\$s: %2\$s"] = R.string.s_write_failed_twice_for
     into["Write failed twice for %s: %s"] = R.string.s_write_failed_twice_for

@@ -10,7 +10,7 @@ final class WhatsNewUITests: XCTestCase {
     private let everyLine = [
         "Rest after both hands", "Left, right, then rest. Choose it when you edit a routine.",
         "Profiles", "Train and test other people, each with their own history.",
-        "Your own exercises", "Wrists, biceps, anything. Tap Other… when you pick a grip.",
+        "Your own exercises", "Wrists, biceps, anything. Tap Other exercise… when you pick a grip.",
         "Left and right", "Compare your hands after a session and in the max chart.",
         "Backup", "Move your training to another device, from Settings.",
         "The break between sets now includes the lead-in.",

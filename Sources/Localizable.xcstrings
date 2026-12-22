@@ -12657,6 +12657,16 @@
         }
       }
     },
+    "Wrists, biceps, anything. Tap Other exercise… when you pick a grip.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poignets, biceps, ce que tu veux. Touche Autre exercice… en choisissant une prise."
+          }
+        }
+      }
+    },
     "Wrists, biceps, anything. Tap Other… when you pick a grip.": {
       "localizations": {
         "fr": {
