@@ -7,8 +7,7 @@ import android.app.Activity
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -27,14 +26,20 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import run.nuri.getagrip.data.GetAGripDatabase
 import run.nuri.getagrip.engine.*
+import run.nuri.getagrip.runner.*
 import run.nuri.getagrip.store.*
 import run.nuri.getagrip.ui.l10n.tr
+import run.nuri.getagrip.ui.runner.SessionSummaryScreen
 import run.nuri.getagrip.ui.share.RoutineImportSheet
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.LocalGripPalette
+import java.time.Instant
+import java.util.UUID
+import kotlin.test.assertTrue
 
 /// The narrowest phones, in the longer language, at the largest text: what a screen is for has to
 /// be on it, and every word of it whole.
+@OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -100,6 +105,35 @@ class SmallScreenTests {
             for (answer in if (look.french) listOf("Ajouter à mes routines", "Modifier avant d'ajouter", "Pas maintenant")
                 else listOf("Add to my routines", "Edit before adding", "Not now")) {
                 compose.onNode(hasText(answer) and hasClickAction()).assertIsWhole()
+            }
+        }
+    }
+
+    private fun outcome(): SessionOutcome {
+        val grip = GripSpec(20, FingerSet.four)
+        val reps = (0 until 4).flatMap { set -> (0 until 4).map { i ->
+            RepSummary(set, i, if (i % 2 == 0) Side.left else Side.right, if (set == 0) grip else GripSpec(20, FingerSet.frontTwo),
+                7, 7.0, 31.2, 28.4, outcome = RepOutcome.completed) } }
+        return SessionOutcome(SessionPlan(name = "Daily"), "Daily", reps, Instant.now(), Instant.now(), 31.2, 27.3, 112.0, 16, 16,
+            false, GaugeKind.progressor, true, listOf(MaxCandidate(grip, Side.left, 31.2, previous = 29.0)), id = UUID.randomUUID())
+    }
+
+    /// Behind the two fixed buttons, a list that opened looks like a tap that did nothing.
+    @Test fun whatOpensAfterASessionComesIntoView() {
+        for (look in looks) {
+            val activity = show(look) { SessionSummaryScreen(outcome(), 2) { _, _ -> true } }
+            compose.picture(activity, "small/2-summary-$look-shut")
+            val save = compose.onNode(hasText(if (look.french) "Enregistrer et terminer" else "Save and finish") and hasClickAction())
+                .assertIsWhole().fetchSemanticsNode().boundsInRoot
+            for ((header, opened) in listOf(
+                (if (look.french) "Nouveaux pics à examiner" else "New peaks to review") to hasContentDescription("31.2 kg", substring = true),
+                (if (look.french) "Séries" else "Sets") to
+                    hasContentDescription(if (look.french) "Main gauche" else "Left hand", substring = true))) {
+                compose.onNode(hasClickAction() and (hasText(header) or hasContentDescription(header))).performScrollTo().performClick()
+                compose.waitForIdle()
+                val first = compose.onAllNodes(opened).onLast().assertIsWhole().fetchSemanticsNode().boundsInRoot
+                assertTrue(first.bottom <= save.top, "$look: $header at $first, the button at $save")
+                compose.picture(activity, "small/2-summary-$look-${if (header.startsWith("S")) "sets" else "peaks"}")
             }
         }
     }
