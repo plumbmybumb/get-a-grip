@@ -35,6 +35,7 @@ enum DiagnosticReport {
 struct SettingsView: View {
     @Environment(DeviceStore.self) private var device
     @Environment(TemplateStore.self) private var templates
+    @Environment(Profiles.self) private var profiles
     @Environment(SettingsStore.self) private var settings
     @Environment(PersonalSettings.self) private var personal
     @Environment(\.extraName) private var extraName
@@ -79,8 +80,9 @@ struct SettingsView: View {
                     .font(.system(.caption)).foregroundStyle(Ink.secondary)
             }
         }
+        // Yours, whoever is on screen: only your store schedules reminders.
         .onChange(of: settings.remindsOnThisDevice) { _, _ in
-            templates.reminderDeviceSettingChanged()
+            profiles.own.templates.reminderDeviceSettingChanged()
         }
     }
 
