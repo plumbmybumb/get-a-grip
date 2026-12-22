@@ -26,6 +26,7 @@ struct HistoryView: View {
 
     @Environment(DayClock.self) private var clock
     @Environment(TemplateStore.self) private var templates
+    @Environment(\.extraName) private var extraName
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Half of the wide-layout gate; the view's own aspect is the other half. See `body`.
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -119,7 +120,7 @@ struct HistoryView: View {
                 }
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { viewWidth = $0 }
                 .navigationTitle("History")
-            .navigationSubtitle(subtitle)
+            .navigationSubtitle(subtitle.naming(extraName))
             // The screen-level action lives on the screen's bar: the month card's share
             // button exports ONE calendar as a picture, this exports the whole ledger. A
             // second button on the card would read as a variant of the first.

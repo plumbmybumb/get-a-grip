@@ -20,6 +20,7 @@ struct EveryDaySection: View, Equatable {
     nonisolated static func == (a: Self, b: Self) -> Bool { a.schedule == b.schedule }
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.extraName) private var extraName
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// From the notification centre, not a store: nothing there owns authorization, and it
@@ -43,7 +44,8 @@ struct EveryDaySection: View, Equatable {
                     // restores them — so nothing is destroyed, only hidden.
                     if !schedule.isOnDemand {
                         sessionsBlock
-                        reminderBlock
+                        // Reminders are only yours, so an extra person has nothing to set.
+                        if extraName == nil { reminderBlock }
                     }
                 }
             }

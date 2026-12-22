@@ -237,17 +237,17 @@ struct WatchRunnerView: View {
                                       timerOnly: timerOnly,
                                       isDropped: snapshot.isDropped,
                                       isOverTarget: snapshot.isOverTarget,
-                                      isSetBreak: snapshot.isSetBreak)
+                                      isSetBreak: snapshot.isSetBreak,
+                                      isHandSwitch: snapshot.isHandSwitch)
     }
 
-    /// Which pull you are ON, not how many you have completed — the phone's rule, and
-    /// the phone's arithmetic (`RunnerSnapshot.pullPosition`).
+    /// The rep you are ON in this set, not how many you have completed — the phone's
+    /// numbers.
     private func positionLine(_ session: RunnerSession) -> String {
         let snapshot = session.snapshot
-        let planned = snapshot.plannedRepCount
-        let position = snapshot.pullPosition
-        guard let set = snapshot.setNumber else { return String(localized: "Pull \(position) of \(planned)") }
-        return String(localized: "Set \(set) of \(snapshot.setCount) · Pull \(position) of \(planned)")
+        guard let rep = snapshot.repInSet else { return "" }
+        guard let set = snapshot.setNumber else { return String(localized: "Rep \(rep.number) of \(rep.count)") }
+        return String(localized: "Set \(set) of \(snapshot.setCount) · Rep \(rep.number) of \(rep.count)")
     }
 
     // MARK: - Colour
@@ -262,7 +262,8 @@ struct WatchRunnerView: View {
                                      isOverTarget: snapshot.isOverTarget,
                                      linkIsDown: linkIsDown,
                                      gripChangesNext: snapshot.gripChangesNext,
-                                     newGrip: snapshot.newGripID != nil)
+                                     newGrip: snapshot.newGripID != nil,
+                                     isHandSwitch: snapshot.isHandSwitch)
     }
 
     private func fill(_ mood: WatchFaceMood) -> Color {

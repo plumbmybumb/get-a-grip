@@ -33,6 +33,7 @@ struct AnalysisExportSheet: View {
     let request: AnalysisExportRequest
     var onClose: () -> Void
 
+    @Environment(\.extraName) private var extraName
     @State private var scope = AnalysisExport.CSVScope.recent
     @State private var detail = AnalysisExport.CSVDetail.summary
     @State private var preparedDocument: (key: String, value: AnalysisExport.CSVDocument)?
@@ -130,7 +131,8 @@ struct AnalysisExportSheet: View {
             VStack(spacing: 10) {
                 // Glass is allowed: a sheet carries no `.contextMenu`, so nothing is lifted.
                 ShareLink(
-                    item: AnalysisExportFile(text: document.text, filename: document.filename),
+                    item: AnalysisExportFile(text: document.text,
+                                             filename: ExportFileName.name(document.filename, for: extraName)),
                     preview: SharePreview("Get a Grip — training export")
                 ) {
                     actionLabel(String(localized: "Share CSV"),

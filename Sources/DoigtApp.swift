@@ -34,14 +34,24 @@ struct DoigtApp: App {
         // `syncDerived()` already sees the seeded world — otherwise the first frame
         // renders the pre-seed state and a headless screenshot catches it.
         DebugSeeding.applyLaunchSeeding(context: container.mainContext)
+        let folders = DebugProfiles.folders()
+        #else
+        let folders = ProfileFolders.standard
+        #endif
+
+        let profiles = Profiles(
+            own: .own(container: container, storageMode: mode, clock: clock, settings: settings,
+                      personal: PersonalSettings(), reminders: ReminderPlanner(),
+                      unsavedSessions: .standard),
+            folders: folders, clock: clock, settings: settings)
+        #if DEBUG
+        DebugProfiles.saveOnSwitch(profiles)
+        DebugProfiles.leaveUnsaved(profiles)
         #endif
 
         _clock = State(initialValue: clock)
         _settings = State(initialValue: settings)
-        _profiles = State(initialValue: Profiles(own: .own(
-            container: container, storageMode: mode, clock: clock, settings: settings,
-            personal: PersonalSettings(), reminders: ReminderPlanner(),
-            unsavedSessions: .standard)))
+        _profiles = State(initialValue: profiles)
     }
 
     var body: some Scene {
@@ -92,6 +102,7 @@ struct DoigtApp: App {
                 .task { profiles.own.templates.runLaunchMaintenance() }
                 #if DEBUG
                 .onAppear { DebugInteractionDump.scheduleIfRequested() }
+                .task { await DebugProfiles.remindIfRequested() }
                 .task {
                     // Rewrites the report Settings › About › Diagnostics copies to
                     // Documents/diagnostics.txt every two seconds, so an on-device issue

@@ -13,6 +13,7 @@ describe has shipped.
 | [FREZ_DYNO.md](FREZ_DYNO.md) | The Frez Dyno: raw-count protocol, one-off calibration lookup, what is still owed on hardware |
 | [IOS_WH_C06_RECOVERY.md](IOS_WH_C06_RECOVERY.md) | WH-C06 scan recovery on iOS |
 | [CSV_EXPORT.md](CSV_EXPORT.md) | The training export format |
+| [BACKUP_FORMAT.md](BACKUP_FORMAT.md) | The backup file: its lines, fields, limits and what a reader refuses |
 | [GRIP_CHANGE_CUES.md](GRIP_CHANGE_CUES.md) | How both runners announce a grip change |
 | [TRAINING_SAFEGUARDS.md](TRAINING_SAFEGUARDS.md) | Pull limits, agreements and other training safeguards |
 | [ANDROID_STABILITY.md](ANDROID_STABILITY.md) | Audio ownership and measured progress on Android |

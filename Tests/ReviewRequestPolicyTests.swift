@@ -16,6 +16,19 @@ final class ReviewRequestPolicyTests: XCTestCase {
         XCTAssertFalse(ReviewRequestPolicy.shouldAsk(hangSessionsLogged: 400, alreadyAsked: true))
     }
 
+    /// Somebody trying the app on your phone is never asked, however much they train.
+    func testNeverAsksAnExtraProfile() {
+        XCTAssertFalse(ReviewRequestPolicy.shouldAsk(hangSessionsLogged: 40, alreadyAsked: false, isYou: false))
+        XCTAssertTrue(ReviewRequestPolicy.shouldAsk(hangSessionsLogged: 40, alreadyAsked: false, isYou: true))
+    }
+
+    /// The store counts for the whole run and Today is rebuilt with every change of person,
+    /// so it is the difference since the START that says a session was saved.
+    func testADiscardedSessionNeverAsks() {
+        XCTAssertFalse(ReviewRequestPolicy.shouldAsk(hangSessionsLogged: 40, alreadyAsked: false, savedSinceStart: 0))
+        XCTAssertTrue(ReviewRequestPolicy.shouldAsk(hangSessionsLogged: 40, alreadyAsked: false, savedSinceStart: 1))
+    }
+
     @MainActor
     func testTheOnceFlagPersistsAcrossLaunches() {
         let suite = "ReviewRequestPolicyTests." + UUID().uuidString

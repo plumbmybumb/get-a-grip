@@ -4,11 +4,11 @@
 import Foundation
 
 enum RunnerScreenCue: Equatable {
-    case pulling, releasing, warning, resting
+    case pulling, releasing, warning, resting, switching
 
     /// Active pulling stays calmer than an instruction that needs attention.
     var lineWidth: CGFloat {
-        switch self { case .resting: 3; case .pulling: 4; case .releasing, .warning: 6 }
+        switch self { case .resting, .switching: 3; case .pulling: 4; case .releasing, .warning: 6 }
     }
 }
 
@@ -18,7 +18,7 @@ extension RunnerSnapshot {
     /// Timer-only work has its own clock and ignores unrelated gauge readiness.
     func screenBorderCue(timerOnly: Bool, measuredSignalIsLive: Bool) -> RunnerScreenCue? {
         if showsReleaseBorder { return .releasing }
-        if case .resting = phase { return .resting }
+        if case .resting = phase { return isHandSwitch ? .switching : .resting }
         guard case .working = phase else { return nil }
         if isDropped || isOverTarget { return .warning }
         if !timerOnly && (!hasSignal || !measuredSignalIsLive || linkIsDown || isRejectingStaleBatches) {

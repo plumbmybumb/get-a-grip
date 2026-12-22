@@ -3,19 +3,39 @@
 
 import SwiftData
 import SwiftUI
+import UIKit
 
 /// The app above whoever is using it: which profile is on screen, which tab, and what
 /// arrives from outside. The tabs below are rebuilt from nothing when the profile changes;
 /// nothing here is.
 struct AppRootView: View {
     @Environment(Profiles.self) private var profiles
+    @Environment(ReminderTaps.self) private var reminderTaps
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var selection = RootTabView.launchTab
+    /// What the tab bar takes off the bottom of a screen, and the height of the Undo bar
+    /// that stands on it.
+    @State private var tabBarInset: CGFloat = 0
+    @State private var undoBarHeight: CGFloat = 0
+    @State private var undoTick = 0
 
     var body: some View {
-        RootTabView(selection: $selection)
+        RootTabView(selection: $selection, bottomInset: $tabBarInset,
+                    undoRoom: profiles.lastDeleted == nil ? 0 : undoBarHeight + 8)
             .world(of: profiles.active)
+            .environment(\.extraName, profiles.extraName)
+            .overlay(alignment: .bottom) { undoBar }
+            // The window's side column (the Duo's vertical bar), read once for every tab and
+            // every page they push — see `SideColumns`.
+            .readsSideColumns()
+            // Ceiling only: clamping the FLOOR forces reduced text back up to Large; the
+            // ceiling protects the runner's fixed-height hero. The app's ONE clamp —
+            // never re-clamp downstream.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+            .tint(Accent.graphite)   // chrome is ink; bleu and red carry the signals
+            .modifier(ProfilePrompts())
+            .task(id: reminderTaps.isPending) { await answerReminderTap() }
             // A shared routine, arriving from outside. `isRoutineLink` is asked FIRST so
             // a link for some other handler is left alone.
             //
@@ -42,6 +62,90 @@ struct AppRootView: View {
                 }
             }
             #endif
+    }
+
+    // MARK: - Somebody deleted
+
+    /// Outside the profile's identity, because the delete it answers is what changed it.
+    private var undoBar: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            if let person = profiles.lastDeleted {
+                UndoBar(message: String(localized: "\(person.name) deleted")) {
+                    profiles.undoDelete()
+                    undoTick += 1
+                }
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { undoBarHeight = $0 }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        // 8 above the tab strip, like every other Undo bar.
+        .padding(.bottom, tabBarInset + 8)
+        .ignoresSafeArea(edges: .bottom)
+        .animation(Motion.state(reduceMotion), value: profiles.lastDeleted)
+        .sensoryFeedback(.success, trigger: undoTick)
+    }
+
+    // MARK: - A reminder tap
+
+    /// The reminders are yours, so a tap on one asks for you. Answered only once nothing is
+    /// presented: a change of person rebuilds the tabs, and under a max test that would
+    /// throw the pulls away. It never moves you to another tab either.
+    ///
+    /// Nobody is told when something has been dismissed, so this looks again, and only for
+    /// as long as a tap is waiting. Twice in a row, because one thing closing is often the
+    /// next one opening: a sheet that ends in the test it set up.
+    private func answerReminderTap() async {
+        var wasFree = false
+        while reminderTaps.isPending, !Task.isCancelled {
+            let isFree = profiles.active.id == .own || !isAnythingUp
+            if isFree && (wasFree || profiles.active.id == .own) {
+                if reminderTaps.claim() { profiles.show(.own) }
+                return
+            }
+            wasFree = isFree
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+    }
+
+    /// Every cover, sheet and alert in any tab, and a routine still waiting to be shown.
+    /// Exports and imports run inside one of those.
+    private var isAnythingUp: Bool {
+        let templates = profiles.active.templates
+        return templates.pendingImport != nil || templates.pendingImportError != nil
+            || UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .flatMap(\.windows)
+                .contains { $0.rootViewController?.isPresentingAnything == true }
+    }
+}
+
+private extension UIViewController {
+    /// Itself or anything inside it: a presentation usually climbs to the root, but one made
+    /// in its own context stays where it was asked for.
+    var isPresentingAnything: Bool {
+        presentedViewController != nil || children.contains { $0.isPresentingAnything }
+    }
+}
+
+private struct ExtraNameKey: EnvironmentKey {
+    static var defaultValue: String? { nil }
+}
+
+extension EnvironmentValues {
+    /// Whose training is on screen, while it is not yours: the three tabs say it, exported
+    /// files carry it, and there are no reminders to set. Set once, by `AppRootView`.
+    var extraName: String? {
+        get { self[ExtraNameKey.self] }
+        set { self[ExtraNameKey.self] = newValue }
+    }
+}
+
+extension String {
+    /// A tab's second line, led by whose training it shows while that is not yours.
+    func naming(_ extraName: String?) -> String {
+        guard let extraName else { return self }
+        return isEmpty ? extraName : "\(extraName) · \(self)"
     }
 }
 

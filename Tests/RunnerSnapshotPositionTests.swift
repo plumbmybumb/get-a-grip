@@ -4,11 +4,12 @@
 import XCTest
 @testable import Doigt
 
-/// **"Pull 35 of 36" — one definition, five readouts.**
+/// **"Pull 35 of 36" — one definition.**
 ///
 /// The runner's counter row, the rest focus, the watch, the Live Activity and the
-/// VoiceOver label all say this sentence, and they used to compute it four different
-/// ways. Two of those ways were wrong: an unclamped `completed + 1` reported "pull 37
+/// VoiceOver label all said this sentence, and they used to compute it four different
+/// ways. They say the rep in the set now, which the engine counts; this position is what
+/// a Live Activity without a rep total still falls back to. Two of those ways were wrong: an unclamped `completed + 1` reported "pull 37
 /// of 36" (a position cannot exceed the plan it came from), and an unfloored one would
 /// say "Pull 0 of 12" for a session that is visibly running.
 ///
@@ -42,6 +43,26 @@ final class RunnerSnapshotPositionTests: XCTestCase {
     }
 
     // MARK: - Driven through a real session
+
+    /// The rep on screen is the engine's, looking forward during a rest like the set and the
+    /// hand beside it.
+    func testTheRepInTheSetFollowsTheEngineThroughAnAlternatingSession() {
+        var draft = RoutineDraft.blank(named: "Reps")
+        draft.plan.leadInSeconds = 0
+        draft.plan.handMode = .alternateEachRep
+        draft.plan.sets = [SetPlan(grip: GripSpec(), repsPerSide: 2), SetPlan(grip: GripSpec(), repsPerSide: 1)]
+        let session = RunnerSession(template: SessionTemplate(draft: draft, sortIndex: 0),
+                                    device: DeviceStore(client: RecordingProgressorClient()),
+                                    timerOnly: true, draftStore: nil)
+        session.send(.start)
+        var seen: [RepInSet?] = []
+        while !session.isFinished {
+            seen.append(session.snapshot.repInSet)
+            session.send(.skipRep)
+        }
+        XCTAssertEqual(seen.map { $0.map { "\($0.number)/\($0.count)" } }, ["1/2", "1/2", "2/2", "2/2", "1/1", "1/1"])
+        XCTAssertNil(session.snapshot.repInSet, "A finished session is on no rep")
+    }
 
     /// The original bug's exact shape: a routine skipped all the way through reported
     /// one more pull than it contained.

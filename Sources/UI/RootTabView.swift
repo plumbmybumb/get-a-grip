@@ -6,6 +6,10 @@ import SwiftUI
 struct RootTabView: View {
     /// The root's, so a link can bring Today forward and a change of profile keeps the tab.
     @Binding var selection: Int
+    /// What the tab bar takes off the bottom of a screen, for the root's own Undo bar.
+    @Binding var bottomInset: CGFloat
+    /// The room that bar needs while it is up, so a screen's own bar stands above it.
+    var undoRoom: CGFloat
     /// Read only for `saveError`. Routines themselves are never fetched here — the
     /// screens use `@Query`, which tracks CloudKit merges live.
     @Environment(TemplateStore.self) private var templates
@@ -32,21 +36,21 @@ struct RootTabView: View {
     var body: some View {
         TabView(selection: $selection) {
             Tab("Today", image: "tab.today", value: 0) {
-                TodayView(onShowHistory: { selection = 1 })
+                screen(TodayView(onShowHistory: { selection = 1 }))
             }
-            Tab("History", image: "tab.history", value: 1) { HistoryView() }
+            Tab("History", image: "tab.history", value: 1) { screen(HistoryView()) }
             // The SOFT NUDGE: once the newest measured max is four weeks stale the icon
             // pulses (Nuri, 2026-08-10). No badge, no notification, never for someone
             // who has not measured. Still under Reduce Motion; the tab's subtitle
             // carries the same fact.
             Tab(value: 2) {
-                MaxesTab()
+                screen(MaxesTab())
             } label: {
                 Label("Benchmarks", image: "tab.benchmarks")
                     .symbolEffect(.pulse, options: .repeat(.continuous),
                                   isActive: templates.benchmarkNudge && !reduceMotion)
             }
-            Tab("Settings", image: "tab.settings", value: 3) { SettingsView() }
+            Tab("Settings", image: "tab.settings", value: 3) { screen(SettingsView()) }
         }
         .onChange(of: selection) { _, tab in
             guard !reduceMotion else { return }
@@ -62,9 +66,6 @@ struct RootTabView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         // iPad: the top tab bar that expands into a sidebar; iPhone: the ordinary bar.
         .tabViewStyle(.sidebarAdaptable)
-        // The window's side column (the Duo's vertical bar), read once for every tab and
-        // every page they push — see `SideColumns`.
-        .readsSideColumns()
         // A rolled-back write with nowhere else to surface: the builder shows
         // `saveError` inline, but delete, undo, reorder and "open on this one" fire
         // from a menu already gone when the store answers, and silence reads as "the
@@ -79,11 +80,6 @@ struct RootTabView: View {
         } message: {
             Text(templates.saveError ?? "")
         }
-        // Ceiling only: clamping the FLOOR forces reduced text back up to Large; the
-        // ceiling protects the runner's fixed-height hero. The app's ONE clamp —
-        // never re-clamp downstream.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-        .tint(Accent.graphite)   // chrome is ink; bleu and red carry the signals
         // A session that finished but was neither saved nor discarded before the app
         // died is offered back once, at launch — see `UnsavedSessionDraft`.
         .unsavedSessionRecovery(store: templates.unsavedSessions) { draft in
@@ -96,5 +92,11 @@ struct RootTabView: View {
         }
         // NO scenePhase observer: DoigtApp owns the single one; a second would run
         // `clock.refresh()` + `refreshIfDayChanged()` twice per activation.
+    }
+
+    private func screen(_ content: some View) -> some View {
+        content
+            .safeAreaPadding(.bottom, undoRoom)
+            .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.bottom }) { bottomInset = $0 }
     }
 }

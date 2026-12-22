@@ -21,6 +21,7 @@ import run.nuri.getagrip.engine.GaugeKind
 import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.MaxTable
 import run.nuri.getagrip.engine.CriticalForceTable
+import run.nuri.getagrip.engine.RepInSet
 import run.nuri.getagrip.engine.RepOutcome
 import run.nuri.getagrip.engine.RepSummary
 import run.nuri.getagrip.engine.RunnerCue
@@ -37,6 +38,7 @@ import run.nuri.getagrip.store.TarePolicy
 import java.time.Instant
 import java.util.UUID
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /// Owns a running session: the state machine, the clock driving its countdowns, the gauge
 /// subscription and cue playback.
@@ -133,6 +135,15 @@ class RunnerSession(
     /// draining through a rest. Keep this 10 Hz fraction off the screen snapshot too; only
     /// leaf views read it.
     var phaseRemainingFraction: Double? by mutableStateOf(null)
+        private set
+
+    /// How recovered each hand is, for a routine that rests after both hands: the two fills the
+    /// two-hands view draws, 1 in every other routine. They move with the samples, so like
+    /// `repProgress` they stay off the snapshot — and that view reads them while DRAWING, so a
+    /// sample never recomposes the card around it.
+    var leftRecovery: Float by mutableFloatStateOf(1f)
+        private set
+    var rightRecovery: Float by mutableFloatStateOf(1f)
         private set
 
     /// Bumped on every real republish; a test seam for the change-guard.
@@ -551,13 +562,21 @@ class RunnerSession(
     private fun publish() {
         // `displaySlot`, not `currentSlot`: during a rest the screen describes the next
         // rep. See `SessionRunner.displaySlot`.
+        val leftGrip = runner.handGrip(Side.left)
+        // The two-hands screen stands complete while it connects, so nothing on it jumps when
+        // the gauge answers.
         val slot = runner.displaySlot
+            ?: if (leftGrip != null && runner.phase is RunnerPhase.Idle) runner.slots.firstOrNull() else null
         // Published separately so only the progress bar reads this sample-rate state.
         repProgress = runner.repProgress.toFloat().coerceIn(0f, 1f)
         // Measured sessions too, for the time bar's rest countdown (iOS ce36b1f). The engine returns
         // null while a measured pull works, so this changes only on countdown ticks.
         val remaining = runner.phaseRemainingFraction(now)
         if (remaining != phaseRemainingFraction) phaseRemainingFraction = remaining
+        if (leftGrip != null) {
+            leftRecovery = drawnRecovery(Side.left)
+            rightRecovery = drawnRecovery(Side.right)
+        }
         val next = RunnerSnapshot(
             phase = runner.phase,
             isDropped = runner.isDropped,
@@ -567,17 +586,23 @@ class RunnerSession(
             isFinished = runner.isFinished,
             // A gauge-free session always "has signal": the clock is the signal.
             hasSignal = timerOnly || samplesSeen > 0,
-            setNumber = runner.setNumber,
+            setNumber = runner.setNumber ?: if (slot != null) 1 else null,
             setCount = runner.setCount,
             completedRepCount = runner.completedRepCount,
             plannedRepCount = runner.plannedRepCount,
+            rep = runner.repInSet,
             grip = slot?.grip,
             side = slot?.side,
             targetBand = slot?.targetBand,
             gripChangesNext = runner.nextGripDiffers,
             newGripID = runner.newGripID, upcomingGrip = runner.upcomingGrip,
             isSetBreak = runner.isSetBreak,
-            scheduledRestSeconds = RestFocusPresentation.scheduledRestSeconds(runner.phase, runner.slots),
+            isHandSwitch = runner.isHandSwitch,
+            isBreakLeadIn = runner.isBreakLeadIn,
+            leftGrip = leftGrip,
+            rightGrip = runner.handGrip(Side.right),
+            handOnEdge = runner.handOnEdge,
+            scheduledRestSeconds = if (RestFocusPresentation.isResting(runner.phase)) runner.countdownTotalSeconds else null,
             // Whole seconds belong here; the measured fraction stays separate so the
             // progress bar cannot redraw the runner.
             secondsShown = secondsShown,
@@ -588,6 +613,11 @@ class RunnerSession(
         }
         pushActivity()
     }
+
+    /// In steps too small to see (half a pixel on the largest finger): a hand refills over tens
+    /// of seconds, and 80 redraws a second to move it by less than a pixel draw nothing.
+    private fun drawnRecovery(side: Side): Float =
+        ((runner.handRecovery(side, now) ?: 1.0) * RECOVERY_STEPS).roundToInt() / RECOVERY_STEPS.toFloat()
 
     /// Mirror the snapshot into the activity, only the parts it draws, only when one moved.
     /// Not `secondsShown`: the notification counts down from `endsAt` itself, and
@@ -601,7 +631,8 @@ class RunnerSession(
             side = snapshot.side ?: Side.both,
             phase = activityPhase,
             setNumber = snapshot.setNumber ?: 1,
-            repPosition = repPosition,
+            repPosition = snapshot.rep?.number ?: 1,
+            repTotal = snapshot.rep?.count,
         )
         // **Compared WITHOUT `endsAt`.** `endsAt` is `now + secondsRemaining` and drifts on
         // each of the ten publishes a second, so comparing it would spend a session's
@@ -620,15 +651,8 @@ class RunnerSession(
         val phase: SessionActivityPhase,
         val setNumber: Int,
         val repPosition: Int,
+        val repTotal: Int?,
     )
-
-    /// Which pull you are ON, floored at 1: "Pull 0 of 12" says the session has not
-    /// started, and by the time anyone sees it, it has.
-    private val repPosition: Int
-        get() {
-            if (snapshot.plannedRepCount <= 0) return 1
-            return maxOf(1, minOf(snapshot.completedRepCount + 1, snapshot.plannedRepCount))
-        }
 
     private fun activityState(grip: GripSpec): SessionActivityState {
         val phase = activityPhase
@@ -642,7 +666,8 @@ class RunnerSession(
             side = snapshot.side ?: Side.both,
             phase = phase,
             setNumber = snapshot.setNumber ?: 1,
-            repPosition = repPosition,
+            repPosition = snapshot.rep?.number ?: 1,
+            repTotal = snapshot.rep?.count,
             targetLoKg = snapshot.targetBand?.start,
             targetHiKg = snapshot.targetBand?.endInclusive,
             // An ABSOLUTE deadline from the screen's countdown, so the notification ticks
@@ -668,7 +693,8 @@ class RunnerSession(
                 is RunnerPhase.Armed -> SessionActivityPhase.armed
                 is RunnerPhase.Working -> SessionActivityPhase.pulling
                 is RunnerPhase.Releasing -> SessionActivityPhase.releasing
-                is RunnerPhase.Resting -> SessionActivityPhase.resting
+                is RunnerPhase.Resting ->
+                    if (snapshot.isHandSwitch) SessionActivityPhase.switching else SessionActivityPhase.resting
                 is RunnerPhase.Finished -> SessionActivityPhase.resting
                 is RunnerPhase.Paused -> SessionActivityPhase.paused
             }
@@ -761,6 +787,9 @@ class RunnerSession(
         /// `silenceRestartSeconds`.
         const val WATCHDOG_MILLIS = 500L
 
+        /// See `drawnRecovery`.
+        private const val RECOVERY_STEPS = 256
+
         /// Load cells drift a few hundred grams unloaded, so a max is only offered above a
         /// kilogram — `MaxAttempt`'s floor too.
         const val MAX_CANDIDATE_FLOOR_KG = 1.0
@@ -788,6 +817,9 @@ data class RunnerSnapshot(
     val setCount: Int = 0,
     val completedRepCount: Int = 0,
     val plannedRepCount: Int = 0,
+    /// Where the pull on screen sits in its set, on its own hand: the engine's one count, which
+    /// every surface shows. Null once finished.
+    val rep: RepInSet? = null,
 
     val grip: GripSpec? = null,
     val side: Side? = null,
@@ -803,16 +835,46 @@ data class RunnerSnapshot(
     /// True while the rest currently running is a SET BREAK rather than a between-pulls
     /// rest. Describes the rest, not the rep ahead — see `SessionRunner.isSetBreak`.
     val isSetBreak: Boolean = false,
+    /// The short gap between the two hands of one rep, where the word is SWITCH.
+    val isHandSwitch: Boolean = false,
+    /// The running lead-in is the tail of the set break before it, not a countdown of its own.
+    val isBreakLeadIn: Boolean = false,
+    /// What each hand is holding or pulls next. Set only when the routine rests after both
+    /// hands, and what turns the two-hands screen on.
+    val leftGrip: GripSpec? = null,
+    val rightGrip: GripSpec? = null,
+    /// The hand that has not let go yet. Not `side` after a skip at LET GO, which has already
+    /// moved on to the pull it skipped.
+    val handOnEdge: Side? = null,
 
     /// Whole seconds on whichever clock is running.
     val secondsShown: Int = 0,
-    /// Original duration of the completed slot's rest: does not shrink with the countdown
-    /// or inherit the next grip's rest.
+    /// Full length of the rest that is running, the lead-in it absorbed included: does not
+    /// shrink with the countdown or inherit the next grip's rest.
     val scheduledRestSeconds: Int? = null,
 ) {
+    /// The routine rests after both hands, so the screen draws both.
+    val showsBothHands: Boolean get() = leftGrip != null && rightGrip != null
+
+    /// The summary of what comes next, in place of the live header. With both hands on screen
+    /// every gap uses it, however short, and so do the lead-ins; elsewhere only a long rest.
     val showsRestFocus: Boolean
-        get() = RestFocusPresentation.isResting(phase) &&
-            (scheduledRestSeconds ?: 0) >= RestFocusPresentation.minimumScheduledSeconds
+        get() = if (showsBothHands) RestFocusPresentation.isBetweenPulls(phase)
+            else RestFocusPresentation.isResting(phase) &&
+                (scheduledRestSeconds ?: 0) >= RestFocusPresentation.minimumScheduledSeconds
+
+    /// Which countdown or hold the time bar and the ring are drawing. A set break and the
+    /// lead-in it absorbed are ONE countdown, so they share it and the fill runs through both;
+    /// a lead-in of its own takes a number no rest uses, so it starts full.
+    val clockIdentity: Int
+        get() {
+            val slot = phase.slotIndex ?: return -1
+            return when {
+                isBreakLeadIn -> slot - 1
+                RestFocusPresentation.running(phase) is RunnerPhase.LeadIn -> slot.inv()
+                else -> slot
+            }
+        }
 }
 
 /// A pull that beat the grip's working max — offered per HAND, because a left and a right

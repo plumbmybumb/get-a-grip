@@ -211,7 +211,7 @@ final class TemplateStore {
     private static let recentGripLimit = 6
 
     /// How long "Undo" stays on offer.
-    private static var undoWindow: Duration {
+    static var undoWindow: Duration {
         #if DEBUG
         // Headless UI verification: simctl round-trips are slower than any human.
         if ProcessInfo.processInfo.arguments.contains("-longUndo") { return .seconds(600) }

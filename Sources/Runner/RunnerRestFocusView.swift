@@ -16,7 +16,7 @@ struct RunnerRestFocusSummary: View {
     /// The wide runner draws the numeral larger, like the rest of its identity block.
     var scale: CGFloat = 1
     /// False when the panel's own counters row below the summary already carries set
-    /// and pull.
+    /// and rep.
     var showsCounts = true
     /// The routine pills, drawn above the two counts when given (accessibility sizes,
     /// where the summary replaces the whole panel).
@@ -34,7 +34,7 @@ struct RunnerRestFocusSummary: View {
                     .accessibilityHidden(true)
             }
             VStack(spacing: 6) {
-                Text(nextHand)
+                Text(snapshot.nextHandSentence)
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(Ink.secondary)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
@@ -83,7 +83,7 @@ struct RunnerRestFocusSummary: View {
                 if showsCounts {
                     HStack(alignment: .top, spacing: 16) {
                         setCount
-                        pullCount
+                        if let rep = snapshot.repInSet { repCount(rep) }
                     }
                 }
             }
@@ -102,18 +102,17 @@ struct RunnerRestFocusSummary: View {
               identifier: "runner.restFocus.setCount")
     }
 
-    private var pullCount: some View {
-        let position = snapshot.pullPosition
-        return count(label: String(localized: "Pull"), current: position,
-                     total: snapshot.plannedRepCount,
-                     spoken: String(localized: "Pull \(position) of \(snapshot.plannedRepCount)"),
-                     identifier: "runner.restFocus.pullCount")
+    private func repCount(_ rep: RepInSet) -> some View {
+        count(label: String(localized: "REP"), current: rep.number, total: rep.count,
+              spoken: String(localized: "Rep \(rep.number) of \(rep.count)"),
+              identifier: "runner.restFocus.repCount")
     }
 
     private func count(label: String, current: Int, total: Int, spoken: String,
                        identifier: String) -> some View {
         VStack(spacing: 4) {
             Text(label)
+                .textCase(.uppercase)
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(Ink.secondary)
             Text("\(current)/\(total)")
@@ -129,17 +128,20 @@ struct RunnerRestFocusSummary: View {
         .accessibilityIdentifier(identifier)
     }
 
-    private var nextHand: String {
-        switch snapshot.nextRestHand {
+    private var phaseLabel: String {
+        if snapshot.phase.isPaused { return String(localized: "PAUSED") }
+        return snapshot.isSetBreak ? String(localized: "SET BREAK") : String(localized: "REST")
+    }
+}
+
+extension RunnerSnapshot {
+    /// `side` describes the pull ahead on every rest screen — see `nextRestHand`.
+    var nextHandSentence: String {
+        switch side {
         case .left: String(localized: "Left hand next")
         case .right: String(localized: "Right hand next")
         case .both: String(localized: "Both hands next")
         case nil: String(localized: "Next grip")
         }
-    }
-
-    private var phaseLabel: String {
-        if snapshot.phase.isPaused { return String(localized: "PAUSED") }
-        return snapshot.isSetBreak ? String(localized: "SET BREAK") : String(localized: "REST")
     }
 }

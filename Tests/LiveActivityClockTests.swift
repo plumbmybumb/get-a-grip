@@ -75,7 +75,8 @@ final class LiveActivityClockTests: XCTestCase {
         XCTAssertEqual(activity.starts, 0, "No IPC inside the cover's onAppear")
         await session.activityStart?.value
         XCTAssertEqual(activity.starts, 1)
-        XCTAssertEqual(activity.states.first?.repPosition, session.snapshot.pullPosition)
+        XCTAssertEqual(activity.states.first?.repPosition, session.snapshot.repInSet?.number)
+        XCTAssertEqual(activity.states.first?.repTotal, session.snapshot.repInSet?.count)
 
         let gone = RunnerActivityRecorder()
         let short = RunnerSession(
@@ -88,6 +89,20 @@ final class LiveActivityClockTests: XCTestCase {
         short.end()
         await pending.value
         XCTAssertEqual(gone.starts, 0, "A card for a session already over would only be ended again")
+    }
+
+    /// A card still on the lock screen from the version before has no total: it reads, and
+    /// keeps the line it was written for.
+    func testACardWithoutARepTotalStillReads() throws {
+        let state = SessionActivity.ContentState(grip: GripSpec(), side: .left, phase: .resting,
+                                                 setNumber: 2, repPosition: 7, repTotal: 3)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any])
+        XCTAssertNotNil(json.removeValue(forKey: "repTotal"))
+        let old = try JSONDecoder().decode(SessionActivity.ContentState.self,
+                                           from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertNil(old.repTotal)
+        XCTAssertEqual(old.repPosition, 7)
+        XCTAssertEqual(old.phase, .resting)
     }
 
     func testStaleDatesFollowTheClockTheCardIsShowing() {

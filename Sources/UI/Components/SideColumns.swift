@@ -114,7 +114,7 @@ private struct SideColumnsKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// Set once by `RootTabView` — see `SideColumns`.
+    /// Set once by `AppRootView` — see `SideColumns`.
     var sideColumns: SideColumns {
         get { self[SideColumnsKey.self] }
         set { self[SideColumnsKey.self] = newValue }

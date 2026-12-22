@@ -60,7 +60,7 @@ struct SessionLiveActivity: Widget {
                             .lineLimit(1)
                         Spacer(minLength: 6)
                         if !context.isStale {
-                            Text("Pull \(context.state.repPosition) of \(context.attributes.plannedReps)")
+                            Text(repLine(context))
                                 .font(.system(.footnote))
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
@@ -185,11 +185,20 @@ struct SessionLiveActivity: Widget {
     }
 
     /// Where you are in the session. **"Set 1 of 1" is dropped** — a constant dressed as
-    /// a counter, costing the pull count its room.
+    /// a counter, costing the rep count its room.
     private func positionLine(_ context: ActivityViewContext<SessionActivity>) -> String {
-        let pulls = String(localized: "Pull \(context.state.repPosition) of \(context.attributes.plannedReps)")
-        guard context.attributes.setCount > 1 else { return pulls }
-        return String(localized: "Set \(context.state.setNumber) of \(context.attributes.setCount) · \(pulls)")
+        let reps = repLine(context)
+        guard context.attributes.setCount > 1 else { return reps }
+        return String(localized: "Set \(context.state.setNumber) of \(context.attributes.setCount) · \(reps)")
+    }
+
+    /// A card still up from before the update has no rep total, and its position counts the
+    /// session's pulls.
+    private func repLine(_ context: ActivityViewContext<SessionActivity>) -> String {
+        guard let total = context.state.repTotal else {
+            return String(localized: "Pull \(context.state.repPosition) of \(context.attributes.plannedReps)")
+        }
+        return String(localized: "Rep \(context.state.repPosition) of \(total)")
     }
 
     /// The self-ticking clock — or, while armed, the hold that has not started yet.

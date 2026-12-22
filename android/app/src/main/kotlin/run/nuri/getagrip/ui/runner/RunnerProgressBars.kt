@@ -59,7 +59,15 @@ internal fun GripPalette.pillTrack(): Color =
 /// A LEAF: it alone reads `repProgress` and `phaseRemainingFraction`, both sample- or
 /// tick-rate. The fraction is the engine's own countdown, the one behind the rest numeral.
 @Composable
-internal fun RunnerTimeBar(session: RunnerSession, mode: TimeBarMode, identity: Int, modifier: Modifier = Modifier) {
+internal fun RunnerTimeBar(
+    session: RunnerSession,
+    mode: TimeBarMode,
+    /// `RunnerSnapshot.clockIdentity`: the same through a set break and the lead-in it absorbed.
+    identity: Int,
+    modifier: Modifier = Modifier,
+    /// The fill waits on you: the short switch between two hands, or a stopped hold there.
+    needsYou: Boolean = false,
+) {
     val palette = LocalGripPalette.current
     val reduceMotion = rememberReduceMotion()
     val key = TimeBarKey(isRest = mode == TimeBarMode.countdown, identity = identity)
@@ -81,7 +89,7 @@ internal fun RunnerTimeBar(session: RunnerSession, mode: TimeBarMode, identity: 
             // A rectangle clipped by the track, as the system bar draws it: the last second
             // of a rest is a sliver on the rounded end, not a round DOT.
             Box(Modifier.fillMaxHeight().fillMaxWidth(animated)
-                .background(if (shown.isRest) palette.calm else palette.bleu))
+                .background(if (needsYou) palette.armed else if (shown.isRest) palette.calm else palette.bleu))
         }
     }
 }

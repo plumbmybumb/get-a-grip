@@ -334,7 +334,7 @@ enum RoutineShare {
     /// and of any a newer build is likely to add, so `sloper` still round-trips. What it
     /// refuses is everything that is not a word: length, separators that would forge a
     /// `GripSpec.key` or a CSV column, and text that renders as something else.
-    private static func isWireToken(_ raw: String) -> Bool {
+    static func isWireToken(_ raw: String) -> Bool {
         let bytes = raw.utf8
         guard (1...maxTokenBytes).contains(bytes.count),
               let first = bytes.first, isASCIILetter(first) else { return false }
