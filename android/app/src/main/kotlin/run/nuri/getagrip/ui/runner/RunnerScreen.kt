@@ -389,7 +389,7 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
             spacing = if (timerOnly) 12.dp else 6.dp,
             floor = when {
                 !scrolls -> 0.dp
-                timerOnly -> if (short) minOf(165.dp * fontScale, TIMER_RING) else 200.dp
+                timerOnly -> if (short) (135.dp * fontScale).coerceIn(165.dp, TIMER_RING) else 200.dp
                 ambient -> 48.dp + if (silent) 30.dp * fontScale else 0.dp
                 silent -> noticeRoom(false) * fontScale
                 else -> 80.dp
