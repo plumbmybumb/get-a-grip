@@ -86,7 +86,8 @@ final class ProfileSwitchUITests: XCTestCase {
         XCTAssertFalse(routineCard("Max pulls", in: app).exists)
         XCTAssertEqual(menu(in: app).value as? String, "Alex")
         show("Me", in: app)
-        XCTAssertTrue(routineCard(yours, in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(routineCard("\(yours). Up next.", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(routineCard("Max pulls", in: app).exists)
     }
 
     /// The whole life of a second person: added, named again, deleted, brought back, and
@@ -115,11 +116,11 @@ final class ProfileSwitchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Alex · Sessions and trends"].waitForExistence(timeout: 5))
         tab("Benchmarks", in: app)
         XCTAssertTrue(app.staticTexts["Alex"].waitForExistence(timeout: 5))
-        // Settings is the phone's, but for whose backup it is.
+        // Settings is the phone's, but for whose weight and whose backup it is.
         tab("Settings", in: app)
         XCTAssertTrue(app.buttons["backup.import"].waitForExistence(timeout: 5))
         XCTAssertFalse(line(beginning: "Alex · ", in: app).exists)
-        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "Alex")).count, 1)
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "Alex")).count, 2)
         XCTAssertFalse(app.switches["settings.remindsOnThisDevice"].exists, "nobody else has reminders")
 
         // Named again.

@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.text.TextLayoutResult
@@ -40,6 +41,8 @@ import run.nuri.getagrip.engine.*
 import run.nuri.getagrip.inertScope
 import run.nuri.getagrip.runner.*
 import run.nuri.getagrip.store.*
+import run.nuri.getagrip.store.ProfileID
+import run.nuri.getagrip.store.Profiles
 import run.nuri.getagrip.ui.builder.BuilderMode
 import run.nuri.getagrip.ui.builder.RoutineBuilderHost
 import run.nuri.getagrip.ui.components.PrimaryButton
@@ -53,6 +56,7 @@ import run.nuri.getagrip.ui.runner.SessionSummaryScreen
 import run.nuri.getagrip.ui.share.RoutineImportSheet
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.LocalGripPalette
+import run.nuri.getagrip.ui.today.CopyRoutinesSheet
 import run.nuri.getagrip.ui.units.WeightUnits
 import java.time.Instant
 import java.util.UUID
@@ -128,6 +132,21 @@ class SmallScreenTests {
                 else listOf("Add to my routines", "Edit before adding", "Not now")) {
                 compose.onNode(hasText(answer) and hasClickAction()).assertIsWhole()
             }
+        }
+    }
+
+    @Test fun theRoutinesToCopyKeepTheirAnswerOnScreen() {
+        val sources = listOf(
+            Profiles.RoutineSource(ProfileID.own, "Me", listOf(shared, RoutineDraft.maxDay)),
+            Profiles.RoutineSource(ProfileID(UUID.randomUUID()), "Samantha-Josephine", listOf(shared)))
+        for (look in looks) {
+            val activity = show(look) { CopyRoutinesSheet(sources) {} }
+            for (index in 0..2) compose.onNodeWithTag("copyRoutines.row.$index").performScrollTo().assertIsWhole()
+            compose.onNodeWithTag("copyRoutines.row.2").performClick()
+            compose.onNodeWithTag("copyRoutines.copy").assertIsWhole().assertIsEnabled()
+            compose.onNodeWithTag("copyRoutines.row.0").performScrollTo()
+            compose.waitForIdle()
+            compose.picture(activity, "small/5-copy-$look")
         }
     }
 
