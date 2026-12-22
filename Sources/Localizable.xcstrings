@@ -2559,7 +2559,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoutez un max, consultez les anciens relevés ou supprimez une entrée incorrecte ici. Ces mêmes valeurs sont utilisées par vos graphiques et vos cibles en pourcentage."
+            "value": "Ajoute un max, consulte les anciens relevés ou supprime une entrée incorrecte ici. Ces mêmes valeurs sont utilisées par tes graphiques et tes cibles en pourcentage."
           }
         }
       }
@@ -3264,7 +3264,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Augmentez la force progressivement et arrêtez en cas de douleur. Ce test mesure un pic, pas une limite d’entraînement sans risque."
+            "value": "Augmente la force progressivement et arrête en cas de douleur. Ce test mesure un pic, pas une limite d’entraînement sans risque."
           }
         }
       }
@@ -3414,7 +3414,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisissez une heure différente pour chaque rappel quotidien."
+            "value": "Choisis une heure différente pour chaque rappel quotidien."
           }
         }
       }
@@ -5578,7 +5578,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La jauge n’a pas confirmé la commande. Reconnectez-la et réessayez."
+            "value": "Le capteur n’a pas confirmé la commande. Reconnecte-le et réessaie."
           }
         }
       }
@@ -6112,7 +6112,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quel effort avez-vous ressenti ?"
+            "value": "Quel effort as-tu ressenti ?"
           }
         }
       }
@@ -6412,7 +6412,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Laissez le capteur déchargé pendant la connexion et la tare."
+            "value": "Laisse le capteur déchargé pendant la connexion et la tare."
           }
         }
       }
@@ -6724,7 +6724,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Relâchez lorsque vous souhaitez terminer."
+            "value": "Relâche lorsque tu souhaites terminer."
           }
         }
       }
@@ -7918,7 +7918,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune traction enregistrée. Vous pouvez fermer cet écran ou réessayer."
+            "value": "Aucune traction enregistrée. Tu peux fermer cet écran ou réessayer."
           }
         }
       }
@@ -8250,7 +8250,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour vos doigts"
+            "value": "Pour tes doigts"
           }
         }
       }
@@ -10189,7 +10189,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les pics sélectionnés sont enregistrés comme max lorsque vous enregistrez cette séance."
+            "value": "Les pics sélectionnés sont enregistrés comme max lorsque tu enregistres cette séance."
           }
         }
       }
@@ -10585,7 +10585,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiché une seule fois, la première fois que vous choisissez le Dyno."
+            "value": "Affiché une seule fois, la première fois que tu choisis le Dyno."
           }
         }
       }
@@ -10764,7 +10764,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Certaines cibles en kilogrammes viennent de l’expéditeur. Vérifiez qu’elles conviennent à votre entraînement."
+            "value": "Certaines cibles en kilogrammes viennent de l’expéditeur. Vérifie qu’elles conviennent à ton entraînement."
           }
         }
       }
@@ -11752,7 +11752,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ces pics de séance ne sont pas forcément des efforts maximaux. Choisissez uniquement ceux à utiliser pour vos prochains objectifs en pourcentage."
+            "value": "Ces pics de séance ne sont pas forcément des efforts maximaux. Choisis uniquement ceux à utiliser pour tes prochains objectifs en pourcentage."
           }
         }
       }

@@ -62,6 +62,7 @@ import run.nuri.getagrip.ui.LocalExtraName
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.FingerGlyph
 import run.nuri.getagrip.ui.components.PrimaryButton
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.components.pressFeedback
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.GetAGripTheme
@@ -277,7 +278,7 @@ private fun OtherWaysIn(scanTitle: String, onScan: (() -> Unit)?, onCreateWithAI
 private fun QuietAction(title: String, icon: ImageVector, onClick: () -> Unit) {
     val palette = LocalGripPalette.current
     val interaction = remember { MutableInteractionSource() }
-    androidx.compose.material3.TextButton(
+    TextButton(
         onClick = onClick,
         interactionSource = interaction,
         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = palette.inkSecondary),

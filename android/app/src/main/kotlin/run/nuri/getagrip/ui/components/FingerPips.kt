@@ -109,7 +109,7 @@ fun FingerPips(
             }
         }
 
-        Row {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FingerSet.allFingers.forEachIndexed { index, finger ->
                 val isOn = fingers.contains(finger)
                 val shape = RoundedCornerShape(width / 2)

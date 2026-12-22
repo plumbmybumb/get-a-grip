@@ -8,7 +8,6 @@ import run.nuri.getagrip.ui.units.WeightUnits
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -54,6 +53,7 @@ import run.nuri.getagrip.engine.TargetBandGate
 import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.EdgeMark
+import run.nuri.getagrip.ui.components.EqualCellsOrStack
 import run.nuri.getagrip.ui.components.FingerGlyph
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.components.SecondaryButton
@@ -129,7 +129,7 @@ fun RoutineImportSheet(
     val palette = LocalGripPalette.current
     val templates = LocalTemplateStore.current
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     // Normalized HERE so the preview shows what will land (default name, emptied sets dropped,
     // inheritance consolidated). `normalized` is idempotent, so the store's pass costs nothing.
@@ -164,6 +164,7 @@ fun RoutineImportSheet(
     ) {
         Column(
             Modifier
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Metrics.hPadding)
                 .padding(bottom = Metrics.spacing),
@@ -181,7 +182,14 @@ fun RoutineImportSheet(
             RhythmCard(plan, draft, summary.setCount)
             FineTuningCard(plan)
             Notes(sets, plan, origin)
+        }
 
+        // The decision stays under the reading (iOS `safeAreaBar`): with up to fifty sets, a
+        // primary action that must be scrolled to is not found.
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = Metrics.hPadding).padding(top = 10.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             if (saveFailed) {
                 // STAYS OPEN on a rollback: dismissing loses the code too, and rescanning is somebody
                 // else's phone away.
@@ -217,18 +225,16 @@ fun RoutineImportSheet(
             // Edit: a small mistake, or timing you want different (Nuri, 2026-10-02) — fixed in the
             // builder first; nothing is saved until the builder's own Save. Beside Not now, which is
             // quiet and never destructive-looking: declining costs nothing.
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            EqualCellsOrStack(Modifier.fillMaxWidth(), spacing = 10.dp) {
                 if (onEdit != null) {
                     SecondaryButton(
                         tr("Edit before adding"),
-                        modifier = Modifier.weight(1f).testTag("import.edit"),
+                        modifier = Modifier.testTag("import.edit"),
                         onClick = { onEdit(draft) },
                     )
                 }
-                SecondaryButton(tr("Not now"), modifier = Modifier.weight(1f), onClick = onClose)
+                SecondaryButton(tr("Not now"), onClick = onClose)
             }
-
-            Spacer(Modifier.padding(bottom = 4.dp))
         }
     }
 }

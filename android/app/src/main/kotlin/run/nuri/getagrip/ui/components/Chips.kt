@@ -7,18 +7,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -40,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import run.nuri.getagrip.engine.GripSpec
@@ -89,7 +85,7 @@ fun Chip(
                 onClick = onClick,
             )
             .pressFeedback(interactionSource),
-        shape = CircleShape,
+        shape = CapsuleShape,
         color = if (isSelected) palette.graphite.copy(alpha = 0.20f) else Color.Transparent,
         border = if (isSelected) null else BorderStroke(1.dp, palette.inkTertiary.copy(alpha = 0.35f)),
     ) {
@@ -121,9 +117,9 @@ val chipMinHeight: Dp = 44.dp
 /// squeezed cells to ~48 dp and the edge row read "10…, 12…, 15…, 18…" — four edges made
 /// indistinguishable.
 ///
-/// TRANSLATION NOTE: SwiftUI's `LazyVGrid(.adaptive(minimum:))`, reproduced with
-/// `BoxWithConstraints` and eager rows: a handful of chips costs nothing to lay out, and a lazy
-/// grid inside the builder's scrolling document would need a fixed height.
+/// TRANSLATION NOTE: SwiftUI's `LazyVGrid(.adaptive(minimum:))`, laid out eagerly: a handful of
+/// chips costs nothing, and a lazy grid inside the builder's scrolling document would need a
+/// fixed height.
 @Composable
 fun ChipGrid(
     base: Int,
@@ -132,16 +128,25 @@ fun ChipGrid(
     content: List<@Composable (Modifier) -> Unit>,
 ) {
     val minimum = minimumChipWidth(base)
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val available = maxWidth
-        val columns = balancedColumns(content.size, chipColumns(available, minimum, spacing))
-        Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-            content.chunked(columns).forEach { row ->
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                    row.forEach { cell -> cell(Modifier.weight(1f).fillMaxHeight()) }
-                    // The last row keeps the column WIDTH: chips changing size between lines read as two controls.
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                }
+    Layout({ content.forEach { it(Modifier) } }, modifier.fillMaxWidth()) { chips, constraints ->
+        val width = constraints.maxWidth
+        val gap = spacing.roundToPx()
+        // A column goes rather than a word breaking in two ("Personnalis / é"). One endless word
+        // somebody typed does not get to undo the grid: two columns stay.
+        val word = chips.maxOfOrNull { it.minIntrinsicWidth(Constraints.Infinity) } ?: 0
+        val needed = maxOf(minimum, minOf(word, (width - gap) / 2).toDp())
+        val columns = balancedColumns(chips.size, chipColumns(width.toDp(), needed, spacing))
+        // The last row keeps the column WIDTH: chips changing size between lines read as two controls.
+        val cell = ((width - gap * (columns - 1)) / columns).coerceAtLeast(0)
+        val rows = chips.chunked(columns).map { row ->
+            val height = row.maxOf { it.minIntrinsicHeight(cell) }
+            row.map { it.measure(Constraints.fixed(cell, height)) }
+        }
+        layout(width, rows.sumOf { it.first().height } + gap * (rows.size - 1).coerceAtLeast(0)) {
+            var y = 0
+            rows.forEach { row ->
+                row.forEachIndexed { index, chip -> chip.placeRelative(index * (cell + gap), y) }
+                y += row.first().height + gap
             }
         }
     }

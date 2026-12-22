@@ -48,7 +48,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -133,6 +132,7 @@ import run.nuri.getagrip.ui.components.HoldToEndButton
 import run.nuri.getagrip.ui.components.cameraHandOffset
 import run.nuri.getagrip.ui.components.PalmGeometry
 import run.nuri.getagrip.ui.components.PalmHand
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.gauge.calibrationNote
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.GetAGripTheme
@@ -1463,9 +1463,11 @@ private fun setLine(snapshot: RunnerSnapshot): String {
 }
 
 private fun spokenState(snapshot: RunnerSnapshot): String {
-    val grip = snapshot.grip ?: return L10n.tr("Session finished")
     val set = snapshot.setNumber ?: return L10n.tr("Session finished")
     val rep = snapshot.rep ?: return L10n.tr("Session finished")
+    // While it connects the counters stand but no grip is on screen yet.
+    val grip = snapshot.grip
+        ?: return setLine(snapshot) + ", " + L10n.tr("Rep %d of %d", rep.number, rep.count)
     return L10n.tr(
         "Set %d of %d, rep %d of %d, %s hand, %s",
         set,

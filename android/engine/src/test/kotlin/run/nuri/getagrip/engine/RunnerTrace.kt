@@ -370,6 +370,11 @@ object RunnerScenarios {
         restAfterBothHands(),
         restAfterBothHandsRightFirstWithSkips(),
         customExercise(),
+        halfKiloThresholdLetsGo(),
+        lightBandsStopWithoutAPull(),
+        reconnectAtLetGoAsksAgain(),
+        reconnectBetweenRoundsAsksAgain(),
+        skippingPastTheOtherHandIsOneHold(),
     )
 
     /// A rep held cleanly to its target, banked and closed.
@@ -921,6 +926,129 @@ object RunnerScenarios {
         hold(0.9, 0.2)
         show()
         hold(1.2, 2.4)
+    }
+
+    /// At 0.5 kg the release line is half of it: 0.3 kg still counts, 0.2 kg does not, and
+    /// LET GO ends on a gauge that reads exactly zero.
+    private fun halfKiloThresholdLetsGo() = RunnerTrace(
+        "half-kilo-threshold-lets-go",
+        plan(reps = 2, hold = 2, rest = 2, threshold = 0.5),
+    ).apply {
+        start()
+        hold(0.6, 0.6)
+        hold(0.3, 0.4)
+        hold(released, 0.4)
+        hold(0.6, 1.4)
+        show()
+        hold(0.0, 0.2)
+        show()
+        wait(2.2)
+        hold(0.6, 2.4)
+    }
+
+    /// A band from 0 kg, a 0.5 kg line and a 0.5–0.8 kg band: drift never starts one, and
+    /// coming off stops all three.
+    private fun lightBandsStopWithoutAPull() = RunnerTrace(
+        "light-bands-stop-without-a-pull",
+        plan(sets = 3, hold = 2, setBreak = 2).let { p ->
+            p.copy(sets = p.sets.zip(listOf(0.0 to 10.0, 0.5 to 0.5, 0.5 to 0.8)) { set, (lo, hi) ->
+                set.copy(targetLoKg = lo, targetHiKg = hi)
+            })
+        },
+    ).apply {
+        start()
+        for (kg in listOf(5.0, 0.5, 0.6)) {
+            hold(released, 0.6)
+            hold(kg, 1.0)
+            hold(released, 0.4)
+            hold(kg, 1.4)
+            letGo()
+            wait(2.2)
+        }
+    }
+
+    /// The link goes at LET GO with nothing to count down. The other hand's pull arms, but the
+    /// load that comes back with the link is LET GO again until it has been seen to end.
+    private fun reconnectAtLetGoAsksAgain() = RunnerTrace(
+        "reconnect-at-let-go-asks-again",
+        plan(reps = 2, hold = 2, rest = 0, mode = HandMode.alternateEachRep),
+    ).apply {
+        start()
+        hold(pulling, 2.4)
+        send(RunnerEvent.ConnectionLost)
+        show()
+        wait(1.0)
+        send(RunnerEvent.ConnectionRestored)
+        send(RunnerEvent.StreamRestarted)
+        hold(pulling, 1.0)
+        show()
+        letGo()
+        show()
+        hold(pulling, 2.4)
+        // Paused first, and resumed before the link is back.
+        send(RunnerEvent.Pause)
+        send(RunnerEvent.ConnectionLost)
+        send(RunnerEvent.Resume)
+        send(RunnerEvent.ConnectionRestored)
+        hold(pulling, 0.6)
+        show()
+        letGo()
+        // Skipped with nothing to see it: the same hand may hold on, the other may not.
+        hold(pulling, 1.0)
+        send(RunnerEvent.ConnectionLost)
+        send(RunnerEvent.SkipRep)
+        send(RunnerEvent.ConnectionRestored)
+        hold(pulling, 0.6)
+        show()
+        // Let go while the link was down: the first reading says so.
+        send(RunnerEvent.ConnectionLost)
+        send(RunnerEvent.ConnectionRestored)
+        letGo()
+        hold(pulling, 2.4)
+    }
+
+    /// The same between rounds, where each hand's rest starts when it is seen to let go.
+    private fun reconnectBetweenRoundsAsksAgain() = RunnerTrace(
+        "reconnect-between-rounds-asks-again",
+        plan(reps = 2, hold = 2, rest = 0, mode = HandMode.alternateRounds),
+    ).apply {
+        start()
+        hold(pulling, 2.4)
+        send(RunnerEvent.ConnectionLost)
+        show()
+        send(RunnerEvent.ConnectionRestored)
+        hold(pulling, 0.6)
+        show()
+        letGo()
+        show()
+        hold(pulling, 2.4)
+    }
+
+    /// The other hand's pull is skipped before anybody saw this one let go: without a link, then
+    /// behind a pause. This hand is next again, and holds on.
+    private fun skippingPastTheOtherHandIsOneHold() = RunnerTrace(
+        "skipping-past-the-other-hand-is-one-hold",
+        plan(reps = 3, hold = 2, rest = 0, mode = HandMode.alternateEachRep),
+    ).apply {
+        start()
+        hold(pulling, 2.4)
+        send(RunnerEvent.ConnectionLost)
+        send(RunnerEvent.SkipRep)
+        show()
+        send(RunnerEvent.ConnectionRestored)
+        hold(pulling, 2.4)
+        show()
+        send(RunnerEvent.Pause)
+        send(RunnerEvent.ConnectionLost)
+        send(RunnerEvent.ConnectionRestored)
+        hold(pulling, 0.4)
+        send(RunnerEvent.Resume)
+        send(RunnerEvent.SkipRep)
+        show()
+        hold(pulling, 2.4)
+        show()
+        letGo()
+        hold(pulling, 2.4)
     }
 
     /// 12 s with a 4 s lead-in is one countdown of 12, paused in either half; then a lead-in

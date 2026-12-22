@@ -330,7 +330,7 @@ private fun HistoryRoot(
                 item("trends") {
                     // One trend card per routine with measured pulls. It owns the grip selection and
                     // builds its model off the main thread, so a chip tap recomposes that block alone.
-                    TrendDeck(logs, routineNames, feed::reps)
+                    TrendDeck(feed, routineNames)
                 }
                 item("lifetime") {
                     // Between the trends and the log (Nuri, 2026-09-20): how often, then where it is
