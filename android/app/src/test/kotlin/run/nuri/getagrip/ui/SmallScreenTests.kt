@@ -24,17 +24,23 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import run.nuri.getagrip.FakeClock
+import run.nuri.getagrip.RecordingProgressorClient
+import run.nuri.getagrip.ble.ProgressorConnectionState
 import run.nuri.getagrip.data.GetAGripDatabase
 import run.nuri.getagrip.engine.*
+import run.nuri.getagrip.inertScope
 import run.nuri.getagrip.runner.*
 import run.nuri.getagrip.store.*
 import run.nuri.getagrip.ui.l10n.tr
+import run.nuri.getagrip.ui.maxes.MaxMeasureScreen
 import run.nuri.getagrip.ui.runner.SessionSummaryScreen
 import run.nuri.getagrip.ui.share.RoutineImportSheet
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.LocalGripPalette
 import java.time.Instant
 import java.util.UUID
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /// The narrowest phones, in the longer language, at the largest text: what a screen is for has to
@@ -135,6 +141,39 @@ class SmallScreenTests {
                 assertTrue(first.bottom <= save.top, "$look: $header at $first, the button at $save")
                 compose.picture(activity, "small/2-summary-$look-${if (header.startsWith("S")) "sets" else "peaks"}")
             }
+        }
+    }
+
+    private fun pulledOnce(look: Look, before: (Activity) -> Unit = {}): Activity {
+        val client = RecordingProgressorClient()
+        val fake = FakeClock()
+        val device = DeviceStore(client = client, scope = inertScope(), clock = fake)
+        client.setState(ProgressorConnectionState.Connected)
+        var index = 0
+        fun sample(kg: Double) {
+            index += 1
+            fake.uptime = 10.0 + index / 80.0
+            fake.wall = 1_000.0 + index / 80.0
+            client.emit(ProgressorEvent.Sample(ForceSample(kg, (index * 12_500).toUInt())))
+        }
+        val activity = show(look) {
+            CompositionLocalProvider(LocalDeviceStore provides device) {
+                MaxMeasureScreen(GripSpec(), initialSide = Side.left, onSave = { null }, onClose = {}, savedMax = { null })
+            }
+        }
+        before(activity)
+        compose.runOnIdle { for (kg in listOf(30.0, 34.5, 32.0)) { repeat(4) { sample(kg) }; repeat(90) { sample(0.2) } } }
+        compose.mainClock.advanceTimeBy(50)
+        return activity
+    }
+
+    @Test fun aHandNotMeasuredYetSaysSoInFull() {
+        for (look in looks) pulledOnce(look) { activity ->
+            compose.assertWordsFit("max.measure.left")
+            compose.assertWordsFit("max.measure.right")
+            val hands = listOf("left", "right").map { compose.onNodeWithTag("max.measure.$it").fetchSemanticsNode().size }
+            assertEquals(hands[0], hands[1])
+            compose.picture(activity, "small/3-measure-$look")
         }
     }
 }
