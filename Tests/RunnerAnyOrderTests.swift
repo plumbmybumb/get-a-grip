@@ -38,16 +38,11 @@ final class RunnerAnyOrderTests: XCTestCase {
     /// hand's, not even one from before the link went.
     private struct Edge {
         private var holder: Side?
-        private var hasReading = true
 
         mutating func follow(_ event: RunnerEvent, from was: SessionRunner, to now: SessionRunner, started: Bool,
-                             linkUp: Bool, _ name: String) {
+                             _ name: String) {
             switch event {
-            case .connectionLost: hasReading = false
-            case .resume where was.phase.isPaused && linkUp && !hasReading:
-                holder = nil  // Resuming before the first reading: ready for the next pull.
             case .sample(let sample):
-                hasReading = linkUp
                 guard was.results.count < was.slots.count else { return }
                 let next = was.slots[was.results.count]
                 let line = min(SessionRunner.releaseLine(under: was.plan.thresholdKg),
@@ -97,7 +92,7 @@ final class RunnerAnyOrderTests: XCTestCase {
                     if !timerOnly {
                         edge.follow(session.last, from: before.runner, to: session.runner,
                                     started: session.cues.dropFirst(before.cues.count).contains(.repStarted),
-                                    linkUp: linkUp, "seed \(seed)")
+                                    "seed \(seed)")
                     }
                 }
             }

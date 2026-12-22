@@ -938,7 +938,12 @@ final class TemplateStore {
         let ownSessions = FetchDescriptor<WorkoutLog>(
             predicate: #Predicate<WorkoutLog> { $0.templateID == routineID },
             sortBy: [SortDescriptor(\.startedAt)])
-        guard let sessions = try? context.fetch(ownSessions) else { return false }
+        // iCloud can leave a routine here twice under one id. While the other copy stays, the
+        // sessions are still its own.
+        let id = template.id
+        let copies = FetchDescriptor<SessionTemplate>(predicate: #Predicate { $0.id == id })
+        guard let copyCount = try? context.fetchCount(copies),
+              let sessions = try? (copyCount > 1 ? [] : context.fetch(ownSessions)) else { return false }
         // Captured as RAW columns, blobs included — see `undoDelete()`.
         let restorable = DeletedRoutine(
             id: template.id,

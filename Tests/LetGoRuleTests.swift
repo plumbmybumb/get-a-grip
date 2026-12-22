@@ -279,17 +279,17 @@ final class LetGoRuleTests: XCTestCase {
     }
 
     func testAReconnectBehindAPauseAsksForItToo() {
-        // The link comes back before Resume, and readings with it; or only after Resume.
-        for resumesFirst in [false, true] {
+        // The link comes back before Resume, with a reading or without one; or only after Resume.
+        for (resumesFirst, reads) in [(false, true), (false, false), (true, true)] {
             var session = afterFirstPull(plan())
             session.send(.pause)
             session.send(.connectionLost)
             if resumesFirst { session.send(.resume) }
             session.send(.connectionRestored)
-            session.sample(20)
+            if reads { session.sample(20) }
             if !resumesFirst { session.send(.resume) }
             session.hold(20, for: 1)
-            XCTAssertEqual(session.runner.phase, .releasing(slot: 0), "resumes first: \(resumesFirst)")
+            XCTAssertEqual(session.runner.phase, .releasing(slot: 0), "resumes first: \(resumesFirst), reads: \(reads)")
             session.letGo()
             XCTAssertEqual(session.runner.phase, .armed(slot: 1))
         }

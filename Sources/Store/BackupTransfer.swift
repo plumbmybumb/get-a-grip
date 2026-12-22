@@ -38,7 +38,10 @@ enum BackupTransfer {
     /// away. In the order both apps write.
     private static func rows(in container: ModelContainer) throws -> [BackupRow] {
         let context = ModelContext(container)
-        let routines = try context.fetch(FetchDescriptor<SessionTemplate>()).map(BackupRoutine.init)
+        // Newest first: a file keeps the first of an id, and iCloud can leave a routine here
+        // twice with only one copy edited.
+        let newest = FetchDescriptor<SessionTemplate>(sortBy: [SortDescriptor(\.updatedAt, order: .reverse)])
+        let routines = try context.fetch(newest).map(BackupRoutine.init)
         let workouts = try context.fetch(FetchDescriptor<WorkoutLog>()).map(BackupWorkout.init)
         let maxes = try context.fetch(FetchDescriptor<MaxRecord>()).map(BackupMax.init)
         let tests = try context.fetch(FetchDescriptor<CriticalForceRecord>()).map(BackupCriticalForce.init)

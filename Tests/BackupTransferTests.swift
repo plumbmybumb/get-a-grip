@@ -132,6 +132,20 @@ final class BackupTransferTests: XCTestCase {
         XCTAssertEqual(backup.counts, BackupCounts(maxes: 1))
     }
 
+    /// Two copies of one routine, which iCloud can leave here, and only one of them edited.
+    func testTheNewerCopyOfADoubledRoutineGoesOut() async throws {
+        let profile = try you()
+        var newer = BackupSample.routine
+        newer.name = "Renamed"
+        newer.updatedAt = newer.updatedAt.addingTimeInterval(60)
+        try fill(profile, with: [.routine(BackupSample.routine)])
+        try fill(profile, with: [.routine(newer)])
+        let export = try await BackupTransfer.export(profile.container, header: BackupSample.header, named: "a.jsonl")
+        let reader = try BackupReader(XCTUnwrap(InputStream(url: export.file)), now: .now)
+        guard case .routine(let row)? = try reader.next() else { return XCTFail("no routine") }
+        XCTAssertEqual(row.name, "Renamed")
+    }
+
     // MARK: - In
 
     func testABackupMovesEverythingAndASecondTimeNothing() async throws {

@@ -53,15 +53,10 @@ class RunnerAnyOrderTests {
     /// hand's, not even one from before the link went.
     private class Edge {
         private var holder: Side? = null
-        private var hasReading = true
 
-        fun follow(event: RunnerEvent, was: Before, now: SessionRunner, started: Boolean, linkUp: Boolean, name: String) {
+        fun follow(event: RunnerEvent, was: Before, now: SessionRunner, started: Boolean, name: String) {
             when (event) {
-                RunnerEvent.ConnectionLost -> hasReading = false
-                // Resuming before the first reading: ready for the next pull.
-                RunnerEvent.Resume -> if (was.phase.isPaused && linkUp && !hasReading) holder = null
                 is RunnerEvent.Sample -> {
-                    hasReading = linkUp
                     val next = now.slots.getOrNull(was.results) ?: return
                     val line = minOf(
                         SessionRunner.releaseLine(now.plan.thresholdKg),
@@ -132,7 +127,7 @@ class RunnerAnyOrderTests {
                     check(session, before, skipped = move == 10 || move == 11, linkUp = linkUp, name = "seed $seed")
                     if (!timerOnly) {
                         val started = RunnerCue.RepStarted in session.cues.drop(before.cues)
-                        edge.follow(session.last, before, session.runner, started, linkUp, "seed $seed")
+                        edge.follow(session.last, before, session.runner, started, "seed $seed")
                     }
                 }
             }

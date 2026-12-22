@@ -315,17 +315,17 @@ class LetGoRuleTests {
 
     @Test
     fun aReconnectBehindAPauseAsksForItToo() {
-        // The link comes back before Resume, and readings with it; or only after Resume.
-        for (resumesFirst in listOf(false, true)) {
+        // The link comes back before Resume, with a reading or without one; or only after Resume.
+        for ((resumesFirst, reads) in listOf(false to true, false to false, true to true)) {
             val session = afterFirstPull(plan())
             session.send(RunnerEvent.Pause)
             session.send(RunnerEvent.ConnectionLost)
             if (resumesFirst) session.send(RunnerEvent.Resume)
             session.send(RunnerEvent.ConnectionRestored)
-            session.sample(20.0)
+            if (reads) session.sample(20.0)
             if (!resumesFirst) session.send(RunnerEvent.Resume)
             session.hold(20.0, 1.0)
-            assertEquals(RunnerPhase.Releasing(0), session.runner.phase, "resumes first: $resumesFirst")
+            assertEquals(RunnerPhase.Releasing(0), session.runner.phase, "resumes first: $resumesFirst, reads: $reads")
             session.letGo()
             assertEquals(RunnerPhase.Armed(1), session.runner.phase)
         }
