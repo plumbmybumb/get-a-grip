@@ -666,13 +666,17 @@ extension BuilderDocument {
         return lengths.sorted()
     }
 
+    private var someSetHasTarget: Bool {
+        draft.plan.sets.contains { $0.hasTarget || $0.hasPercentTarget }
+    }
+
     private var routineLoadBlock: some View {
         VStack(alignment: .leading, spacing: 10) {
             // No caps label: the row names itself, and page 1 has to fit one screen.
             MaterialCard(verticalPadding: 4, surface: .flat) {
                 RoutineTargetRow(
                     band: draft.plan.targetPercentBand,
-                    setsVary: draft.plan.sets.contains { $0.hasTarget || $0.hasPercentTarget },
+                    setsVary: someSetHasTarget,
                     basis: draft.plan.targetMaxSeconds,
                     basisOptions: routineBasisOptions,
                     targetBasis: draft.plan.targetBasis,
@@ -870,7 +874,8 @@ extension BuilderDocument {
     @ViewBuilder
     fileprivate var schedulePage: some View {
         everyDayBlock
-        FineTuningSection(access: access, defaults: draft.plan.routineLevel)
+        FineTuningSection(access: access, defaults: draft.plan.routineLevel,
+                          hasTarget: draft.plan.targetPercentBand != nil || someSetHasTarget)
             .equatable()
         if templates.saveError != nil {
             Text("Couldn't save the change. Try again.")
