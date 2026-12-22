@@ -2260,14 +2260,15 @@ final class TemplateStoreTests: XCTestCase {
 final class RoutineSummaryValueTests: XCTestCase {
 
     private func summary(edges: [Int], fingers: [FingerSet]? = nil,
-                         reps: [Int]? = nil) -> RoutineSummary {
+                         reps: [Int]? = nil, exercise: GripSpec? = nil) -> RoutineSummary {
         let sets = fingers ?? Array(repeating: FingerSet.four, count: edges.count)
         let pulls = reps ?? Array(repeating: 1, count: edges.count)
-        let ladder = zip(zip(edges, sets), pulls).enumerated().map { index, pair in
+        var ladder = zip(zip(edges, sets), pulls).enumerated().map { index, pair in
             LadderRung(id: index,
                        grip: GripSpec(edgeMM: pair.0.0, fingers: pair.0.1),
                        repsPerSide: pair.1)
         }
+        if let exercise { ladder.append(LadderRung(id: edges.count, grip: exercise, repsPerSide: 5)) }
         return RoutineSummary(id: UUID(), name: "T", ladder: ladder,
                               setCount: ladder.count, totalReps: ladder.count,
                               sharedEdgeMM: Set(edges).count == 1 ? edges.first : nil,
@@ -2291,6 +2292,13 @@ final class RoutineSummaryValueTests: XCTestCase {
     /// falls back to ascending rather than inventing one.
     func testAFirstEdgeThatIsNeitherExtremeFallsBackToAscending() {
         XCTAssertEqual(summary(edges: [15, 20, 10]).edgeLine, "10–20 mm")
+    }
+
+    /// An exercise is stored on a stand-in edge, which is nobody's business.
+    func testAnExerciseHasNoSayInTheEdgeLine() throws {
+        let flexion = GripSpec(position: try XCTUnwrap(.exercise(named: "Wrist flexion")))
+        XCTAssertEqual(summary(edges: [15, 10], exercise: flexion).edgeLine, "15–10 mm")
+        XCTAssertNil(summary(edges: [], exercise: flexion).edgeLine)
     }
 
     /// The old behaviour this replaces: `sharedEdgeMM` DROPPED the edge from

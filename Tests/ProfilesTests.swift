@@ -31,7 +31,7 @@ final class ProfilesTests: XCTestCase {
         reminders = ReminderRecorder()
         let home = root.appending(path: "yours")
         own = Profile.own(container: try ProfileStorage.openExtra(in: home), storageMode: .localOnly,
-                          clock: clock, settings: settings, personal: PersonalSettings(defaults: defaults),
+                          iCloud: ICloudArrival(defaults: defaults), clock: clock, settings: settings, personal: PersonalSettings(defaults: defaults),
                           reminders: reminders.planner,
                           unsavedSessions: UnsavedSessionDraftStore(directory: home.appending(path: "unsaved")))
     }

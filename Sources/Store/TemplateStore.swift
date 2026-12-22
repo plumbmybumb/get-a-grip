@@ -288,6 +288,17 @@ final class TemplateStore {
         syncDerived(refoldingMaxes: maxRecordsMovedSinceFold())
     }
 
+    /// A backup was stored by another context. What was just deleted may be back with it, and
+    /// an Undo still on offer would put in a second copy.
+    func readImported() {
+        undoExpiry?.cancel()
+        sessionUndoExpiry?.cancel()
+        lastDeleted = nil
+        lastDeletedSession = nil
+        dismissCriticalForceUndo()
+        syncDerived()
+    }
+
     private func maxRecordsMovedSinceFold() -> Bool {
         // No fold yet, or a read that failed: refold, which is always correct.
         guard let folded = foldedMaxIDs, let foldedTests = foldedCriticalForceIDs,
