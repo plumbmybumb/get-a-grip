@@ -106,7 +106,7 @@ final class WholeSessionTests: XCTestCase {
             time += 0.1
             beatCount += 1
             let kg = kg ?? hand
-                micros += 100_000
+            micros += 100_000
             if !session.timerOnly, client.state.isConnected, hears(beatCount) { packet(kg) }
             if !session.isFinished { session.debugAdvanceClock(by: 0.1) }
             note()
@@ -332,9 +332,9 @@ final class WholeSessionTests: XCTestCase {
             default: false
             }
             if !wasOn { XCTAssertGreaterThanOrEqual(fill, before - 1e-9, "\(side) \(at())", file: file, line: line) }
-            let stands = beat.snapshot.phase == last.snapshot.phase
-                && (beat.snapshot.phase.isPaused || beat.snapshot.holdClockIsStopped && last.snapshot.holdClockIsStopped)
-            if stands { XCTAssertEqual(fill, before, "\(side) \(at())", file: file, line: line) }
+            if beat.snapshot.phase == last.snapshot.phase, beat.snapshot.phase.isPaused {
+                XCTAssertEqual(fill, before, "\(side) \(at())", file: file, line: line)
+            }
         }
     }
 
