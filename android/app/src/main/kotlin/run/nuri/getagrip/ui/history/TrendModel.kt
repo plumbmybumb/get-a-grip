@@ -29,7 +29,7 @@ data class TrendModel(
     /// One session on one grip's lines: `avgKg` is the time-weighted mean (the "Average
     /// load" chart), `topKg` what the session held for its hardest 5 % of time on this grip
     /// (`TrainingLoad.topLoadKg`, the "Hardest 5 % of time" chart beside it — warm-up pulls
-    /// drag the mean down; Gleb, 2026-10-31).
+    /// drag the mean down; support mail, 2026-10-31).
     data class Point(val id: UUID, val date: Instant, val avgKg: Double, val topKg: Double)
 
     /// One card: one routine's grips, most-trained first, and each grip's series.

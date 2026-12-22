@@ -139,7 +139,7 @@ private class ByIdentity<T : Any>(val value: T) {
 /// the session mean is what the fingers absorbed.
 ///
 /// A SECOND chart sits under it: what each session held for its hardest 5 % of time on that
-/// grip (`TrainingLoad.topLoadKg`, Gleb, 2026-10-31) — warm-up pulls at 60–70 % drag the mean
+/// grip (`TrainingLoad.topLoadKg`, support mail, 2026-10-31) — warm-up pulls at 60–70 % drag the mean
 /// down, and this line ignores them unasked. In addition to the average, never instead
 /// (Nuri): each chart is labelled over itself so the two cannot be confused, and both share
 /// the session x-axis.

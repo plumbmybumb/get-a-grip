@@ -106,7 +106,7 @@ class TrendModelTests {
         assertEquals(listOf(rows[1].id, rows[0].id), series.map { it.id })
     }
 
-    /// Gleb's report (2026-10-31): warm-up pulls at 60–70 % before the hard sets drag the
+    /// A support mail (2026-10-31): warm-up pulls at 60–70 % before the hard sets drag the
     /// session mean down, so a second line plots the hardest 5 % of held time on that grip —
     /// per grip, so another grip's heavier pulls in the same session never lend it theirs.
     @Test fun warmUpsDoNotDragThePointAndGripsDoNotLendEachOtherLoad() {

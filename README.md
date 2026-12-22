@@ -11,7 +11,7 @@ set: edge depth, fingers, and position. There is no grip library to maintain.
 - Benchmarks per grip: max tests and the 4-minute critical force test.
 - Workout history, per-grip trends, reminders, and CSV analysis exports.
 - Cross-platform routine sharing with QR codes and links.
-- Demo gauge and timer-only training without hardware.
+- Timer-only training without hardware.
 - English and French; native accessibility, sound, and reduced-motion support.
 
 The complete app source, original bundled assets, test fixtures, and build scripts
@@ -106,7 +106,7 @@ never repeated for that unit. It is the only network request the apps make to a
 server other than Apple's; no other gauge involves one.
 
 Android stores training locally. iOS supports local storage and private CloudKit
-sync. Apple frameworks, iOS, and CloudKit are proprietary platform dependencies;
+sync, for the owner's profile only: profiles added for other people stay on the device. Apple frameworks, iOS, and CloudKit are proprietary platform dependencies;
 this repository opens the app source, not those platform services. There is no
 Get a Grip account or app-operated training backend.
 

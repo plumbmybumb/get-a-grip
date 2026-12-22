@@ -133,7 +133,7 @@ struct HistoryView: View {
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { exportButton }
             }
-            // A PUSH inside History's own stack (support request, Gleb, 1.4.0: "I can't
+            // A PUSH inside History's own stack (support request, 1.4.0: "I can't
             // open each one to see the insights"). The back button says where it goes,
             // and the tab bar stays, as for any drill-down in a tab.
             .navigationDestination(item: $openedSession) { session in

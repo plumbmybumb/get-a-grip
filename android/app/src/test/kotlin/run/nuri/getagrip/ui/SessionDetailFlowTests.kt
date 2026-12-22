@@ -41,7 +41,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/// A past workout opens from History (support request, Gleb, 1.4.0: "I can't open each one
+/// A past workout opens from History (support request, 1.4.0: "I can't open each one
 /// to see the insights"): the frozen log read back, Delete through the store's Undo, and the
 /// one recovered link — which maxes the session saved — claimed only on frozen facts.
 @RunWith(RobolectricTestRunner::class)

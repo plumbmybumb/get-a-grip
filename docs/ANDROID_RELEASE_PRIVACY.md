@@ -1,7 +1,9 @@
 # Android privacy and release declarations
 
 Reviewed September 5, 2026 for `run.nuri.getagrip`; updated September 18, 2026 for the
-Frez Dyno calibration lookup (the app's first and only network request). This is a
+Frez Dyno calibration lookup (the app's first and only network request) and December 22,
+2026 for profiles, the backup file and the policy revision of that date. None of the three
+sends anything to the developer, so the prepared console answers stand. This is a
 release handoff, not a claim that Google has reviewed or approved the app. Re-audit when changing
 SDKs, permissions, backups, support handling or sharing.
 
@@ -34,7 +36,7 @@ is needed simply to open the documents. Source lives in the existing
 | Support | `SupportMail.kt` opens an editable external email draft. Includes app/OS version, phone model, gauge and locale. Diagnostics are offered separately before inclusion. Nothing is sent until the user sends their email. |
 | Developer-held data | Sent support messages, sender address, delivery metadata and chosen attachments. Provider processes email. Temporary in-app diagnostics are not automatically uploaded. |
 | Website | External browser visits reach Vercel. Support/legal page source adds no analytics or advertising script. Ordinary host requests are separate from the training database. |
-| Deletion | In-app record deletion; Android Clear storage/uninstall for local data. Users manage system backups and exported copies separately. Support data deletion by email. No app account exists to delete. |
+| Deletion | In-app record deletion, and deleting an added profile with everything in it; Android Clear storage/uninstall for local data. Users manage system backups and exported copies separately. Support data deletion by email. No app account exists to delete. |
 
 ## Play Console entries still to submit
 

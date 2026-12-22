@@ -128,7 +128,7 @@ import run.nuri.getagrip.ui.theme.Metrics
 /// Between the calendar and the odometer sits the per-routine TREND deck (`TrendDeck`): is
 /// the load going anywhere, grip by grip.
 ///
-/// **A session row OPENS that workout** (support request, Gleb, 1.4.0: "I can't open each one
+/// **A session row OPENS that workout** (support request, 1.4.0: "I can't open each one
 /// to see the insights"). TRANSLATION NOTE: iOS pushes onto History's `NavigationStack`; here
 /// a NavHost scoped to this tab, as Settings does, so predictive back pops it and the tab bar
 /// stays. The Undo snackbar and the export sheet live ABOVE the NavHost, so a Delete from the

@@ -35,7 +35,7 @@ struct TrendModel: Equatable, Sendable {
         let avgKg: Double
         /// What the session held for its hardest 5 % of time on this grip
         /// (`TrainingLoad.topLoadKg`) — the "Hardest 5 % of time" chart beside it, because
-        /// warm-up pulls drag the mean down (Gleb, 2026-10-31).
+        /// warm-up pulls drag the mean down (support mail, 2026-10-31).
         let topKg: Double
     }
 

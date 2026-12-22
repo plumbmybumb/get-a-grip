@@ -3,7 +3,7 @@
 
 import XCTest
 
-/// A past workout opens from History (support request, Gleb, 1.4.0: "I can't open each one
+/// A past workout opens from History (support request, 1.4.0: "I can't open each one
 /// to see the insights"), and the live summary it borrows its pieces from still looks the
 /// way it did.
 ///

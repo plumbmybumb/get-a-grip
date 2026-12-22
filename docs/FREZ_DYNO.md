@@ -84,7 +84,7 @@ tracking). `docs/ANDROID_RELEASE_PRIVACY.md` carries the Android side.
 
 Still outside this repository: the published copies at nuri.run/getagrip/privacy and
 /terms (and their French pages) must be regenerated from
-`Legal/current/agreement-2026-09-18.json`, because the website's version has to be
+the file in `Legal/current/`, because the website's version has to be
 identical to the bundled one.
 
 ## Store submissions
@@ -111,4 +111,4 @@ transit, not ephemeral on the third party's side, deletion requests go to Frez. 
 existing draft stands; see `ANDROID_RELEASE_PRIVACY.md`.
 
 **Both stores.** Point the privacy-policy field at the regenerated web pages after
-they carry the 2026-09-18 text.
+they carry the bundled text.
