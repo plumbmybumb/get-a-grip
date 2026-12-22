@@ -120,7 +120,7 @@ struct AppRootView: View {
     }
 }
 
-private extension UIViewController {
+extension UIViewController {
     /// Itself or anything inside it: a presentation usually climbs to the root, but one made
     /// in its own context stays where it was asked for.
     var isPresentingAnything: Bool {

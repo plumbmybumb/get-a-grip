@@ -39,8 +39,7 @@ private struct UnsavedSessionRecovery: ViewModifier {
                 // later by this process belongs to a summary that is still open.
                 guard !didLoad else { return }
                 didLoad = true
-                guard Self.recoveryAllowed else { return }
-                queue = store.all().filter { !LiveSessionDrafts.ids.contains($0.id) }
+                queue = store.offered
                 isPresented = !queue.isEmpty
             }
             .alert(queue.first.map(Self.title) ?? "",
@@ -90,6 +89,15 @@ private struct UnsavedSessionRecovery: ViewModifier {
 
     private static func message(_ draft: UnsavedSessionDraft) -> String {
         String(localized: "\(draft.templateName) · \(draft.completedCount) of \(draft.reps.count) pulls. The app closed before it was saved.")
+    }
+}
+
+extension UnsavedSessionDraftStore {
+    /// What a launch offers back: every draft but those of a session still on screen.
+    @MainActor
+    var offered: [UnsavedSessionDraft] {
+        guard Self.recoveryAllowed else { return [] }
+        return all().filter { !LiveSessionDrafts.ids.contains($0.id) }
     }
 
     /// Never over a seeded or previewed world: those are fixtures, and a draft left by an
