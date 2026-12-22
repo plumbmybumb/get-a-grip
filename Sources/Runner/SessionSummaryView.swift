@@ -48,8 +48,10 @@ struct SessionSummaryView: View {
                     SessionSummaryHeader(caption: template.name,
                                          title: didAnyWork ? String(localized: "Session done")
                                                            : String(localized: "Session ended"))
-                    SessionSummaryStats(completed: completed.count, planned: reps.count,
-                                        heldSeconds: heldSeconds, peakKg: peakKg)
+                    // Planned is the PLAN's, as the log saves it: a session stopped at pull
+                    // 10 of 36 did 9 of 36, and `reps` ends where it stopped.
+                    SessionSummaryStats(completed: completed.count, planned: PlanMath.totalReps(plan),
+                                        heldSeconds: heldSeconds, peakKg: peakKg > 0 ? peakKg : nil)
                     if didAnyWork { newMaxCard }
                     if didAnyWork { gradeCard }
                     SessionSetBreakdown(reps: reps, expanded: $showsSets)
@@ -229,8 +231,8 @@ struct SessionSummaryHeader: View {
 /// accessibility sizes a third of the row cannot hold a word, so the cards stack,
 /// each full width with its unit inline after the value.
 ///
-/// `peakKg` nil is a session nothing measured (History's timer-only sessions): the card
-/// says "—", never "0.0 kg", which would state a measurement nobody took.
+/// `peakKg` nil is a session nothing measured (no gauge): the card says "—", never
+/// "0.0 kg", which would state a measurement nobody took.
 struct SessionSummaryStats: View {
     var completed: Int
     var planned: Int
