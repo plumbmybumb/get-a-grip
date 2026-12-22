@@ -22,6 +22,7 @@ import run.nuri.getagrip.data.lifetime
 import run.nuri.getagrip.engine.DayStamp
 import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.RepSummary
+import run.nuri.getagrip.ui.history.TrendModel
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -114,6 +115,24 @@ class HistoryFeed(
 
     private var ledgerMemo: LedgerMemo? = null
 
+    /// The trend deck's last FINISHED model, kept with the list and names it was built from, so
+    /// coming back to History builds nothing. Null for any other history.
+    fun trends(logs: List<WorkoutLogEntity>, routineNames: Map<UUID, String>): TrendModel? =
+        trendMemo?.takeIf { it.logs === logs && it.routineNames == routineNames }?.model
+
+    /// Only for a build that ran to its end: a cancelled one returns an empty model.
+    fun keepTrends(logs: List<WorkoutLogEntity>, routineNames: Map<UUID, String>, model: TrendModel) {
+        if (logs === this.logs) trendMemo = TrendMemo(logs, routineNames, model)
+    }
+
+    private class TrendMemo(
+        val logs: List<WorkoutLogEntity>,
+        val routineNames: Map<UUID, String>,
+        val model: TrendModel,
+    )
+
+    private var trendMemo: TrendMemo? = null
+
     private var refreshJob: Job? = null
     private var refreshGeneration = 0L
 
@@ -166,6 +185,7 @@ class HistoryFeed(
             maxGroups = folded.maxGroups
             leadingGrips = folded.leadingGrips
             folded.ledger?.let { ledgerMemo = it }
+            trendMemo = null
             loadedRevision = readAt
             hasLoaded = true
         }
