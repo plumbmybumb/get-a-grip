@@ -965,7 +965,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.TimerDial(
             LiveTimerRing(session, snapshot, strokeDp, tint, palette)
             Column(
                 // A share of a ring that can be small, so the last line stays inside its curve.
-                if (bothHands) Modifier.padding(top = if (short) 14.dp else 0.dp).fillMaxWidth(0.62f) else Modifier.padding(horizontal = 24.dp),
+                if (bothHands) Modifier.padding(top = if (short) 14.dp else 0.dp).fillMaxWidth(0.62f)
+                else Modifier.padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // In every phase, REST included: the counters row that used to carry the rest word
