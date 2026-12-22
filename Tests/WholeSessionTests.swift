@@ -71,7 +71,7 @@ final class WholeSessionTests: XCTestCase {
         let kind: GaugeKind
 
         init(_ plan: SessionPlan, kind: GaugeKind = .progressor, timerOnly: Bool = false,
-             maxes: MaxTable = MaxTable(), linked: Bool = true) {
+             maxes: MaxTable = MaxTable(), criticalForces: CriticalForceTable = CriticalForceTable()) {
             var draft = RoutineDraft.blank(named: "Whole session")
             draft.plan = plan
             draft.plan.name = "Whole session"
@@ -80,9 +80,9 @@ final class WholeSessionTests: XCTestCase {
             self.kind = kind
             client = RecordingProgressorClient(kind: kind)
             device = DeviceStore(client: client)
-            if linked { client.setState(.connected) }
-            session = RunnerSession(template: template, device: device, maxes: maxes, timerOnly: timerOnly,
-                                    liveActivity: activity, cues: cues, draftStore: nil,
+            client.setState(.connected)
+            session = RunnerSession(template: template, device: device, maxes: maxes, criticalForces: criticalForces,
+                                    timerOnly: timerOnly, liveActivity: activity, cues: cues, draftStore: nil,
                                     activityStartDelay: nil, finishCueTail: nil)
             session.begin()
             note()
@@ -106,7 +106,7 @@ final class WholeSessionTests: XCTestCase {
             time += 0.1
             beatCount += 1
             let kg = kg ?? hand
-                micros += 100_000
+            micros += 100_000
             if !session.timerOnly, client.state.isConnected, hears(beatCount) { packet(kg) }
             if !session.isFinished { session.debugAdvanceClock(by: 0.1) }
             note()
@@ -389,9 +389,7 @@ final class WholeSessionTests: XCTestCase {
         let measured = !climber.session.timerOnly
         let world = try World()
         let session = climber.session
-        let log = try XCTUnwrap(world.store.recordSession(
-            plan: session.plan, template: climber.template, reps: reps, startedAt: session.startedAt,
-            finishedAt: try XCTUnwrap(session.finishedAt), rpe: nil))
+        let log = try world.save(climber)
         XCTAssertEqual(log.finishedAt.timeIntervalSince(log.startedAt), climber.time, accuracy: 0.6, file: file, line: line)
 
         let held = reps.reduce(0) { $0 + $1.heldSeconds }
@@ -447,6 +445,14 @@ final class WholeSessionTests: XCTestCase {
             container = try ModelContainer(for: TestFixtures.schema, configurations: [
                 ModelConfiguration(schema: TestFixtures.schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)])
             store = TemplateStore(context: container.mainContext, clock: DayClock(), settings: SettingsStore())
+        }
+
+        /// The way the finish screen saves it.
+        func save(_ climber: Climber) throws -> WorkoutLog {
+            let session = climber.session
+            return try XCTUnwrap(store.recordSession(
+                plan: session.plan, template: climber.template, reps: session.runner.results,
+                startedAt: session.startedAt, finishedAt: try XCTUnwrap(session.finishedAt), rpe: nil))
         }
 
         func csv(_ log: WorkoutLog, _ detail: AnalysisExport.CSVDetail) throws -> [[String: String]] {
@@ -570,6 +576,20 @@ final class WholeSessionTests: XCTestCase {
                 (1...6).flatMap { ["\(set) \($0)/6 left", "\(set) \($0)/6 right"] } })
             XCTAssertEqual(PlanMath.totalSeconds(climber.plan), 5 + 250 + 60 + 250)
             if timerOnly { XCTAssertEqual(climber.time, 565, accuracy: 0.6) }
+
+            // The file's own clock: what was asked between two pulls, and what went by.
+            let world = try World()
+            let rows = try world.csv(world.save(climber), .pulls).filter { $0["record"] == "pull" }
+            XCTAssertEqual(rows.map { $0["planned_rest_s"] },
+                           [60, 0].flatMap { last in Array(repeating: [5, 20], count: 6).flatMap { $0 }.dropLast() + [last] }.map(String.init))
+            XCTAssertEqual(rows.map { $0["planned_lead_in_s"] }, (0..<24).map { $0 % 12 == 0 ? "5" : "0" })
+            for (index, row) in rows.enumerated() {
+                XCTAssertEqual(Double(row["started_elapsed_s"] ?? "") ?? -1, pulls[index].start, accuracy: 1, "\(index)")
+                XCTAssertEqual(Double(row["ended_elapsed_s"] ?? "") ?? -1, pulls[index].end, accuracy: 1, "\(index)")
+                guard index > 0 else { continue }
+                XCTAssertEqual(Double(row["gap_before_s"] ?? "") ?? -1, index == 12 ? 60 : index % 2 == 1 ? 5 : 20,
+                               accuracy: slack + 0.1, "before pull \(index + 1)")
+            }
 
             // One countdown over the whole break: 60 to 0, and a bar that never jumps.
             let pause = climber.beats.filter { $0.time > pulls[11].end - 0.01 && $0.time < pulls[12].start - 0.15 }
@@ -874,6 +894,72 @@ final class WholeSessionTests: XCTestCase {
         }
     }
 
+    /// Hands that are not equally strong, a share of whatever is on file for each: the hand's own
+    /// number, else the shared one, else nothing. A hand held to the other's lane would never finish.
+    func testEachHandIsHeldToAShareOfItsOwnNumberFromTheScreenToTheFile() async throws {
+        let shared = GripSpec(edgeMM: 15, fingers: .frontTwo), leftOnly = GripSpec(fingers: .frontTwo, position: .pinch)
+        let endurance = GripSpec(edgeMM: 10)
+        for mode in HandMode.allCases {
+            let world = try World(), store = world.store
+            XCTAssertTrue(store.recordMaxes([
+                .init(grip: GripSpec(), side: .left, kg: 60, source: .measured),
+                .init(grip: GripSpec(), side: .right, kg: 41, source: .measured),
+                .init(grip: shared, side: .both, kg: 70, source: .measured),
+                .init(grip: leftOnly, side: .left, kg: 30, source: .measured),
+                .init(grip: endurance, side: .left, kg: 90, source: .measured)]))
+            for (side, kg) in [(Side.left, 24.0), (.right, 16)] {
+                let result = CriticalForceResult(protocolUsed: .standard, criticalForceKg: kg, wPrimeKgS: 100, peakKg: 50,
+                                                 endForceKg: nil, reps: [], criticalForceReps: 19...24)
+                XCTAssertNotNil(store.recordCriticalForce(result, trace: Data(), grip: endurance, side: side, bodyMassKg: nil))
+            }
+            var plan = routine(mode, perSide: 2)
+            (plan.targetLoPercent, plan.targetHiPercent) = (0.20, 0.25)
+            plan.sets = [SetPlan(grip: GripSpec(), repsPerSide: 2), SetPlan(grip: shared, repsPerSide: 1),
+                         SetPlan(grip: leftOnly, repsPerSide: 1),
+                         SetPlan(grip: endurance, repsPerSide: 1, targetLoPercent: 0.75, targetHiPercent: 0.80,
+                                 targetBasisRaw: TargetBasis.criticalForce.rawValue)]
+            // By hand, to the half kilo: set, then the lane and the number it is a share of.
+            func asked(_ set: Int, _ side: Side) -> (lane: ClosedRange<Double>, of: Double, from: String)? {
+                switch (set, side) {
+                case (1, .left): (12...15, 60, "hand_specific")
+                case (1, .right): (8...10.5, 41, "hand_specific")      // 8.2 and 10.25
+                case (2, .both): (14...17.5, 70, "both_hands")
+                case (2, _): (14...17.5, 70, "both_hands_fallback")
+                case (3, .left): (6...7.5, 30, "hand_specific")
+                case (4, .left): (18...19, 24, "hand_specific")        // 19.2
+                case (4, .right): (12...13, 16, "hand_specific")       // 12.8
+                default: nil
+                }
+            }
+            let climber = Climber(plan, maxes: store.maxTable, criticalForces: store.currentCriticalForces)
+            climber.load = { shown in
+                asked(shown.setNumber ?? 0, shown.side ?? .both).map { ($0.lane.lowerBound + $0.lane.upperBound) / 2 } ?? 20
+            }
+            climber.run()
+            XCTAssertTrue(climber.session.isFinished, "\(mode)")
+            await checkEveryBeat(climber)
+            for beat in climber.beats where !beat.snapshot.isFinished {
+                XCTAssertEqual(beat.snapshot.targetBand, asked(beat.snapshot.setNumber ?? 0, beat.snapshot.side ?? .both)?.lane,
+                               "\(mode) at \(beat.time)")
+            }
+            let rows = try world.csv(world.save(climber), .pulls).filter { $0["record"] == "pull" }
+            XCTAssertEqual(rows.count, Self.asked(plan).count)
+            for (rep, row) in zip(climber.session.runner.results, rows) {
+                let want = asked(rep.setIndex + 1, rep.side), at = "\(mode), set \(rep.setIndex + 1), \(rep.side)"
+                XCTAssertEqual(rep.outcome, .completed, at)
+                XCTAssertEqual(rep.targetBand, want?.lane, at)
+                func text(_ kg: Double?) -> String { kg.map { String(format: "%.1f", $0) } ?? "" }
+                XCTAssertEqual([row["target_low_kg"], row["target_high_kg"]], [text(want?.lane.lowerBound), text(want?.lane.upperBound)], at)
+                let endured = rep.setIndex == 3
+                XCTAssertEqual(row["target_basis"], endured ? "critical_force" : "max", at)
+                XCTAssertEqual([row["max_at_start_kg"], row["cf_at_start_kg"]],
+                               endured ? ["", text(want?.of)] : [text(want?.of), ""], at)
+                XCTAssertEqual(row[endured ? "cf_reference" : "max_reference"],
+                               want?.from ?? (endured ? "no_recorded_cf_at_start" : "no_recorded_max_at_start"), at)
+            }
+        }
+    }
+
     /// No rest at all between the hands: LET GO comes up, and the other hand starts from nothing.
     func testWithNoRestTheOtherHandStartsFromNothing() async throws {
         for mode in [HandMode.alternateEachRep, .alternateRounds] {
@@ -929,9 +1015,7 @@ final class WholeSessionTests: XCTestCase {
             XCTAssertEqual(reps.filter { $0.outcome == .completed }.count, 9)
             try checkSaved(climber)
             let world = try World()
-            let log = try XCTUnwrap(world.store.recordSession(
-                plan: climber.session.plan, template: climber.template, reps: reps, startedAt: climber.session.startedAt,
-                finishedAt: try XCTUnwrap(climber.session.finishedAt), rpe: nil))
+            let log = try world.save(climber)
             let detail = SessionDetailContent(log: log, name: "", reps: log.reps, records: [])
             XCTAssertEqual("\(detail.completedReps) of \(detail.plannedReps)", "9 of 36")
             XCTAssertEqual(detail.measured, !timerOnly)

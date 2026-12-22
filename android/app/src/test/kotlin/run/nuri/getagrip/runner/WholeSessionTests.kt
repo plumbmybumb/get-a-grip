@@ -8,10 +8,16 @@ import run.nuri.getagrip.RecordingProgressorClient
 import run.nuri.getagrip.ble.PacketBoundary
 import run.nuri.getagrip.ble.ProgressorConnectionState
 import run.nuri.getagrip.ble.StreamStartCause
+import run.nuri.getagrip.data.CriticalForceRecordEntity
+import run.nuri.getagrip.data.MaxRecordEntity
 import run.nuri.getagrip.data.SessionTemplateEntity
 import run.nuri.getagrip.data.WorkoutLogEntity
+import run.nuri.getagrip.data.criticalForceTable
 import run.nuri.getagrip.engine.AnalysisExport
 import run.nuri.getagrip.engine.BackgroundPausePolicy
+import run.nuri.getagrip.engine.CriticalForceProtocol
+import run.nuri.getagrip.engine.CriticalForceResult
+import run.nuri.getagrip.engine.CriticalForceTable
 import run.nuri.getagrip.engine.DayStamp
 import run.nuri.getagrip.engine.FingerSet
 import run.nuri.getagrip.engine.ForceSample
@@ -19,6 +25,8 @@ import run.nuri.getagrip.engine.GaugeKind
 import run.nuri.getagrip.engine.GripPosition
 import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.HandMode
+import run.nuri.getagrip.engine.MaxSource
+import run.nuri.getagrip.engine.MaxTable
 import run.nuri.getagrip.engine.PlanMath
 import run.nuri.getagrip.engine.ProgressorEvent
 import run.nuri.getagrip.engine.RepInSet
@@ -34,6 +42,7 @@ import run.nuri.getagrip.engine.SessionRunner
 import run.nuri.getagrip.engine.SetPlan
 import run.nuri.getagrip.engine.Side
 import run.nuri.getagrip.engine.TargetBandGate
+import run.nuri.getagrip.engine.TargetBasis
 import run.nuri.getagrip.engine.TrainingLoad
 import run.nuri.getagrip.inertScope
 import run.nuri.getagrip.store.AnalysisExportAssembler
@@ -72,6 +81,7 @@ class WholeSessionTests {
 
     private class Climber(
         val plan: SessionPlan, val kind: GaugeKind = GaugeKind.progressor, val timerOnly: Boolean = false,
+        maxes: MaxTable = MaxTable(), criticalForces: CriticalForceTable = CriticalForceTable(),
     ) {
         val clock = FakeClock()
         val client = RecordingProgressorClient(kind)
@@ -111,7 +121,8 @@ class WholeSessionTests {
         }
 
         val session = RunnerSession(
-            plan = plan, routineName = "Whole session", device = device, timerOnly = timerOnly,
+            plan = plan, routineName = "Whole session", device = device, maxes = maxes,
+            criticalForces = criticalForces, timerOnly = timerOnly,
             scope = inertScope(), clock = clock, activity = publisher,
             cues = CueSink { cue -> cues += time to cue },
         )
@@ -378,8 +389,9 @@ class WholeSessionTests {
             outcome.startedAt, outcome.finishedAt, DayStamp.today())
     }
 
-    private fun csv(log: WorkoutLogEntity, detail: AnalysisExport.CSVDetail): List<Map<String, String>> {
-        val input = AnalysisExportAssembler.input(listOf(log), emptyList(), reps = { it.reps },
+    private fun csv(log: WorkoutLogEntity, detail: AnalysisExport.CSVDetail, maxes: List<MaxRecordEntity> = emptyList(),
+                    tests: List<CriticalForceRecordEntity> = emptyList()): List<Map<String, String>> {
+        val input = AnalysisExportAssembler.input(listOf(log), maxes, tests, criticalForceLookupOnly = true, reps = { it.reps },
             displayName = { it.templateName }, today = DayStamp.today())
         val lines = AnalysisExport.csv(input, AnalysisExport.CSVScope.workout, detail).text.split("\r\n").filter { it.isNotEmpty() }
         val headers = lines[0].split(",")
@@ -522,6 +534,18 @@ class WholeSessionTests {
             assertEquals((1..2).flatMap { set -> (1..6).flatMap { listOf("$set $it/6 left", "$set $it/6 right") } }, seen)
             assertEquals(5 + 250 + 60 + 250, PlanMath.totalSeconds(climber.plan))
             if (timerOnly) close(565.0, climber.time, 5.0, "the session")
+
+            // The file's own clock: what was asked between two pulls, and what went by.
+            val rows = csv(log(climber), AnalysisExport.CSVDetail.pulls).filter { it["record"] == "pull" }
+            assertEquals(listOf(60, 0).flatMap { last -> List(6) { listOf(5, 20) }.flatten().dropLast(1) + last }.map { "$it" },
+                rows.map { it["planned_rest_s"] })
+            assertEquals(List(24) { if (it % 12 == 0) "5" else "0" }, rows.map { it["planned_lead_in_s"] })
+            rows.forEachIndexed { index, row ->
+                close(pulls[index].start, row.getValue("started_elapsed_s").toDouble(), 0.16, "pull ${index + 1}")
+                close(pulls[index].end, row.getValue("ended_elapsed_s").toDouble(), 0.16, "pull ${index + 1}")
+                if (index > 0) close(if (index == 12) 60.0 else if (index % 2 == 1) 5.0 else 20.0,
+                    row.getValue("gap_before_s").toDouble(), slack + 0.1, "before pull ${index + 1}")
+            }
 
             // One countdown over the whole break: 60 to 0, and a bar that never jumps.
             val pause = climber.beats.filter { it.time > pulls[11].end - 0.01 && it.time < pulls[12].start - 0.15 }
@@ -781,6 +805,71 @@ class WholeSessionTests {
             checkLoads(climber, "$mode")
             checkSaved(climber)
             assertEquals(if (mode == HandMode.bothHands) 2 else 4, climber.session.runner.results.count { it.grip == wrist })
+        }
+    }
+
+    /// Hands that are not equally strong, a share of whatever is on file for each: the hand's own
+    /// number, else the shared one, else nothing. A hand held to the other's lane would never finish.
+    @Test fun eachHandIsHeldToAShareOfItsOwnNumberFromTheScreenToTheFile() {
+        val shared = GripSpec(edgeMM = 15, fingers = FingerSet.frontTwo)
+        val leftOnly = GripSpec(fingers = FingerSet.frontTwo, position = GripPosition.pinch)
+        val endurance = GripSpec(edgeMM = 10)
+        val before = java.time.Instant.EPOCH
+        val maxes = listOf(Triple(GripSpec(), Side.left, 60.0), Triple(GripSpec(), Side.right, 41.0), Triple(shared, Side.both, 70.0),
+            Triple(leftOnly, Side.left, 30.0), Triple(endurance, Side.left, 90.0))
+            .map { (grip, side, kg) -> MaxRecordEntity.from(grip, kg, MaxSource.measured, side, before) }
+        val tests = listOf(Side.left to 24.0, Side.right to 16.0).map { (side, kg) ->
+            CriticalForceRecordEntity.from(endurance, side, CriticalForceResult(CriticalForceProtocol.standard, criticalForceKg = kg,
+                wPrimeKgS = 100.0, peakKg = 50.0, endForceKg = null, reps = emptyList(), criticalForceReps = 19..24),
+                byteArrayOf(), bodyMassKg = null, maxAtTestKg = null, recordedAt = before)
+        }
+        val table = MaxTable().apply { maxes.forEach { record(it.kg, it.grip.key, it.side) } }
+
+        // By hand, to the half kilo: set, then the lane and the number it is a share of.
+        class Share(val lo: Double, val hi: Double, val of: Double, val from: String)
+        fun share(set: Int, side: Side): Share? = when {
+            set == 1 && side == Side.left -> Share(12.0, 15.0, 60.0, "hand_specific")
+            set == 1 && side == Side.right -> Share(8.0, 10.5, 41.0, "hand_specific") // 8.2 and 10.25
+            set == 2 -> Share(14.0, 17.5, 70.0, if (side == Side.both) "both_hands" else "both_hands_fallback")
+            set == 3 && side == Side.left -> Share(6.0, 7.5, 30.0, "hand_specific")
+            set == 4 && side == Side.left -> Share(18.0, 19.0, 24.0, "hand_specific") // 19.2
+            set == 4 && side == Side.right -> Share(12.0, 13.0, 16.0, "hand_specific") // 12.8
+            else -> null
+        }
+        for (mode in HandMode.entries) {
+            val plan = routine(mode).copy(targetLoPercent = 0.20, targetHiPercent = 0.25, sets = listOf(
+                SetPlan(grip = GripSpec(), repsPerSide = 2), SetPlan(grip = shared, repsPerSide = 1),
+                SetPlan(grip = leftOnly, repsPerSide = 1),
+                SetPlan(grip = endurance, repsPerSide = 1, targetLoPercent = 0.75, targetHiPercent = 0.80,
+                    targetBasisRaw = TargetBasis.criticalForce.rawValue)))
+            val climber = Climber(plan, maxes = table, criticalForces = tests.criticalForceTable())
+            climber.load = { shown -> share(shown.setNumber ?: 0, shown.side ?: Side.both)?.let { (it.lo + it.hi) / 2 } ?: 20.0 }
+            climber.run()
+            assertTrue(climber.session.isFinished, "$mode")
+            checkEveryBeat(climber)
+            for (beat in climber.beats) {
+                val shown = beat.snapshot
+                if (shown.isFinished) continue
+                val want = share(shown.setNumber ?: 0, shown.side ?: Side.both)
+                assertEquals(want?.lo to want?.hi, shown.targetBand?.start to shown.targetBand?.endInclusive, "$mode at ${beat.time}")
+                assertEquals(want?.hi, beat.card.state.targetHiKg, "$mode at ${beat.time}")
+            }
+            val rows = csv(log(climber), AnalysisExport.CSVDetail.pulls, maxes, tests).filter { it["record"] == "pull" }
+            assertEquals(asked(plan).size, rows.size)
+            climber.session.runner.results.zip(rows).forEach { (rep, row) ->
+                val want = share(rep.setIndex + 1, rep.side)
+                val at = "$mode, set ${rep.setIndex + 1}, ${rep.side}"
+                fun text(kg: Double?) = kg?.let { "%.1f".format(java.util.Locale.ROOT, it) } ?: ""
+                assertEquals(RepOutcome.completed, rep.outcome, at)
+                assertEquals(want?.lo to want?.hi, rep.targetBand?.start to rep.targetBand?.endInclusive, at)
+                assertEquals(listOf(text(want?.lo), text(want?.hi)), listOf(row["target_low_kg"], row["target_high_kg"]), at)
+                val endured = rep.setIndex == 3
+                assertEquals(if (endured) "critical_force" else "max", row["target_basis"], at)
+                assertEquals(if (endured) listOf("", text(want?.of)) else listOf(text(want?.of), ""),
+                    listOf(row["max_at_start_kg"], row["cf_at_start_kg"]), at)
+                assertEquals(want?.from ?: if (endured) "no_recorded_cf_at_start" else "no_recorded_max_at_start",
+                    row[if (endured) "cf_reference" else "max_reference"], at)
+            }
         }
     }
 
