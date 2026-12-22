@@ -29,6 +29,9 @@ struct TargetBandRow: View {
     /// Whether this routine alternates hands. `bothHands` has no per-hand question, and the
     /// row must not invent one.
     var handMode: HandMode
+    /// The routine has a target, which a set without its own follows. "None" would then say
+    /// the set runs without one.
+    var followsRoutine = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -148,7 +151,7 @@ struct TargetBandRow: View {
     private var editor: some View {
         VStack(alignment: .leading, spacing: 8) {
             ChipGrid(base: 3) {
-                Chip(title: String(localized: "None"), isSelected: !hasTarget && !editingCustom) { clear() }
+                Chip(title: noTargetText, isSelected: !hasTarget && !editingCustom) { clear() }
                 ForEach(Self.bands, id: \.label) { option in
                     // Selected only while the custom fields are CLOSED; otherwise tapping
                     // Custom lit "20–30 %", the band it seeds from.
@@ -342,9 +345,14 @@ struct TargetBandRow: View {
     /// one figure true of both) and the caption carries the two loads.
     private var valueText: String {
         if let kgBand { return weightUnit.bandText(kgBand) }
-        guard let band else { return String(localized: "None") }
+        guard let band else { return noTargetText }
         guard !differsByHand, let kg = resolved(sides[0]) else { return percentText(band) }
         return weightUnit.bandText(kg)
+    }
+
+    /// What a set without a target of its own runs with: the routine's, or none.
+    private var noTargetText: String {
+        followsRoutine ? String(localized: "Routine") : String(localized: "None")
     }
 
     /// Only what the header cannot show: a hand with no max to resolve against, or the two
