@@ -5493,6 +5493,16 @@
         }
       }
     },
+    "From a newer Get a Grip. Update the app first to keep everything.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vient d'une version plus récente de Get a Grip. Mets d'abord l'app à jour pour tout garder."
+          }
+        }
+      }
+    },
     "From your AI": {
       "localizations": {
         "fr": {
@@ -8125,6 +8135,16 @@
         }
       }
     },
+    "Not enough free space.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas assez d'espace libre."
+          }
+        }
+      }
+    },
     "Not measured": {
       "localizations": {
         "en": {
@@ -8358,6 +8378,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Une mesure avec les deux mains"
+          }
+        }
+      }
+    },
+    "One file per profile.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un fichier par profil."
           }
         }
       }
@@ -11170,6 +11200,16 @@
         }
       }
     },
+    "Stays on this device, not in iCloud.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reste sur cet appareil, pas dans iCloud."
+          }
+        }
+      }
+    },
     "Steady climbing to keep what you have, between easy mileage and your limit.": {
       "localizations": {
         "fr": {
@@ -11236,6 +11276,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Arrêté avant le tirage 16, donc pas de résultat. Repose-toi au moins 30 minutes avant de refaire le test."
+          }
+        }
+      }
+    },
+    "Stored on this device and in its backups.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré sur cet appareil et dans ses sauvegardes."
           }
         }
       }
@@ -12249,6 +12299,16 @@
         }
       }
     },
+    "Updates routines you have: %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met à jour des routines que tu as : %lld"
+          }
+        }
+      }
+    },
     "Upper bound": {
       "localizations": {
         "fr": {
@@ -13207,6 +13267,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "heures"
+          }
+        }
+      }
+    },
+    "iCloud brings this to your other devices. Import it here only.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud l'enverra à tes autres appareils. Importe-la seulement ici."
           }
         }
       }

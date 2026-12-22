@@ -541,6 +541,7 @@
     <string name="s_frez_sent_an_answer_this_app_could_not_read">Frez a envoyé une réponse que cette app n\'a pas pu lire.</string>
     <string name="s_from">De</string>
     <string name="s_from_on_the_first_pull_to_on_the_last">De %1$s au premier tirage à %2$s au dernier</string>
+    <string name="s_from_a_newer_get_a_grip_update_the_app_first_to_keep_eve">Vient d\'une version plus récente de Get a Grip. Mets d\'abord l\'app à jour pour tout garder.</string>
     <string name="s_from_your_ai">De ton IA</string>
     <string name="s_front_2">Avant 2</string>
     <string name="s_front_3">Avant 3</string>
@@ -794,6 +795,7 @@
     <string name="s_not_a_progressor">Ce n\'est pas un Progressor</string>
     <string name="s_not_connected">Non connecté</string>
     <string name="s_not_done_yet_today">Pas encore fait aujourd\'hui</string>
+    <string name="s_not_enough_free_space">Pas assez d\'espace libre.</string>
     <string name="s_not_measured">Pas encore mesuré</string>
     <string name="s_not_now">Pas maintenant</string>
     <string name="s_not_rated">Non évalué</string>
@@ -815,6 +817,7 @@
     <string name="s_one_at_a_time">Une à la fois</string>
     <string name="s_one_at_a_time_24_pulls_on_one_hand_then_24_on_the_other">Une à la fois : 24 tirages d\'une main, puis 24 de l\'autre, un résultat chacune. Deux mains : elles tirent ensemble sur le capteur. Les mains n\'alternent jamais à chaque tirage ; cela changerait le rythme.</string>
     <string name="s_one_combined_measurement">Une mesure avec les deux mains</string>
+    <string name="s_one_file_per_profile">Un fichier par profil.</string>
     <string name="s_one_hand">Une main</string>
     <string name="s_one_hand_at_a_time">Une main à la fois</string>
     <string name="s_one_mark_a_day_a_session_at_the_climbing_gym_or_hangs_do">Une marque par jour. Une séance à la salle, ou des suspensions faites loin du capteur, comptent aussi : enregistre-les ici et elles rejoignent la journée.</string>
@@ -1083,6 +1086,7 @@
     <string name="s_starts_on_the_left_hand">Commence par la main gauche</string>
     <string name="s_starts_on_the_right_hand">Commence par la main droite</string>
     <string name="s_status">État</string>
+    <string name="s_stays_on_this_device_not_in_icloud">Reste sur cet appareil, pas dans iCloud.</string>
     <string name="s_steady_climbing_to_keep_what_you_have_between_easy_milea">Grimpe régulière pour garder ton niveau, entre le volume tranquille et ta limite.</string>
     <string name="s_still_on_the_edge_after_the_bell_in_lld_of_lld_rests_tha">Encore sur la réglette après le signal pendant %1$d repos sur %2$d. Cette force ne compte pas et raccourcit ton repos.</string>
     <string name="s_stop">Arrêter</string>
@@ -1090,6 +1094,7 @@
     <string name="s_stopped_51e911">Arrêté</string>
     <string name="s_stopped_before_pull_16_so_there_s_no_result">Arrêté avant le tirage 16, donc pas de résultat.</string>
     <string name="s_stopped_before_pull_16_so_there_s_no_result_rest_at_leas">Arrêté avant le tirage 16, donc pas de résultat. Repose-toi au moins 30 minutes avant de refaire le test.</string>
+    <string name="s_stored_on_this_device_and_in_its_backups">Enregistré sur cet appareil et dans ses sauvegardes.</string>
     <string name="s_stored_on_this_device_and_synced_to_your_private_icloud">Enregistré sur cet appareil et synchronisé avec ton iCloud privé quand il est disponible.</string>
     <string name="s_stored_on_this_device_only">Enregistré sur cet appareil uniquement.</string>
     <string name="s_summary">Résumé</string>
@@ -1188,6 +1193,7 @@
     <string name="s_unsaved_session_from">Séance non enregistrée de %s</string>
     <string name="s_up_across_lld_sessions">En hausse de %1$s %2$s sur %3$d séances.</string>
     <string name="s_up_kg_across_lld_sessions">En hausse de %1$s kg sur %2$d séances.</string>
+    <string name="s_updates_routines_you_have_lld">Met à jour des routines que tu as : %d</string>
     <string name="s_upper_bound">Borne haute</string>
     <string name="s_use_as_max">Utiliser comme max</string>
     <string name="s_use_this_max">Utiliser ce max</string>
@@ -1279,6 +1285,7 @@
     <string name="s_held_since">tenu depuis %s</string>
     <string name="s_hour">heure</string>
     <string name="s_hours">heures</string>
+    <string name="s_icloud_brings_this_to_your_other_devices_import_it_here">iCloud l\'enverra à tes autres appareils. Importe-la seulement ici.</string>
     <string name="s_icloud_is_still_downloading_try_again_in_a_moment">iCloud télécharge encore. Réessaie dans un instant.</string>
     <string name="s_icloud_is_unavailable_data_stays_on_this_device_and_won">iCloud est indisponible. Tes données restent sur cet appareil et ne se synchronisent pas.</string>
     <string name="s_iphone_camera_android_get_a_grip_today_menu_scan_a_routi">iPhone : Appareil photo. Android : Get a Grip → menu Aujourd’hui → Scanner une routine.</string>
