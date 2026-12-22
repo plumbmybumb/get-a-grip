@@ -23,6 +23,10 @@ import org.junit.runner.RunWith
 /// the generator on a device or emulator whose language is English — on any other locale
 /// the steps find nothing, are skipped, and the profile silently shrinks to the launch.
 ///
+/// **Record twice and keep the lines of both:** on a fresh install, the only place the builder's
+/// door is on screen, and with routines and sessions in the app, which is what Today and History
+/// draw for everybody who trains.
+///
 /// Every step is written to survive the app's first-launch state (no routine yet) and every
 /// later one (a routine saved by nobody), because the rule
 /// runs the journey repeatedly against the same install until the profile is stable. A step
