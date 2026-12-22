@@ -33,6 +33,7 @@ import run.nuri.getagrip.runner.AndroidActivityPublisher
 import run.nuri.getagrip.runner.AndroidSessionServiceController
 import run.nuri.getagrip.store.LogIdentity
 import run.nuri.getagrip.store.LocalDeviceStore
+import run.nuri.getagrip.store.LocalWhatsNew
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -446,7 +447,7 @@ fun RootTabView() {
                     onOpenGauge = { liveGauge = true },
                     // The two presentations Today cannot see (both hosted here, Today composed beneath), so the
                     // guard has to be told.
-                    canPresentImport = !loggingSession,
+                    canPresentImport = !loggingSession && LocalWhatsNew.current?.isUp != true,
                     canChangePerson = isFree,
                 )
                 Tab.History -> HistoryScreen(onLogSession = { loggingSession = true })
@@ -469,6 +470,7 @@ fun RootTabView() {
 
     // Below the runner's early return, so it never appears over a workout still going.
     UnsavedSessionPrompt()
+    WhatsNewPrompt { current == Tab.Today && isFree() }
     ReviewRequestDialog(review)
     if (profiles != null) {
         ProfileUndo(profiles, peopleSnackbar, isFree)

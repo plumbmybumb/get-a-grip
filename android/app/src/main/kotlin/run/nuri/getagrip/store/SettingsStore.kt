@@ -188,6 +188,7 @@ class SettingsStore(
         val cueSoundEnabledKey = booleanPreferencesKey("cueSoundEnabled")
         val cueVolumeKey = doublePreferencesKey("cueVolume")
         val profileListKey = stringPreferencesKey("profiles")
+        val whatsNewShownKey = intPreferencesKey("whatsNew.shown")
     }
 
     /// One blocking read for every key, rather than one per accessor on the same file.
@@ -246,6 +247,7 @@ class SettingsStore(
     private var denied: Boolean by mutableStateOf(loaded[deniedNotificationsKey] ?: false)
     private var frezIntro: Boolean by mutableStateOf(loaded[frezIntroSeenKey] ?: false)
     private var reviewAsked: Boolean = loaded[reviewRequestedKey] ?: false
+    private var newsShown: Int? = loaded[whatsNewShownKey]
     private var scheduled: Set<String> by mutableStateOf(
         loaded[scheduledRemindersKey]?.split('\n')?.filter { it.isNotEmpty() }?.toSet()
             ?: emptySet()
@@ -274,6 +276,9 @@ class SettingsStore(
     /// appears, so the ask never repeats here whatever happens to it — see
     /// `ReviewRequestPolicy`.
     val reviewRequested: Boolean get() = reviewAsked
+
+    /// The number of the last news shown on this device, null until one is — see `WhatsNew`.
+    val whatsNewShown: Int? get() = newsShown
 
     override val scheduledReminderIdentifiers: Set<String> get() = scheduled
 
@@ -342,6 +347,11 @@ class SettingsStore(
     fun setReviewRequested(value: Boolean) {
         reviewAsked = value
         write { it[reviewRequestedKey] = value }
+    }
+
+    fun setWhatsNewShown(value: Int) {
+        newsShown = value
+        write { it[whatsNewShownKey] = value }
     }
 
     override fun setScheduledReminderIdentifiers(value: Set<String>) {

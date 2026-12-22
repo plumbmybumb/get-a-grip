@@ -309,6 +309,7 @@
     <string name="s_back_2">Back 2</string>
     <string name="s_back_3">Back 3</string>
     <string name="s_back_to_the_usual_values">Back to the usual values</string>
+    <string name="s_backup">Backup</string>
     <string name="s_backup_from">Backup from %s</string>
     <string name="s_backup_of">Backup of %s</string>
     <string name="s_battery">Battery</string>
@@ -365,6 +366,7 @@
     <string name="s_collapsed">Collapsed</string>
     <string name="s_column_names_and_the_data_guide_are_in_english">Column names and the data guide are in English.</string>
     <string name="s_comfortable">Comfortable</string>
+    <string name="s_compare_your_hands_after_a_session_and_in_the_max_chart">Compare your hands after a session and in the max chart.</string>
     <string name="s_connect">Connect</string>
     <string name="s_connect_a_gauge_and_pull_to_see_the_force">Connect a gauge and pull to see the force.</string>
     <string name="s_connect_and_start">Connect and start</string>
@@ -381,6 +383,7 @@
     <string name="s_connecting_fd3e79">Connecting…</string>
     <string name="s_connection_attempts_exhausted">Connection attempts exhausted</string>
     <string name="s_connection_timed_out">Connection timed out</string>
+    <string name="s_continue">Continue</string>
     <string name="s_control_point_is_not_writable">Control point is not writable</string>
     <string name="s_copied">Copied</string>
     <string name="s_copy">Copy</string>
@@ -645,6 +648,7 @@
     <string name="s_lead_in_before_each_set_d6ca0a">Lead-in before each set</string>
     <string name="s_leave_them_as_they_are">Leave them as they are</string>
     <string name="s_left_8ae1c3">Left</string>
+    <string name="s_left_and_right">Left and right</string>
     <string name="s_left_first">Left first</string>
     <string name="s_left_hand">Left hand</string>
     <string name="s_left_hand_first_then_right_in_each_set">Left hand first, then right, in each set.</string>
@@ -652,6 +656,7 @@
     <string name="s_left_next">Left next</string>
     <string name="s_left_right_left_right">Left, right, left, right — %s</string>
     <string name="s_left_right_then_rest">Left, right, then rest.</string>
+    <string name="s_left_right_then_rest_choose_it_when_you_edit_a_routine">Left, right, then rest. Choose it when you edit a routine.</string>
     <string name="s_let_go_f2de3c">Let go</string>
     <string name="s_let_go_of_the_edge_first">Let go of the edge first.</string>
     <string name="s_let_go_when_you_are_ready_to_finish">Let go when you are ready to finish.</string>
@@ -718,6 +723,7 @@
     <string name="s_move_to_left_hand">Move to left hand</string>
     <string name="s_move_to_right_hand">Move to right hand</string>
     <string name="s_move_up">Move up</string>
+    <string name="s_move_your_training_to_another_device_from_settings">Move your training to another device, from Settings.</string>
     <string name="s_my_routine">My routine</string>
     <string name="s_no_maxes_yet_1e8f10">NO MAXES YET</string>
     <string name="s_nsbluetoothalwaysusagedescription">Get a Grip uses Bluetooth to connect to your force gauge and measure your pulls.</string>
@@ -1115,6 +1121,7 @@
     <string name="s_testing_day_today_plus_lld_hang_sessions">Testing day today, plus %d hang sessions</string>
     <string name="s_testing_day_today_plus_a_hang_session">Testing day today, plus a hang session</string>
     <string name="s_thank_you">Thank you,</string>
+    <string name="s_the_break_between_sets_now_includes_the_lead_in">The break between sets now includes the lead-in.</string>
     <string name="s_the_camera_isn_t_available_try_again_later_or_open_the_r">The camera isn\'t available. Try again later, or open the routine link.</string>
     <string name="s_the_clock">The clock</string>
     <string name="s_the_clock_never_waits">The clock never waits</string>
@@ -1163,6 +1170,7 @@
     <string name="s_today_so_far_lld_of_lld">Today so far: %1$d of %2$d %3$s</string>
     <string name="s_too_many_gaps_in_the_gauge_s_readings_to_give_a_result_k">Too many gaps in the gauge\'s readings to give a result. Keep the phone closer next time.</string>
     <string name="s_too_short_held_of_lld_s">Too short · held %1$s of %2$d s</string>
+    <string name="s_train_and_test_other_people_each_with_their_own_history">Train and test other people, each with their own history.</string>
     <string name="s_trained_on_lld_of_lld_tracked_days_lld_of_them_fully">Trained on %1$d of %2$d tracked days, %3$d of them fully.</string>
     <string name="s_try_again">Try again</string>
     <string name="s_twice_a_day">Twice a day</string>
@@ -1204,6 +1212,7 @@
     <string name="s_what_are_you_measuring">What are you measuring?</string>
     <string name="s_what_it_measures">What it measures</string>
     <string name="s_what_you_can_pull_on_each_grip">What you can pull on each grip</string>
+    <string name="s_what_s_new">What\'s new</string>
     <string name="s_when_the_ai_has_written_the_code_block_copy_it_and_paste">When the AI has written the code block, copy it and paste it here. You\'ll see the routine before it\'s saved.</string>
     <string name="s_whenever">Whenever</string>
     <string name="s_whenever_you_re_fresh">Whenever you\'re fresh</string>
@@ -1214,6 +1223,7 @@
     <string name="s_workouts_lld_pulls_lld_maxes_lld">Workouts: %1$d · Pulls: %2$d · Maxes: %3$d</string>
     <string name="s_workouts_lld_pulls_lld_maxes_lld_critical_force_tests_ll">Workouts: %1$d · Pulls: %2$d · Maxes: %3$d · Critical force tests: %4$d</string>
     <string name="s_wrecked">Wrecked</string>
+    <string name="s_wrists_biceps_anything_tap_other_when_you_pick_a_grip">Wrists, biceps, anything. Tap Other… when you pick a grip.</string>
     <string name="s_write_failed_twice_for">Write failed twice for %1$s: %2$s</string>
     <string name="s_your_max_on_this_grip">YOUR MAX ON THIS GRIP</string>
     <string name="s_your_maxes">YOUR MAXES</string>
@@ -1231,6 +1241,7 @@
     <string name="s_your_hardest_single_reading">Your hardest single reading.</string>
     <string name="s_your_max_on_each_grip">Your max on each grip</string>
     <string name="s_your_numbers">Your numbers</string>
+    <string name="s_your_own_exercises">Your own exercises</string>
     <string name="s_your_percent_targets_follow_whatever_you_save_here">Your percent targets follow whatever you save here.</string>
     <string name="s_your_routine_5e7844">Your routine</string>
     <string name="s_your_routines_and_sessions_stay_on_this_device_and_in_yo">Your routines and sessions stay on this device and in your private iCloud. Nobody else can read them — not even us.</string>
