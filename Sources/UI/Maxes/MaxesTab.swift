@@ -170,6 +170,9 @@ struct MaxesTab: View {
         /// TIMED maxes, oldest first, every length and hand mixed. Shown as their own
         /// readouts; never charted against the peak, which is a different number.
         var timed: [MaxRecord] = []
+        /// Set on an OPEN card only (`gripCard`), and nil on a grip with just a shared max.
+        /// Where it exists, the chart, Best and the spoken summary read it, not `records`.
+        var handLines: MaxChartDays?
         var id: String { key }
         var lastActivity: Date {
             max(records.last?.recordedAt ?? .distantPast, tests.last?.recordedAt ?? .distantPast,
@@ -213,6 +216,8 @@ struct MaxesTab: View {
     private func gripCard(_ group: GripGroup) -> some View {
         let sides = presentSides(in: group)
         let isOpen = expanded.contains(group.key)
+        var group = group
+        if isOpen { group.handLines = handLines(group) }
         return MaterialCard(surface: .flat) {
             VStack(alignment: .leading, spacing: 12) {
                 cardHeader(group, isOpen: isOpen)
@@ -362,7 +367,12 @@ struct MaxesTab: View {
                 }
             }
 
-            if group.records.count + group.tests.count >= 2 {
+            if let lines = group.handLines {
+                if lines.isEnoughToDraw {
+                    HandMaxChart(lines: lines, height: chartHeight, spoken: chartSummary(group),
+                                 identifier: "maxes.chart.\(group.key)")
+                }
+            } else if group.records.count + group.tests.count >= 2 {
                 chart(group, sides: sides)
             }
 
@@ -617,6 +627,7 @@ struct MaxesTab: View {
     /// "Best 31.5 kg · up 2.4 kg since 12 Jul" — the PR beside how the newest test
     /// moved against the one before it, on the same hand.
     private func progressLine(_ group: GripGroup) -> String {
+        if let lines = group.handLines { return handProgress(lines) }
         let sides = presentSides(in: group)
         let bests = sides.map { side in
             let best = group.records.filter { $0.side == side }.map(\.kg).max() ?? 0
@@ -628,17 +639,32 @@ struct MaxesTab: View {
             let series = group.records.filter { $0.side == newest.side }
             if series.count >= 2 {
                 let previous = series[series.count - 2]
-                let delta = newest.kg - previous.kg
-                let when = previous.recordedAt.formatted(.dateTime.day().month(.abbreviated))
-                if abs(delta) >= 0.05 {
-                    let verb = delta > 0 ? String(localized: "up") : String(localized: "down")
-                    parts.append(String(localized: "\(verb) \(weightUnit.number(abs(delta))) \(weightUnit.symbol) since \(when)"))
-                } else {
-                    parts.append(String(localized: "held since \(when)"))
-                }
+                parts.append(changeText(newest.kg - previous.kg, since:
+                    previous.recordedAt.formatted(.dateTime.day().month(.abbreviated))))
             }
         }
         return parts.joined(separator: " · ")
+    }
+
+    private func changeText(_ delta: Double, since when: String) -> String {
+        guard abs(delta) >= 0.05 else { return String(localized: "held since \(when)") }
+        let verb = delta > 0 ? String(localized: "up") : String(localized: "down")
+        return String(localized: "\(verb) \(weightUnit.number(abs(delta))) \(weightUnit.symbol) since \(when)")
+    }
+
+    /// Each hand's own sentence, over its days: "Left, Best 28.3 kg · up 1.4 kg since 25 Nov".
+    /// One sentence for the newest record left out whose it was.
+    private func handProgress(_ lines: MaxChartDays) -> String {
+        [Side.left, .right, .both].compactMap { side in
+            guard let best = lines.best(side), let points = lines.maxes[side] else { return nil }
+            var parts = [String(localized: "Best \(weightUnit.number(best)) \(weightUnit.symbol)")]
+            if points.count >= 2 {
+                let newest = points[points.count - 1], previous = points[points.count - 2]
+                parts.append(changeText(newest.kg - previous.kg, since: previous.day.formatted()))
+            }
+            let name = side == .both ? String(localized: "Shared max") : side.name
+            return "\(name), \(parts.joined(separator: " · "))"
+        }.joined(separator: ". ")
     }
 
     // MARK: - Chart
@@ -653,18 +679,26 @@ struct MaxesTab: View {
 
     /// The hand's best, when the card is open and the working max sits below it.
     private func bestShown(_ group: GripGroup, side: Side, current: Double, showBest: Bool) -> Double? {
-        guard showBest, let best = group.records.filter({ $0.side == side }).map(\.kg).max(),
+        guard showBest, let best = group.handLines.map({ $0.best(side) })
+                ?? group.records.filter({ $0.side == side }).map(\.kg).max(),
               best > current + 0.05 else { return nil }
         return best
+    }
+
+    private func handLines(_ group: GripGroup) -> MaxChartDays? {
+        MaxChartDays(maxes: group.records.map { .init(side: $0.side, kg: $0.kg, at: $0.recordedAt) },
+                     criticalForce: group.tests.map {
+                         .init(side: $0.side, kg: $0.criticalForceKg, at: $0.recordedAt)
+                     })
     }
 
     private func newest(in group: GripGroup, side: Side) -> MaxRecord? {
         group.records.last { $0.side == side }
     }
 
-    /// One line per hand, all bleu (measured kilograms get the measurement colour). Hands
-    /// differ by DASH, not hue, surviving greyscale; the wash appears only on a single-series
-    /// chart, where it cannot smear two hands into one shape.
+    /// A grip with ONLY a shared max; `HandMaxChart` takes over once a hand has its own line.
+    /// Bleu, because measured kilograms get the measurement colour. Critical force can still
+    /// have a line per hand here, and those differ by DASH, not hue, surviving greyscale.
     private func chart(_ group: GripGroup, sides: [Side]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Chart {
