@@ -313,7 +313,7 @@ class BackupScreenTests {
         compose.onNodeWithText("YOUR DATA").assertExists()
         compose.onNodeWithText("ALEX").assertDoesNotExist()
         open(sample)
-        button("Import into Me").assertExists()
+        button("Import into my profile").assertExists()
     }
 
     /// Yours are as you left them; only what is new came in without its reminders.

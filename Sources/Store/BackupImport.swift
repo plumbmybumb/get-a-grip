@@ -23,6 +23,7 @@ final class BackupImport: Identifiable {
     private(set) var problem: BackupProblem?
     /// Who receives it; nil while there is nobody else it could be.
     let receiver: String?
+    /// You, and you never gave yourself a name to put in a sentence.
     let isYours: Bool
 
     @ObservationIgnored private let profile: Profile

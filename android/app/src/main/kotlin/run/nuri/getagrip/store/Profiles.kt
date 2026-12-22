@@ -323,7 +323,7 @@ class Profiles(
 
     fun importBackup(from: Uri) =
         BackupImport(context, from, active, name(active.id).takeIf { people.size > 1 }, scope,
-            isYours = active.id.isOwn)
+            isYours = active.id.isOwn && givenName(active.id) == null)
 
     fun exportBackup(to: Uri) = BackupExport(context, to, active, givenName(active.id), scope)
 

@@ -49,6 +49,7 @@ import run.nuri.getagrip.ui.runner.SessionSummaryScreen
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.GripPalette
 import run.nuri.getagrip.ui.theme.LocalGripPalette
+import run.nuri.getagrip.ui.theme.armedText
 import run.nuri.getagrip.ui.units.WeightUnit
 import run.nuri.getagrip.ui.units.WeightUnits
 import java.time.Instant
@@ -151,8 +152,8 @@ class SetCountTests {
         return compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().map { node ->
             val layout = mutableListOf<TextLayoutResult>().also { node.config[SemanticsActions.GetTextLayoutResult].action!!(it) }
             val ink = layout.single().layoutInput.style.color
-            assertEquals(true, ink == palette.armed || ink == palette.inkPrimary)
-            node.config[SemanticsProperties.Text].single().text + if (ink == palette.armed) "!" else ""
+            assertEquals(true, ink == palette.armedText || ink == palette.inkPrimary)
+            node.config[SemanticsProperties.Text].single().text + if (ink == palette.armedText) "!" else ""
         }
     }
 

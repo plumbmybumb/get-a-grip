@@ -335,6 +335,11 @@ class WholeSessionTests {
             }
             if (!wasOn) assertTrue(fill >= before, "$side $at: $before, then $fill")
             if (shown.phase == last.snapshot.phase && shown.phase.isPaused) assertEquals(before, fill, "$side $at")
+            // Waiting for the load stops the hold's clock, never the rest of the hand that is off.
+            if (shown.phase == last.snapshot.phase && shown.holdClockIsStopped && last.snapshot.holdClockIsStopped) {
+                if (shown.side == side) assertEquals(before, fill, "$side $at")
+                else if (before in 0.001f..0.99f) assertTrue(fill > before, "$side $at: $before, then $fill")
+            }
         }
     }
 

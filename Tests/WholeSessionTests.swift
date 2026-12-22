@@ -335,9 +335,16 @@ final class WholeSessionTests: XCTestCase {
             default: false
             }
             if !wasOn { XCTAssertGreaterThanOrEqual(fill, before - 1e-9, "\(side) \(at())", file: file, line: line) }
-            let stands = beat.snapshot.phase == last.snapshot.phase
-                && (beat.snapshot.phase.isPaused || beat.snapshot.holdClockIsStopped && last.snapshot.holdClockIsStopped)
-            if stands { XCTAssertEqual(fill, before, "\(side) \(at())", file: file, line: line) }
+            guard beat.snapshot.phase == last.snapshot.phase else { continue }
+            if beat.snapshot.phase.isPaused { XCTAssertEqual(fill, before, "\(side) \(at())", file: file, line: line) }
+            // Waiting for the load stops the hold's clock, never the rest of the hand that is off.
+            if beat.snapshot.holdClockIsStopped, last.snapshot.holdClockIsStopped {
+                if beat.snapshot.side == side {
+                    XCTAssertEqual(fill, before, "\(side) \(at())", file: file, line: line)
+                } else if (0.001...0.99).contains(before) {
+                    XCTAssertGreaterThan(fill, before, "\(side) \(at())", file: file, line: line)
+                }
+            }
         }
     }
 
