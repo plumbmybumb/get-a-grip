@@ -82,7 +82,7 @@ internal fun BackupCard(exporting: BackupExport.Step?, onExport: (Uri) -> Unit, 
     InstrumentSurface(shape = RoundedCornerShape(Metrics.radiusCard), color = LocalGripPalette.current.card,
         modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            CapsLabel(tr("Your data"))
+            CapsLabel(extraName ?: tr("Your data"))
             val isWriting = exporting == BackupExport.Step.Writing
             val isSaved = exporting == BackupExport.Step.Saved
             val said = when {

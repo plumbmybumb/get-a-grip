@@ -31,8 +31,8 @@ class BackupImport internal constructor(
     context: Context,
     picked: Uri,
     private val world: ProfileWorld,
-    /// Who receives it.
-    val receiver: String,
+    /// Who receives it. Null while there is only you, and nobody to tell apart.
+    val receiver: String?,
     private val scope: CoroutineScope,
 ) {
     sealed interface Step {
@@ -52,6 +52,10 @@ class BackupImport internal constructor(
     /// Why the last try stored nothing, while another one may.
     var problem: BackupProblem? by mutableStateOf(null)
         private set
+
+    /// Yours came in without them. Nobody else has any here to miss.
+    val leftRemindersOff: Boolean
+        get() = world.id.isOwn && ((step as? Step.Done)?.outcome?.newWithReminders ?: 0) > 0
 
     private val copy = BackupTransfer.newCopy(context)
     private val reading: Job = scope.launch {
