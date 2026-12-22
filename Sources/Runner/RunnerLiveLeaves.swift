@@ -71,6 +71,7 @@ struct LiveTimerRing: View {
 struct LiveTargetChip: View {
     @Environment(\.weightUnit) private var weightUnit
     @Environment(DeviceStore.self) private var device
+    @Environment(\.dynamicTypeSize) private var typeSize
     var band: ClosedRange<Double>
     var isWorking: Bool
     var timerOnly = false
@@ -82,7 +83,10 @@ struct LiveTargetChip: View {
         Text(String(localized: "\(weightUnit.number(band.lowerBound))–\(weightUnit.number(band.upperBound)) \(weightUnit.symbol)"))
             .font(.system(.footnote, weight: .semibold))
             .monospacedDigit()
-            // A fraction of a point short in the row, it drew "12.5–14.0…" and lost its unit.
+            // A fraction of a point short in the row, it drew "12.5–14.0…" and lost its unit,
+            // even allowed to shrink. The name beside it gives way instead, but not at
+            // accessibility sizes, where the row needs both to.
+            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
             .minimumScaleFactor(0.9)
             .foregroundStyle(live ? Color.white : Ink.secondary)
             .padding(.horizontal, 9)

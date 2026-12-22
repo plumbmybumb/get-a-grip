@@ -586,16 +586,18 @@ struct CriticalForceTestView: View {
                 .scrollIndicators(.hidden)
                 .scrollBounceBehavior(.basedOnSize)
             }
-            IntValueRow(title: String(localized: "Edge"), unit: String(localized: "mm"),
-                        value: $visit.grip.edgeMM, range: 4...45, limit: GripSpec.edgeRange,
-                        presets: [6, 10, 20, 30])
-            VStack(alignment: .leading, spacing: 8) {
-                CapsLabel(String(localized: "FINGERS"))
-                FingerPips(fingers: $visit.grip.fingers, position: grip.position)
+            if !grip.position.isExercise {
+                IntValueRow(title: String(localized: "Edge"), unit: String(localized: "mm"),
+                            value: $visit.grip.edgeMM, range: 4...45, limit: GripSpec.edgeRange,
+                            presets: [6, 10, 20, 30])
+                VStack(alignment: .leading, spacing: 8) {
+                    CapsLabel(String(localized: "FINGERS"))
+                    FingerPips(fingers: $visit.grip.fingers, position: grip.position)
+                }
             }
             VStack(alignment: .leading, spacing: 8) {
                 CapsLabel(String(localized: "POSITION"))
-                PositionChipRow(selection: $visit.grip.position)
+                PositionChipRow(grip: $visit.grip)
             }
         }
         .transition(.opacity)

@@ -20,9 +20,13 @@ import SwiftUI
 /// left alone, and the fingers as `FingerPips`, the house finger control.
 struct GripIslandPanel: View {
     @Binding var grip: GripSpec
+    /// What the routine's sets use already, for `PositionChipRow`.
+    var alsoUsed: [GripPosition] = []
     var onClose: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The window's own, read outside the dark card.
+    @Environment(\.colorScheme) private var colorScheme
     @State private var shown = false
     /// Read in `onAppear`, BEFORE `shown` flips: the first body pass has no key window to
     /// ask (the window inset reads zero there), and nothing of the card is drawn until
@@ -36,14 +40,19 @@ struct GripIslandPanel: View {
     /// Rounded at the BOTTOM only. The top is square and flush with the screen edge, so
     /// the panel and the island are one black object.
     private static let bottomRadius: CGFloat = 42
-    /// Everything above this belongs to the hand.
+    /// Everything above this belongs to the hand. The mark an exercise has instead stops
+    /// where the thumb would start.
     private static let handClearance: CGFloat = 148
+    private static let markClearance: CGFloat = 116
     /// On a regular-width screen the panel is a centred black TAB from the top edge, not a
     /// slab across a 13-inch display. Every phone is narrower, so there it is full width.
     private static let widthCap: CGFloat = 520
     /// Without a cutout: the card's corners and its margin from the safe area.
     private static let floatingRadius: CGFloat = Metrics.radiusSheet
     private static let floatingMargin: CGFloat = 8
+    /// The card's own height: a list of named exercises, or the largest text, can make it
+    /// taller than the screen, and Done must stay in reach.
+    @State private var cardHeight: CGFloat?
 
     var body: some View {
         GeometryReader { geo in
@@ -60,18 +69,26 @@ struct GripIslandPanel: View {
                     .accessibilityAddTraits(.isButton)
 
                 if shown {
-                    Group {
-                        if hasTopCutout {
-                            ZStack(alignment: .top) {
+                    ScrollView {
+                        Group {
+                            if hasTopCutout {
+                                ZStack(alignment: .top) {
+                                    card
+                                    IslandHandPicker(fingers: $grip.fingers,
+                                                     position: grip.position,
+                                                     screenWidth: panelWidth)
+                                }
+                            } else {
                                 card
-                                IslandHandPicker(fingers: $grip.fingers,
-                                                 position: grip.position,
-                                                 screenWidth: panelWidth)
                             }
-                        } else {
-                            card
                         }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
                     }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicators(.hidden)
+                    .scrollClipDisabled()
+                    // No taller than the card, so a tap below it still closes the panel.
+                    .frame(maxHeight: cardHeight)
                     .frame(width: max(0, panelWidth))
                     .frame(maxWidth: .infinity)
                     .padding(.top, hasTopCutout ? 0 : Self.floatingMargin)
@@ -97,12 +114,14 @@ struct GripIslandPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             name
             block(String(localized: "GRIP")) {
-                PositionChipRow(selection: $grip.position)
+                PositionChipRow(grip: $grip, alsoUsed: alsoUsed, alertScheme: colorScheme)
             }
-            IntValueRow(title: String(localized: "Edge"), unit: String(localized: "mm"), value: $grip.edgeMM,
-                        range: 4...45, limit: GripSpec.edgeRange,
-                        control: .dial([6, 10, 15, 20, 25, 30, 35, 45]))
-            if !hasTopCutout {
+            if !grip.position.isExercise {
+                IntValueRow(title: String(localized: "Edge"), unit: String(localized: "mm"), value: $grip.edgeMM,
+                            range: 4...45, limit: GripSpec.edgeRange,
+                            control: .dial([6, 10, 15, 20, 25, 30, 35, 45]))
+            }
+            if !hasTopCutout, !grip.position.isExercise {
                 // No cutout to hang the hand from: the builder's own finger control, which
                 // says the pinch rule itself. The name line above already names the set.
                 block(String(localized: "FINGERS")) {
@@ -122,7 +141,7 @@ struct GripIslandPanel: View {
         }
         .padding(.horizontal, Metrics.hPadding)
         // Clears the hand hanging off the island above it.
-        .padding(.top, hasTopCutout ? Self.handClearance : 20)
+        .padding(.top, !hasTopCutout ? 20 : grip.position.isExercise ? Self.markClearance : Self.handClearance)
         .padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
@@ -145,7 +164,7 @@ struct GripIslandPanel: View {
 
     /// The grip in one line — proof the hand above means what you think.
     private var name: some View {
-        Text("\(grip.edgeMM) mm · \(grip.fingers.name) · \(grip.position.name)")
+        Text(grip.displayName)
             .font(.system(.headline, weight: .semibold))
             .monospacedDigit()
             .foregroundStyle(Ink.primary)
@@ -244,10 +263,14 @@ private struct IslandHandPicker: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            ForEach(FingerSet.allFingers.indices, id: \.self) { index in
-                finger(index)
+            if fingers.isEmpty {
+                plainMark
+            } else {
+                ForEach(FingerSet.allFingers.indices, id: \.self) { index in
+                    finger(index)
+                }
+                thumb
             }
-            thumb
         }
         .frame(width: screenWidth, alignment: .topLeading)
         .sensoryFeedback(.selection, trigger: tapTick)
@@ -256,6 +279,15 @@ private struct IslandHandPicker: View {
     }
 
     private var mid: CGFloat { screenWidth / 2 }
+
+    /// An exercise has no fingers to choose: one block in the hand's place.
+    private var plainMark: some View {
+        RoundedRectangle(cornerRadius: Self.barWidth / 2, style: .continuous)
+            .fill(Color.white)
+            .frame(width: Self.handWidth, height: Self.baseLength)
+            .position(x: mid, y: Self.fingersTop + Self.baseLength / 2)
+            .accessibilityHidden(true)
+    }
 
     private func finger(_ index: Int) -> some View {
         let isOn = fingers.contains(FingerSet.allFingers[index])

@@ -21,7 +21,7 @@ enum RunnerCuePreviewPhase {
 
 /// `-previewRunnerRounds <moment>`: a routine that rests after both hands, stopped at the
 /// named moment of set 1, rep 3. Add `-previewRunnerTimer`, `-previewRunnerPinch`,
-/// `-previewRunnerNewGrip`, `-previewRunnerNoTarget`, `-previewRunnerActivity` (the real
+/// `-previewRunnerExercise <name>`, `-previewRunnerNewGrip`, `-previewRunnerNoTarget`, `-previewRunnerActivity` (the real
 /// Live Activity), `-previewRunnerPlainHands` (the ordinary alternating screen, to compare)
 /// or `-previewRunnerRestProgressing` (the clock keeps running).
 enum RoundsPreviewMoment: String {
@@ -243,8 +243,14 @@ private final class RunnerCuePreviewState {
         container = try! ModelContainer(
             for: SessionTemplate.self, WorkoutLog.self, MaxRecord.self, CriticalForceRecord.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
-        let grip = arguments.contains("-previewRunnerPinch")
-            ? GripSpec(edgeMM: 50, fingers: [.index, .middle, .ring, .little, .thumb], position: .pinch) : GripSpec()
+        let grip = if arguments.contains("-previewRunnerPinch") {
+            GripSpec(edgeMM: 50, fingers: [.index, .middle, .ring, .little, .thumb], position: .pinch)
+        } else if let flag = arguments.firstIndex(of: "-previewRunnerExercise"), arguments.indices.contains(flag + 1),
+                  let exercise = GripPosition.exercise(named: arguments[flag + 1]) {
+            GripSpec(position: exercise)
+        } else {
+            GripSpec()
+        }
         let next = arguments.contains("-previewRunnerNewGrip")
             ? GripSpec(edgeMM: 20, fingers: .frontTwo, position: .openHand) : grip
         var draft = RoutineDraft.blank(named: "Daily no-hangs")

@@ -45,16 +45,18 @@ struct NewMaxSheet: View {
 
                     if !templates.recentGrips.isEmpty { recentGrips }
 
-                    IntValueRow(title: String(localized: "Edge"), unit: String(localized: "mm"),
-                                value: $grip.edgeMM, range: 4...45, limit: GripSpec.edgeRange,
-                                presets: [6, 10, 20, 30])
-                    VStack(alignment: .leading, spacing: 8) {
-                        CapsLabel(String(localized: "FINGERS"))
-                        FingerPips(fingers: $grip.fingers, position: grip.position)
+                    if !grip.position.isExercise {
+                        IntValueRow(title: String(localized: "Edge"), unit: String(localized: "mm"),
+                                    value: $grip.edgeMM, range: 4...45, limit: GripSpec.edgeRange,
+                                    presets: [6, 10, 20, 30])
+                        VStack(alignment: .leading, spacing: 8) {
+                            CapsLabel(String(localized: "FINGERS"))
+                            FingerPips(fingers: $grip.fingers, position: grip.position)
+                        }
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         CapsLabel(String(localized: "GRIP"))
-                        PositionChipRow(selection: $grip.position)
+                        PositionChipRow(grip: $grip)
                     }
                     VStack(spacing: 12) {
                         PrimaryGlassButton(title: String(localized: "Measure on the gauge"), tint: Accent.graphite) {

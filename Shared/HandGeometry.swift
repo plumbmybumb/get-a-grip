@@ -27,4 +27,12 @@ enum HandGeometry {
     /// The longest finger's share of a hand — 1.0 by construction, stated so a caller
     /// sizing a container does not have to know which index it is.
     static var longestFactor: CGFloat { lengthFactor.max() ?? 1 }
+
+    /// **An exercise somebody named has no fingers to draw**, so its mark is the hand as ONE
+    /// plain block: as wide as the four fingers, as tall as the longest, with a finger's own
+    /// corners (`finger / 2`). Neither a bar nor a circle, so it reads as neither a digit nor
+    /// a session, and it takes the hand's place without moving anything beside it.
+    static func plainMark(finger: CGFloat, gap: CGFloat, aspect: CGFloat = barAspect) -> CGSize {
+        CGSize(width: finger * 4 + gap * 3, height: finger * aspect * longestFactor)
+    }
 }
