@@ -27,6 +27,7 @@ struct TodayView: View {
     @Environment(TemplateStore.self) private var templates
     @Environment(SettingsStore.self) private var settings
     @Environment(\.requestReview) private var requestReview
+    @Environment(\.extraName) private var extraName
     /// The store's save counter as the runner opened. Set by `start`, never left at zero:
     /// the store outlives this view, so a view that began at zero would take an earlier
     /// save for this session's and ask for a rating after a discarded one.
@@ -96,9 +97,11 @@ struct TodayView: View {
     /// never from a tap (it may show nothing). Read off the store's save counter, so a
     /// discarded session never counts.
     private func askForReviewIfDue() {
-        guard templates.sessionsSavedThisLaunch > sessionSavesSeen else { return }
-        guard ReviewRequestPolicy.shouldAsk(hangSessionsLogged: templates.hangSessionCount(),
-                                            alreadyAsked: settings.reviewRequested) else { return }
+        guard ReviewRequestPolicy.shouldAsk(
+            hangSessionsLogged: templates.hangSessionCount(),
+            alreadyAsked: settings.reviewRequested,
+            savedSinceStart: templates.sessionsSavedThisLaunch - sessionSavesSeen,
+            isYou: extraName == nil) else { return }
         settings.reviewRequested = true
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(1))
@@ -120,7 +123,7 @@ struct TodayView: View {
         let deck = makeDeck()
         // 12 rather than the house 22: four blocks that must fit under a large
         // title without scrolling, and the gaps were the easiest points to find.
-        ScreenScaffold(title: String(localized: "Today"), subtitle: dateLine, spacing: 12,
+        ScreenScaffold(title: String(localized: "Today"), subtitle: dateLine.naming(extraName), spacing: 12,
                        fitsOnePage: true, gridsOnWideScreens: true) {
             header(deck)
                 .staggerIn(0)
@@ -128,6 +131,7 @@ struct TodayView: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         GaugeToolbarButton { showingGauge = true }
                     }
+                    ToolbarItem(placement: .topBarTrailing) { ProfileMenu() }
                 }
 
             // The deck exists once ANY routine does: with one routine its neighbour is
@@ -583,10 +587,13 @@ struct TodayView: View {
                     .foregroundStyle(Ink.primary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text("Name it, add your grips and timing, and set reminders.")
-                    .font(.system(.footnote, weight: .medium))
-                    .foregroundStyle(Ink.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                // Left out for an extra person, who has no reminders to set.
+                if extraName == nil {
+                    Text("Name it, add your grips and timing, and set reminders.")
+                        .font(.system(.footnote, weight: .medium))
+                        .foregroundStyle(Ink.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 PrimaryGlassButton(title: String(localized: "Build my routine"), tint: Accent.graphite) {
                     builder = .firstRun
