@@ -94,7 +94,9 @@ import run.nuri.getagrip.store.MaxGripGroup
 import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.FingerGlyph
+import run.nuri.getagrip.ui.components.HandMaxChart
 import run.nuri.getagrip.ui.components.MaxChart
+import run.nuri.getagrip.ui.components.MaxChartDays
 import run.nuri.getagrip.ui.components.MaxPoint
 import run.nuri.getagrip.ui.components.MaxSeries
 import run.nuri.getagrip.ui.components.SecondaryButton
@@ -363,16 +365,32 @@ internal fun progressLine(group: MaxGripGroup): String {
             val previous = series[series.size - 2]
             val delta = newest.kg - previous.kg
             val when_ = SHORT_DATE.format(previous.recordedAt.atZone(ZoneId.systemDefault()))
-            parts += if (Math.abs(delta) >= 0.05) {
-                val verb = if (delta > 0) L10n.tr("up") else L10n.tr("down")
-                WeightUnits.tr("%s %s kg since %s", verb, WeightUnits.number(Math.abs(delta), 1), when_)
-            } else {
-                L10n.tr("held since %s", when_)
-            }
+            parts += changeText(delta, when_)
         }
     }
     return parts.joinToString(" · ")
 }
+
+private fun changeText(delta: Double, since: String): String {
+    if (Math.abs(delta) < 0.05) return L10n.tr("held since %s", since)
+    val verb = if (delta > 0) L10n.tr("up") else L10n.tr("down")
+    return WeightUnits.tr("%s %s kg since %s", verb, WeightUnits.number(Math.abs(delta), 1), since)
+}
+
+/// Each hand's own sentence, over its days: "Left, Best 28.3 kg · up 1.4 kg since 25 Nov". One
+/// sentence for the newest record left out whose it was.
+private fun handProgressLine(lines: MaxChartDays): String =
+    listOf(Side.left, Side.right, Side.both).mapNotNull { side ->
+        val best = lines.best(side) ?: return@mapNotNull null
+        val parts = mutableListOf(WeightUnits.tr("Best %s kg", WeightUnits.number(best, 1)))
+        val days = lines.maxes.getValue(side)
+        if (days.size >= 2) {
+            val previous = days[days.size - 2]
+            parts += changeText(days.last().kg - previous.kg, SHORT_DATE.format(previous.day.localDate()))
+        }
+        val name = if (side == Side.both) L10n.tr("Shared max") else side.displayName
+        "$name, ${parts.joinToString(" · ")}"
+    }.joinToString(". ")
 
 private val SHORT_DATE = LocalizedPattern("d MMM")
 
@@ -544,8 +562,20 @@ private fun GripCard(
                     }
                 }
 
-                // A chart needs two points to have a direction; one record is a fact, not a trend.
-                if (group.records.size + tests.size >= 2) {
+                // Hands with maxes of their own; null on a grip with just a shared one.
+                val hands = remember(benchmark) {
+                    MaxChartDays.of(group.records.map { MaxChartDays.Reading(it.side, it.kg, it.recordedAt) },
+                        tests.map { MaxChartDays.Reading(it.side, it.criticalForceKg, it.recordedAt) })
+                }
+                if (hands != null) {
+                    if (hands.isEnoughToDraw) {
+                        val spoken = remember(hands, WeightUnits.current) {
+                            listOfNotNull(group.grip.spoken, handProgressLine(hands), cfLine).joinToString(". ")
+                        }
+                        HandMaxChart(hands, spoken, Modifier.fillMaxWidth())
+                    }
+                } else if (group.records.size + tests.size >= 2) {
+                    // A chart needs two points to have a direction; one record is a fact, not a trend.
                     val summary = listOfNotNull(group.grip.spoken, line, cfLine).joinToString(". ")
                     Box(Modifier.semantics { contentDescription = summary }) {
                         MaxChart(
