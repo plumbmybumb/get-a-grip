@@ -10,7 +10,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import run.nuri.getagrip.runner.RunnerSession
 import run.nuri.getagrip.ui.theme.DarkPalette
@@ -35,6 +36,7 @@ import run.nuri.getagrip.ui.theme.LocalGripPalette
 import run.nuri.getagrip.ui.theme.Metrics
 import run.nuri.getagrip.ui.theme.Motion
 import run.nuri.getagrip.ui.theme.rememberReduceMotion
+import kotlin.math.roundToInt
 
 /// The tracks the system draws bars on, as iOS's `systemFill` (the hold bar) and the lighter
 /// `tertiarySystemFill` (the routine pills), matched per scheme.
@@ -81,15 +83,20 @@ internal fun RunnerTimeBar(
         Crossfade(targetState = key, animationSpec = Motion.state(reduceMotion), label = "time bar") { shown ->
             val fraction = if (shown == key) timeBarFraction(mode, session.repProgress, session.phaseRemainingFraction)
             else if (shown.isRest) 0f else 1f
-            val animated by animateFloatAsState(
+            val animated = animateFloatAsState(
                 targetValue = fraction,
                 animationSpec = if (reduceMotion) snap() else Motion.measuredProgress(),
                 label = "time bar fill",
             )
+            val color = if (needsYou) palette.armed else if (shown.isRest) palette.calm else palette.bleu
             // A rectangle clipped by the track, as the system bar draws it: the last second
-            // of a rest is a sliver on the rounded end, not a round DOT.
-            Box(Modifier.fillMaxHeight().fillMaxWidth(animated)
-                .background(if (needsYou) palette.armed else if (shown.isRest) palette.calm else palette.bleu))
+            // of a rest is a sliver on the rounded end, not a round DOT. The fraction is read
+            // while DRAWING: as a width it composed and laid the bar out again on every frame.
+            Canvas(Modifier.fillMaxSize()) {
+                val width = (size.width * animated.value).roundToInt().toFloat()
+                val left = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+                drawRect(color, Offset(left, 0f), Size(width, size.height))
+            }
         }
     }
 }
