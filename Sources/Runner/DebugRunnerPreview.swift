@@ -10,11 +10,29 @@ enum RunnerCuePreviewPhase {
 
     static var requested: Self? {
         let args = ProcessInfo.processInfo.arguments
+        if RoundsPreviewMoment.requested != nil { return .working }
         if args.contains("-previewRunnerWarning") { return .warning }
         if args.contains("-previewRunnerWorking") { return .working }
         if args.contains("-previewRunnerRelease") { return .releasing }
         if args.contains("-previewRunnerRest") || args.contains("-previewRunnerPaused") { return .resting }
         return nil
+    }
+}
+
+/// `-previewRunnerRounds <moment>`: a routine that rests after both hands, stopped at the
+/// named moment of set 1, rep 3. Add `-previewRunnerTimer`, `-previewRunnerPinch`,
+/// `-previewRunnerNewGrip`, `-previewRunnerNoTarget`, `-previewRunnerActivity` (the real
+/// Live Activity), `-previewRunnerPlainHands` (the ordinary alternating screen, to compare)
+/// or `-previewRunnerRestProgressing` (the clock keeps running).
+enum RoundsPreviewMoment: String {
+    case connecting, leadIn, armed, pulling, slipped, letGo, switching, rest, setBreak, ready
+    case pausedRest, pausedPull, linkLost
+
+    static var requested: Self? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let flag = args.firstIndex(of: "-previewRunnerRounds"), args.indices.contains(flag + 1)
+        else { return nil }
+        return Self(rawValue: args[flag + 1])
     }
 }
 
@@ -25,8 +43,12 @@ struct DebugRunnerPreview: View {
     @State private var preview: RunnerCuePreviewState
 
     init(phase: RunnerCuePreviewPhase, timerOnly: Bool = false, paused: Bool = false) {
-        _preview = State(initialValue: RunnerCuePreviewState(phase: phase,
-                                                             timerOnly: timerOnly, paused: paused))
+        if let moment = RoundsPreviewMoment.requested {
+            _preview = State(initialValue: RunnerCuePreviewState(rounds: moment, timerOnly: timerOnly))
+        } else {
+            _preview = State(initialValue: RunnerCuePreviewState(phase: phase,
+                                                                 timerOnly: timerOnly, paused: paused))
+        }
     }
 
     var body: some View {
@@ -214,6 +236,103 @@ private final class RunnerCuePreviewState {
         }
     }
 
+    /// The two-hands screen at one moment, reached through the engine's own events: whole
+    /// pulls and rests up to rep 3, then the last one stopped part-way.
+    init(rounds moment: RoundsPreviewMoment, timerOnly: Bool) {
+        let arguments = ProcessInfo.processInfo.arguments
+        container = try! ModelContainer(
+            for: SessionTemplate.self, WorkoutLog.self, MaxRecord.self, CriticalForceRecord.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        let grip = arguments.contains("-previewRunnerPinch")
+            ? GripSpec(edgeMM: 50, fingers: [.index, .middle, .ring, .little, .thumb], position: .pinch) : GripSpec()
+        let next = arguments.contains("-previewRunnerNewGrip")
+            ? GripSpec(edgeMM: 20, fingers: .frontTwo, position: .openHand) : grip
+        var draft = RoutineDraft.blank(named: "Daily no-hangs")
+        draft.plan.handMode = arguments.contains("-previewRunnerPlainHands") ? .alternateEachRep : .alternateRounds
+        draft.plan.sets = [grip, next].map { SetPlan(grip: $0, repsPerSide: 6) }
+        if !arguments.contains("-previewRunnerNoTarget") {
+            for index in draft.plan.sets.indices {
+                draft.plan.sets[index].targetLoKg = 12.5
+                draft.plan.sets[index].targetHiKg = 14
+            }
+        }
+        draft.plan.holdSeconds = 10
+        draft.plan.restSeconds = 20
+        draft.plan.setBreakSeconds = 60
+        draft.plan.leadInSeconds = 10
+        template = SessionTemplate(draft: draft, sortIndex: 0)
+        store = TemplateStore(context: container.mainContext, clock: DayClock(),
+                              settings: settings, personal: PersonalSettings(),
+                              storageMode: .localOnly, reminders: nil,
+                              unsavedSessions: UnsavedSessionDraftStore(directory: .temporaryDirectory))
+        device = DeviceStore(client: client)
+        client.connects = moment != .connecting
+        device.connect()
+        let activity: any RunnerActivityPublishing = arguments.contains("-previewRunnerActivity")
+            ? SessionActivityController() : RunnerCuePreviewActivity()
+        session = RunnerSession(template: template, device: device, timerOnly: timerOnly,
+                                liveActivity: activity, draftStore: nil)
+        session.begin()
+
+        var micros: UInt32 = 0
+        func pull(_ kg: Double, seconds: Double) {
+            if timerOnly { return wait(seconds) }
+            for _ in 0..<Int((seconds * 10).rounded()) {
+                client.emit(kg: kg, micros: micros)
+                micros &+= 100_000
+            }
+        }
+        // In steps, as the ticker would: the engine credits a late tick with one second.
+        func wait(_ seconds: Double) {
+            for _ in 0..<Int((seconds * 2).rounded()) { session.debugAdvanceClock(by: 0.5) }
+        }
+        func letGo() { if !timerOnly { pull(0, seconds: 0.2) } }
+        /// Pulls index, index + 1, … with the gap after each one but the last.
+        func pulls(_ count: Int) {
+            for index in 0..<count {
+                pull(13.2, seconds: 10.2)
+                letGo()
+                wait(index.isMultiple(of: 2) ? 5 : 20)
+            }
+        }
+
+        if moment != .connecting { pull(0, seconds: 0.3) }
+        if moment != .connecting, moment != .leadIn { wait(10) }
+        switch moment {
+        case .connecting: break
+        case .leadIn: wait(4)
+        case .armed: pulls(4)
+        case .pulling, .linkLost: pulls(4); pull(13.2, seconds: 6)
+        case .slipped, .pausedPull: pulls(4); pull(13.2, seconds: 6); letGo()
+        case .letGo: pulls(4); pull(13.2, seconds: 10.3)
+        case .switching: pulls(4); pull(13.2, seconds: 10.2); letGo(); wait(2)
+        case .rest, .pausedRest: pulls(5); pull(13.2, seconds: 10.2); letGo(); wait(8)
+        case .setBreak: pulls(11); pull(13.2, seconds: 10.2); letGo(); wait(24)
+        case .ready: pulls(11); pull(13.2, seconds: 10.2); letGo(); wait(54)
+        }
+        if moment == .pausedRest || moment == .pausedPull { session.send(.pause) }
+        let progressing = arguments.contains("-previewRunnerRestProgressing")
+        if !progressing, !arguments.contains("-previewRunnerActivity") { session.end() }
+        if moment == .linkLost {
+            device.disconnect()
+            session.connectionChanged(isConnected: false)
+        }
+        guard !timerOnly, client.connects, moment != .linkLost else { return }
+        if !progressing { device.startStreaming(cause: .manualMeasurement) }
+        let holds = moment == .pulling || moment == .letGo
+        pump = Task { [weak self] in
+            var beat = 0
+            while !Task.isCancelled {
+                guard let self else { return }
+                self.client.emit(kg: holds ? 13.2 + 0.4 * sin(Double(beat) * 0.35) : 0, micros: micros)
+                beat += 1
+                micros &+= 100_000
+                do { try await Task.sleep(for: .milliseconds(100)) }
+                catch { return }
+            }
+        }
+    }
+
     /// `-previewRunnerWave`: a pull with a SHAPE — the ramp on, a wobble about the
     /// load, a settle — for screenshots that judge the graph. The flat line the fixtures
     /// draw by default is right for geometry tests and wrong for looking at a trace.
@@ -240,7 +359,8 @@ private final class RunnerCuePreviewClient: ProgressorClient {
     var onDiagnostic: ((ProgressorClientDiagnostic) -> Void)?
     private(set) var state: ProgressorConnectionState = .idle
     var deviceName: String? { "Preview gauge" }
-    func connect() { state = .connected; onStateChange?(state) }
+    var connects = true
+    func connect() { state = connects ? .connected : .connecting; onStateChange?(state) }
     func disconnect() { state = .idle; onStateChange?(state) }
     func send(_ command: ProgressorCommand) {}
     func startStreaming(cause: StreamStartCause) {}

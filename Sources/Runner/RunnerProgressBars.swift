@@ -5,7 +5,7 @@ import SwiftUI
 
 // MARK: - Where the session's position lives on the runner
 
-// Two rows in the panel, between the hero numbers and the SET / PULL labels:
+// Two rows in the panel, between the hero numbers and the SET / REP labels:
 //
 // 1. `RunnerTimeBar` — ONE full-width bar that is always there, so the panel never
 //    changes shape between pull and rest: the hold filling in bleu while you pull, the
@@ -242,8 +242,11 @@ struct RunnerTimeBar: View {
     var session: RunnerSession
     var mode: Mode
     /// Changes per pull / per rest, so each gets a fresh layer: the hold that ends
-    /// fades out FULL, the rest that ends fades out EMPTY.
+    /// fades out FULL, the rest that ends fades out EMPTY. A set break and the lead-in it
+    /// absorbed are one rest (`RunnerSnapshot.countdownSlot`).
     var identity: Int
+    /// The fill waits on you: the short switch between two hands, or a stopped hold there.
+    var needsYou = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -262,7 +265,7 @@ struct RunnerTimeBar: View {
                 // second of a rest is a sliver on the rounded end, not a round DOT (a
                 // circle is a session in this app).
                 Rectangle()
-                    .fill(isRest ? StatusTint.calm : StatusTint.engaged)
+                    .fill(needsYou ? StatusTint.armed : isRest ? StatusTint.calm : StatusTint.engaged)
                     .frame(width: proxy.size.width * max(0, min(1, fraction)))
                     .animation(reduceMotion ? nil : Motion.measuredProgress, value: fraction)
             }

@@ -11,7 +11,7 @@ struct RunnerScreenBorder: View {
     private var tint: Color {
         switch cue {
         case .pulling: StatusTint.engaged
-        case .releasing: StatusTint.armed
+        case .releasing, .switching: StatusTint.armed
         case .warning: StatusTint.alarm
         case .resting: Ink.tertiary.opacity(0.65)
         }
