@@ -42,13 +42,15 @@ internal fun AdaptiveActionRow(
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val horizontalInsets = with(density) { (Metrics.buttonHorizontalPadding * 2 + iconAllowance).roundToPx() }
         val columns = remember(labels, maxWidth, spacing, iconAllowance, style, density.density, density.fontScale) {
-            val variants = labels.flatten()
             (labels.size downTo 1).firstOrNull { count ->
-                val width = with(density) {
-                    ((maxWidth - spacing * (count - 1)) / count).roundToPx()
-                } - horizontalInsets
-                width > 0 && variants.all { label ->
-                    measurer.measure(label, style, softWrap = false, maxLines = 1).size.width <= width
+                // A last row that is not full gives its cells more room.
+                labels.chunked(count).all { row ->
+                    val width = with(density) {
+                        ((maxWidth - spacing * (row.size - 1)) / row.size).roundToPx()
+                    } - horizontalInsets
+                    width > 0 && row.flatten().all { label ->
+                        measurer.measure(label, style, softWrap = false, maxLines = 1).size.width <= width
+                    }
                 }
             } ?: 1
         }
