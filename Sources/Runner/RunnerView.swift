@@ -1617,8 +1617,8 @@ struct RunnerView: View {
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.75)
                         // Two lines at the large sizes: on one it runs into the ring.
-                        .padding(.horizontal, session.snapshot.showsTwoHands
-                                 && typeSize.isAccessibilitySize ? 56 : 24)
+                        .padding(.horizontal, !session.snapshot.showsTwoHands ? 24
+                                 : typeSize.isAccessibilitySize ? 56 : 36)
                 }
             }
         }
