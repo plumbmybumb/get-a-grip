@@ -56,18 +56,19 @@ enum PlanMath {
     /// 1. **kilograms typed on this set** — the most specific thing anyone can say, and
     ///    a number a person typed must never be second-guessed by arithmetic;
     /// 2. **this set's own percentage** of `maxKg`;
-    /// 3. **the routine's percentage** of `maxKg` — the inheritance that makes "all six
+    /// 3. **the routine's kilograms**, for the sets with no target of their own;
+    /// 4. **the routine's percentage** of `maxKg` — the inheritance that makes "all six
     ///    sets at 17–22 %" a single edit, exactly like `hold` and `rest`;
-    /// 4. **nothing**.
+    /// 5. **nothing**.
     ///
     /// `maxKg` is the REFERENCE the percentage is of — a max or a critical force, per
-    /// `targetBasis`; `referenceKg` picks it. nil collapses 2 and 3 to nothing rather than
+    /// `targetBasis`; `referenceKg` picks it. nil collapses 2 and 4 to nothing rather than
     /// to a guess: there is no percentage of a number nobody has recorded, and inventing
     /// one would put a confident kilogram figure on a screen somebody trains against.
     static func targetBand(_ set: SetPlan, in plan: SessionPlan,
                            maxKg: Double?) -> ClosedRange<Double>? {
-        if let explicit = set.targetBand { return explicit }
-        guard let percent = set.targetPercentBand ?? plan.targetPercentBand,
+        if let explicit = targetKilograms(set, in: plan) { return explicit }
+        guard let percent = targetPercent(set, in: plan),
               let maxKg, maxKg > 0 else { return nil }
         let lo = roundedToHalfKg(maxKg * percent.lowerBound)
         let hi = roundedToHalfKg(maxKg * percent.upperBound)
@@ -108,15 +109,22 @@ enum PlanMath {
         }
     }
 
-    /// The percentage band a set will USE, ignoring any kg override — what the builder
-    /// shows as "following the routine". nil when neither level sets one.
+    /// The percentage band a set will USE, ignoring a kg band of its own — what the builder
+    /// shows as "following the routine". nil when neither level sets one, or when what the
+    /// routine sets is kilograms.
     static func targetPercent(_ set: SetPlan, in plan: SessionPlan) -> ClosedRange<Double>? {
-        set.targetPercentBand ?? plan.targetPercentBand
+        set.targetPercentBand ?? (plan.targetBand == nil ? plan.targetPercentBand : nil)
+    }
+
+    /// The kilograms a set will USE: its own, or the routine's when it has no target of its
+    /// own. The set's own percentage outranks the routine's kilograms.
+    static func targetKilograms(_ set: SetPlan, in plan: SessionPlan) -> ClosedRange<Double>? {
+        set.targetBand ?? (set.targetPercentBand == nil ? plan.targetBand : nil)
     }
 
     /// The load for ONE rep, resolved against that rep's hand. A set covers both hands and
     /// they do not share a max, so this is computed per REP — see `sequence`. A kg band
-    /// typed on the set stays hand-agnostic: splitting a typed 8 kg into 8.4 / 7.6 would
+    /// typed on the set or the routine stays hand-agnostic: splitting a typed 8 kg into 8.4 / 7.6 would
     /// second-guess a number a person typed. Per-hand loads come from percentages.
     static func targetBand(_ set: SetPlan, in plan: SessionPlan, side: Side, maxes: MaxTable,
                            criticalForces: CriticalForceTable = CriticalForceTable()) -> ClosedRange<Double>? {
@@ -624,7 +632,7 @@ enum PlanMath {
         // user has emptied out, and a band left on it prescribes nothing.
         let live = plan.executable
         for set in live.sets {
-            if let kg = set.targetBand {
+            if let kg = targetKilograms(set, in: live) {
                 for side in Set(handSequence(set, in: live)) {
                     guard let maxKg = maxes.max(grip: set.grip.key, side: side),
                           maxKg > 0 else { continue }

@@ -55,6 +55,27 @@
       "name" : "planCriticalForce",
       "targetBasis" : "criticalForce",
       "type" : "SessionPlan"
+    },
+    {
+      "canonical" : "{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":5,\"name\":\"New\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[],\"startingHand\":\"left\",\"targetHiKg\":15.5,\"targetLoKg\":12,\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true}",
+      "input" : "{\"name\":\"New\",\"targetLoKg\":12,\"targetHiKg\":15.5}",
+      "name" : "planKilograms",
+      "targetBasis" : "max",
+      "type" : "SessionPlan"
+    },
+    {
+      "canonical" : "{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":5,\"name\":\"New\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[],\"startingHand\":\"left\",\"targetHiKg\":1000,\"targetLoKg\":0,\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true}",
+      "input" : "{\"name\":\"New\",\"targetLoKg\":-3,\"targetHiKg\":99999}",
+      "name" : "planKilogramsAreClamped",
+      "targetBasis" : "max",
+      "type" : "SessionPlan"
+    },
+    {
+      "canonical" : "{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":5,\"name\":\"New\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[],\"startingHand\":\"left\",\"targetHiKg\":15.5,\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true}",
+      "input" : "{\"name\":\"New\",\"targetLoKg\":\"12\",\"targetHiKg\":15.5}",
+      "name" : "planKilogramsOfTheWrongType",
+      "targetBasis" : "max",
+      "type" : "SessionPlan"
     }
   ],
   "description" : "fold: CriticalForceTable.folding over raw tests (standard protocol 7:3x24 only; invalid kg skipped BEFORE choosing the newest; asOf inclusive; a recordedAt tie goes to the later entry) and the lookups with hand fallback (criticalForce) and without (exact). codable: lenient decode of input, canonical re-encode, and what targetBasis reads as. resolution: more plans in the plan.json\/tables.json\/expected.json shape.",
@@ -433,6 +454,708 @@
     }
   ],
   "resolution" : [
+    {
+      "criticalForces" : [
+        {
+          "grip" : "20|IMR|halfCrimp",
+          "kg" : 15,
+          "side" : "left"
+        },
+        {
+          "grip" : "20|IMR|halfCrimp",
+          "kg" : 16,
+          "side" : "both"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 19,
+          "side" : "right"
+        }
+      ],
+      "maxes" : [
+        {
+          "grip" : "20|IMR|halfCrimp",
+          "kg" : 40,
+          "side" : "both"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 50,
+          "side" : "left"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 45,
+          "side" : "right"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 42,
+          "seconds" : 10,
+          "side" : "left"
+        },
+        {
+          "grip" : "15|IM|openHand",
+          "kg" : 20,
+          "side" : "both"
+        }
+      ],
+      "missing" : [
+
+      ],
+      "name" : "routineKilograms",
+      "peakIntensity" : 0.775,
+      "plan" : "{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":0,\"name\":\"Routine kilograms\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMR\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000021\",\"repsPerSide\":2},{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000022\",\"repsPerSide\":1,\"targetHiPercent\":0.6,\"targetLoPercent\":0.5},{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000023\",\"repsPerSide\":1,\"targetHiKg\":10,\"targetLoKg\":8},{\"grip\":{\"edgeMM\":15,\"fingers\":\"IM\",\"position\":\"openHand\"},\"id\":\"00000000-0000-0000-0000-000000000024\",\"repsPerSide\":1}],\"startingHand\":\"left\",\"targetHiKg\":15.5,\"targetLoKg\":12,\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true}",
+      "slots" : [
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 0,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 0,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 2,
+          "setIndex" : 0,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 3,
+          "setIndex" : 0,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 1,
+          "side" : "left",
+          "targetHi" : 30,
+          "targetLo" : 25
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 1,
+          "side" : "right",
+          "targetHi" : 27,
+          "targetLo" : 22.5
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 2,
+          "side" : "left",
+          "targetHi" : 10,
+          "targetLo" : 8
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 2,
+          "side" : "right",
+          "targetHi" : 10,
+          "targetLo" : 8
+        },
+        {
+          "basis" : "max",
+          "grip" : "15|IM|openHand",
+          "repIndex" : 0,
+          "setIndex" : 3,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "15|IM|openHand",
+          "repIndex" : 1,
+          "setIndex" : 3,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        }
+      ],
+      "untargetedGripCount" : 0
+    },
+    {
+      "criticalForces" : [
+
+      ],
+      "maxes" : [
+
+      ],
+      "missing" : [
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "maxSeconds" : null,
+          "side" : "left"
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "maxSeconds" : null,
+          "side" : "right"
+        }
+      ],
+      "name" : "routineKilogramsNothingOnFile",
+      "peakIntensity" : 0.6,
+      "plan" : "{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":0,\"name\":\"Routine kilograms\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMR\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000021\",\"repsPerSide\":2},{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000022\",\"repsPerSide\":1,\"targetHiPercent\":0.6,\"targetLoPercent\":0.5},{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000023\",\"repsPerSide\":1,\"targetHiKg\":10,\"targetLoKg\":8},{\"grip\":{\"edgeMM\":15,\"fingers\":\"IM\",\"position\":\"openHand\"},\"id\":\"00000000-0000-0000-0000-000000000024\",\"repsPerSide\":1}],\"startingHand\":\"left\",\"targetHiKg\":15.5,\"targetLoKg\":12,\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true}",
+      "slots" : [
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 0,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 0,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 2,
+          "setIndex" : 0,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 3,
+          "setIndex" : 0,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 1,
+          "side" : "left",
+          "targetHi" : null,
+          "targetLo" : null
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 1,
+          "side" : "right",
+          "targetHi" : null,
+          "targetLo" : null
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 2,
+          "side" : "left",
+          "targetHi" : 10,
+          "targetLo" : 8
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 2,
+          "side" : "right",
+          "targetHi" : 10,
+          "targetLo" : 8
+        },
+        {
+          "basis" : "max",
+          "grip" : "15|IM|openHand",
+          "repIndex" : 0,
+          "setIndex" : 3,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "15|IM|openHand",
+          "repIndex" : 1,
+          "setIndex" : 3,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        }
+      ],
+      "untargetedGripCount" : 1
+    },
+    {
+      "criticalForces" : [
+        {
+          "grip" : "20|IMR|halfCrimp",
+          "kg" : 15,
+          "side" : "left"
+        },
+        {
+          "grip" : "20|IMR|halfCrimp",
+          "kg" : 16,
+          "side" : "both"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 19,
+          "side" : "right"
+        }
+      ],
+      "maxes" : [
+        {
+          "grip" : "20|IMR|halfCrimp",
+          "kg" : 40,
+          "side" : "both"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 50,
+          "side" : "left"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 45,
+          "side" : "right"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 42,
+          "seconds" : 10,
+          "side" : "left"
+        },
+        {
+          "grip" : "15|IM|openHand",
+          "kg" : 20,
+          "side" : "both"
+        }
+      ],
+      "missing" : [
+
+      ],
+      "name" : "routineKilogramsWinOverItsPercentage",
+      "peakIntensity" : 0.775,
+      "plan" : "{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":0,\"name\":\"Kilograms beside a percentage\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMR\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000021\",\"repsPerSide\":2},{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000022\",\"repsPerSide\":1,\"targetHiPercent\":0.6,\"targetLoPercent\":0.5},{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000023\",\"repsPerSide\":1,\"targetHiKg\":10,\"targetLoKg\":8},{\"grip\":{\"edgeMM\":15,\"fingers\":\"IM\",\"position\":\"openHand\"},\"id\":\"00000000-0000-0000-0000-000000000024\",\"repsPerSide\":1}],\"startingHand\":\"left\",\"targetBasis\":\"criticalForce\",\"targetHiKg\":15.5,\"targetHiPercent\":0.8,\"targetLoKg\":12,\"targetLoPercent\":0.7,\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true}",
+      "slots" : [
+        {
+          "basis" : "criticalForce",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 0,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "criticalForce",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 0,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "criticalForce",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 2,
+          "setIndex" : 0,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "criticalForce",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 3,
+          "setIndex" : 0,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 1,
+          "side" : "left",
+          "targetHi" : 30,
+          "targetLo" : 25
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 1,
+          "side" : "right",
+          "targetHi" : 27,
+          "targetLo" : 22.5
+        },
+        {
+          "basis" : "criticalForce",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 2,
+          "side" : "left",
+          "targetHi" : 10,
+          "targetLo" : 8
+        },
+        {
+          "basis" : "criticalForce",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 2,
+          "side" : "right",
+          "targetHi" : 10,
+          "targetLo" : 8
+        },
+        {
+          "basis" : "criticalForce",
+          "grip" : "15|IM|openHand",
+          "repIndex" : 0,
+          "setIndex" : 3,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "criticalForce",
+          "grip" : "15|IM|openHand",
+          "repIndex" : 1,
+          "setIndex" : 3,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        }
+      ],
+      "untargetedGripCount" : 0
+    },
+    {
+      "criticalForces" : [
+        {
+          "grip" : "20|IMR|halfCrimp",
+          "kg" : 15,
+          "side" : "left"
+        },
+        {
+          "grip" : "20|IMR|halfCrimp",
+          "kg" : 16,
+          "side" : "both"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 19,
+          "side" : "right"
+        }
+      ],
+      "maxes" : [
+        {
+          "grip" : "20|IMR|halfCrimp",
+          "kg" : 40,
+          "side" : "both"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 50,
+          "side" : "left"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 45,
+          "side" : "right"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 42,
+          "seconds" : 10,
+          "side" : "left"
+        },
+        {
+          "grip" : "15|IM|openHand",
+          "kg" : 20,
+          "side" : "both"
+        }
+      ],
+      "missing" : [
+
+      ],
+      "name" : "routineKilogramsOnTheSets",
+      "peakIntensity" : 0.775,
+      "plan" : "{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":0,\"name\":\"Routine kilograms\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMR\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000021\",\"repsPerSide\":2,\"targetHiKg\":15.5,\"targetLoKg\":12},{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000022\",\"repsPerSide\":1,\"targetHiPercent\":0.6,\"targetLoPercent\":0.5},{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000023\",\"repsPerSide\":1,\"targetHiKg\":10,\"targetLoKg\":8},{\"grip\":{\"edgeMM\":15,\"fingers\":\"IM\",\"position\":\"openHand\"},\"id\":\"00000000-0000-0000-0000-000000000024\",\"repsPerSide\":1,\"targetHiKg\":15.5,\"targetLoKg\":12}],\"startingHand\":\"left\",\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true}",
+      "slots" : [
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 0,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 0,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 2,
+          "setIndex" : 0,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 3,
+          "setIndex" : 0,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 1,
+          "side" : "left",
+          "targetHi" : 30,
+          "targetLo" : 25
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 1,
+          "side" : "right",
+          "targetHi" : 27,
+          "targetLo" : 22.5
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 2,
+          "side" : "left",
+          "targetHi" : 10,
+          "targetLo" : 8
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 2,
+          "side" : "right",
+          "targetHi" : 10,
+          "targetLo" : 8
+        },
+        {
+          "basis" : "max",
+          "grip" : "15|IM|openHand",
+          "repIndex" : 0,
+          "setIndex" : 3,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "15|IM|openHand",
+          "repIndex" : 1,
+          "setIndex" : 3,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        }
+      ],
+      "untargetedGripCount" : 0
+    },
+    {
+      "criticalForces" : [
+        {
+          "grip" : "20|IMR|halfCrimp",
+          "kg" : 15,
+          "side" : "left"
+        },
+        {
+          "grip" : "20|IMR|halfCrimp",
+          "kg" : 16,
+          "side" : "both"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 19,
+          "side" : "right"
+        }
+      ],
+      "maxes" : [
+        {
+          "grip" : "20|IMR|halfCrimp",
+          "kg" : 40,
+          "side" : "both"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 50,
+          "side" : "left"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 45,
+          "side" : "right"
+        },
+        {
+          "grip" : "20|IMRL|halfCrimp",
+          "kg" : 42,
+          "seconds" : 10,
+          "side" : "left"
+        },
+        {
+          "grip" : "15|IM|openHand",
+          "kg" : 20,
+          "side" : "both"
+        }
+      ],
+      "missing" : [
+
+      ],
+      "name" : "routineKilogramsWinOnTheSets",
+      "peakIntensity" : 0.775,
+      "plan" : "{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":0,\"name\":\"Kilograms beside a percentage\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMR\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000021\",\"repsPerSide\":2,\"targetHiKg\":15.5,\"targetLoKg\":12},{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000022\",\"repsPerSide\":1,\"targetHiPercent\":0.6,\"targetLoPercent\":0.5},{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000023\",\"repsPerSide\":1,\"targetHiKg\":10,\"targetLoKg\":8},{\"grip\":{\"edgeMM\":15,\"fingers\":\"IM\",\"position\":\"openHand\"},\"id\":\"00000000-0000-0000-0000-000000000024\",\"repsPerSide\":1,\"targetHiKg\":15.5,\"targetLoKg\":12}],\"startingHand\":\"left\",\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true}",
+      "slots" : [
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 0,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 0,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 2,
+          "setIndex" : 0,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMR|halfCrimp",
+          "repIndex" : 3,
+          "setIndex" : 0,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 1,
+          "side" : "left",
+          "targetHi" : 30,
+          "targetLo" : 25
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 1,
+          "side" : "right",
+          "targetHi" : 27,
+          "targetLo" : 22.5
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 0,
+          "setIndex" : 2,
+          "side" : "left",
+          "targetHi" : 10,
+          "targetLo" : 8
+        },
+        {
+          "basis" : "max",
+          "grip" : "20|IMRL|halfCrimp",
+          "repIndex" : 1,
+          "setIndex" : 2,
+          "side" : "right",
+          "targetHi" : 10,
+          "targetLo" : 8
+        },
+        {
+          "basis" : "max",
+          "grip" : "15|IM|openHand",
+          "repIndex" : 0,
+          "setIndex" : 3,
+          "side" : "left",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        },
+        {
+          "basis" : "max",
+          "grip" : "15|IM|openHand",
+          "repIndex" : 1,
+          "setIndex" : 3,
+          "side" : "right",
+          "targetHi" : 15.5,
+          "targetLo" : 12
+        }
+      ],
+      "untargetedGripCount" : 0
+    },
     {
       "criticalForces" : [
         {

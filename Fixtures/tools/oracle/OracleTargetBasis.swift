@@ -276,7 +276,37 @@ private func extraResolutions() -> [TBResolution] {
     oneHand.name = "One hand at a time"
     oneHand.handMode = .alternateEachSet
     oneHand.startingHand = .right
+    // The routine's KILOGRAMS (2026-12-22): every set without a target of its own takes them,
+    // whatever its grip; a set's own percentage or kilograms still wins, and the routine's
+    // percentage beside them says nothing.
+    var kilograms = SessionPlan()
+    kilograms.name = "Routine kilograms"
+    kilograms.handMode = .alternateEachRep
+    kilograms.targetLoKg = 12
+    kilograms.targetHiKg = 15.5
+    var ownKg = SetPlan(grip: g4, repsPerSide: 1, targetLoKg: 8, targetHiKg: 10)
+    ownKg.id = stable(23)
+    kilograms.sets = [percentSet(21, g3, reps: 2, lo: nil, hi: nil),
+                      percentSet(22, g4, reps: 1, lo: 0.5, hi: 0.6),
+                      ownKg,
+                      percentSet(24, g2, reps: 1, lo: nil, hi: nil)]
+    var beside = kilograms
+    beside.name = "Kilograms beside a percentage"
+    beside.targetLoPercent = 0.7
+    beside.targetHiPercent = 0.8
+    beside.targetBasisRaw = "criticalForce"
+    let demoted = [("routineKilogramsOnTheSets", kilograms), ("routineKilogramsWinOnTheSets", beside)]
+        .map { name, plan in
+            var draft = RoutineDraft()
+            draft.plan = plan
+            return resolve(name, plan: draft.normalized.plan, maxes: mainMaxes(), cfs: mainCriticalForces())
+        }
     return [
+        resolve("routineKilograms", plan: kilograms, maxes: mainMaxes(), cfs: mainCriticalForces()),
+        resolve("routineKilogramsNothingOnFile", plan: kilograms, maxes: [], cfs: []),
+        resolve("routineKilogramsWinOverItsPercentage", plan: beside, maxes: mainMaxes(),
+                cfs: mainCriticalForces()),
+    ] + demoted + [
         // A both-hands rep resolves ONLY against a both-hands CF: two hand CFs are never summed.
         resolve("bothHandsNeedABothHandsCF", plan: both, maxes: [],
                 cfs: [TBCF(grip: g3.key, side: "left", kg: 15), TBCF(grip: g3.key, side: "right", kg: 17)]),
@@ -342,6 +372,9 @@ private func codableCases() -> [TBCodable] {
         ("planAbsentKeyIsMax", "SessionPlan", #"{"name":"Old","targetLoPercent":0.2,"targetHiPercent":0.3}"#),
         ("planCriticalForce", "SessionPlan",
          #"{"name":"New","targetLoPercent":0.7,"targetHiPercent":0.8,"targetBasis":"criticalForce"}"#),
+        ("planKilograms", "SessionPlan", #"{"name":"New","targetLoKg":12,"targetHiKg":15.5}"#),
+        ("planKilogramsAreClamped", "SessionPlan", #"{"name":"New","targetLoKg":-3,"targetHiKg":99999}"#),
+        ("planKilogramsOfTheWrongType", "SessionPlan", #"{"name":"New","targetLoKg":"12","targetHiKg":15.5}"#),
     ]
     return inputs.map { name, type, input in
         let data = Data(input.utf8)

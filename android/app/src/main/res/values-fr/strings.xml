@@ -965,6 +965,7 @@
     <string name="s_routine_target_of_max_no_max_for_this_grip_yet">Cible de la routine : %s du max. Pas encore de max pour cette prise.</string>
     <string name="s_routine_target_of_your_lld_s_max_no_lld_s_max_for_this_g">Cible de la routine : %1$s de ton max sur %2$d s. Pas encore de max sur %3$d s pour cette prise.</string>
     <string name="s_routine_target_so">Cible de la routine : %1$s, soit %2$s.</string>
+    <string name="s_routine_target">Cible de la routine : %s.</string>
     <string name="s_routines_lld_workouts_lld_maxes_lld_tests_lld">Routines : %1$d · Séances : %2$d · Max : %3$d · Tests : %4$d</string>
     <string name="s_saved_24f3f7">ENREGISTRÉ</string>
     <string name="s_session_lld">SÉANCE %d</string>

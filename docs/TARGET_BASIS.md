@@ -63,8 +63,17 @@ all run; `RoutineShare` itself carries the plan VERBATIM (routine-level basis in
 
 1. kilograms typed on the set (basis ignored entirely);
 2. the set's own percentage, **of the set's own basis**;
-3. the routine's percentage, **of the routine's basis**;
-4. nothing.
+3. the routine's **kilograms** (2026-12-22), for a set with no target of its own;
+4. the routine's percentage, **of the routine's basis**;
+5. nothing.
+
+The routine's kilograms are `SessionPlan.targetLoKg` / `targetHiKg` (JSON keys of the same
+names, optional, decoded through `SetPlan.kilograms`). Like the basis they are **not stored**:
+`RoutineDraft.normalized` writes them onto every set without a target of its own before the
+percentage is demoted, and clears them, so an older build reads ordinary per-set kilograms.
+The builder folds a band every set shares back up when it opens
+(`BuilderDraftPreparation.promotingUniformBand`). `PlanMath.targetKilograms` is the one
+reader; `PlanMath.targetPercent` is nil for a set that takes the routine's kilograms.
 
 `PlanMath.targetBasis(set, in: plan)` = the set's basis when the set has its own percentage
 band, else the routine's — the basis always travels with the band it belongs to (a set with

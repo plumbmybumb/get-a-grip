@@ -9924,6 +9924,16 @@
         }
       }
     },
+    "Routine target: %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cible de la routine : %@."
+          }
+        }
+      }
+    },
     "Routines: %lld · Workouts: %lld · Maxes: %lld · Tests: %lld": {
       "localizations": {
         "fr": {

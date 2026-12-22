@@ -14,7 +14,7 @@ import run.nuri.getagrip.R
 // twice: once positioned (`%1$s · %2$s`) and once under the unpositioned
 // alias `:engine` writes, so both resolve to the one positioned resource.
 
-val STRING_KEYS: Map<String, Int> = buildMap(1492) {
+val STRING_KEYS: Map<String, Int> = buildMap(1493) {
     string_keysChunk0(this)
     string_keysChunk1(this)
     string_keysChunk2(this)
@@ -1120,6 +1120,7 @@ private fun string_keysChunk7(into: MutableMap<String, Int>) {
     into["Routine target: %s of max. No max for this grip yet."] = R.string.s_routine_target_of_max_no_max_for_this_grip_yet
     into["Routine target: %s of your %d s max. No %d s max for this grip yet."] = R.string.s_routine_target_of_your_lld_s_max_no_lld_s_max_for_this_g
     into["Routine target: %s, so %s."] = R.string.s_routine_target_so
+    into["Routine target: %s."] = R.string.s_routine_target
     into["Routines: %1\$d · Workouts: %2\$d · Maxes: %3\$d · Tests: %4\$d"] = R.string.s_routines_lld_workouts_lld_maxes_lld_tests_lld
     into["Routines: %d · Workouts: %d · Maxes: %d · Tests: %d"] = R.string.s_routines_lld_workouts_lld_maxes_lld_tests_lld
     into["SAVED"] = R.string.s_saved_24f3f7
@@ -1248,10 +1249,10 @@ private fun string_keysChunk7(into: MutableMap<String, Int>) {
     into["Start without a gauge"] = R.string.s_start_without_a_gauge
     into["Started"] = R.string.s_started
     into["Starts on the left hand"] = R.string.s_starts_on_the_left_hand
-    into["Starts on the right hand"] = R.string.s_starts_on_the_right_hand
 }
 
 private fun string_keysChunk8(into: MutableMap<String, Int>) {
+    into["Starts on the right hand"] = R.string.s_starts_on_the_right_hand
     into["Status"] = R.string.s_status
     into["Stays on this device, not in iCloud."] = R.string.s_stays_on_this_device_not_in_icloud
     into["Steady climbing to keep what you have, between easy mileage and your limit."] = R.string.s_steady_climbing_to_keep_what_you_have_between_easy_milea
@@ -1401,10 +1402,10 @@ private fun string_keysChunk8(into: MutableMap<String, Int>) {
     into["Weight targets"] = R.string.s_weight_targets
     into["Weight targets updated"] = R.string.s_weight_targets_updated
     into["Weight units"] = R.string.s_weight_units
-    into["Weighted hangs"] = R.string.s_weighted_hangs
 }
 
 private fun string_keysChunk9(into: MutableMap<String, Int>) {
+    into["Weighted hangs"] = R.string.s_weighted_hangs
     into["Weighted or max hangs done without the gauge."] = R.string.s_weighted_or_max_hangs_done_without_the_gauge
     into["Weiheng"] = R.string.s_weiheng
     into["What are you measuring?"] = R.string.s_what_are_you_measuring

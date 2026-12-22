@@ -328,6 +328,12 @@ struct SessionPlan: Hashable, Sendable, Codable {
     /// and go stale the next time a max is recorded.
     var targetLoPercent: Double? = nil
     var targetHiPercent: Double? = nil
+    /// The routine's target in KILOGRAMS (2026-12-22): one typed load for every set without
+    /// a target of its own, the same on each hand. It outranks the routine's percentage and
+    /// no max is needed. NOT a SwiftData column: `RoutineDraft.normalized` demotes it onto
+    /// the sets, where every older build already reads kilograms.
+    var targetLoKg: Double? = nil
+    var targetHiKg: Double? = nil
     /// Which max the routine's percentage is of — see `SetPlan.targetMaxSeconds`. NOT a
     /// SwiftData column: `RoutineDraft.normalized` demotes the routine band onto the sets
     /// (this with it) before every save, so it lives only in a draft and a share code.
@@ -348,6 +354,9 @@ struct SessionPlan: Hashable, Sendable, Codable {
     var targetPercentBand: ClosedRange<Double>? {
         SetPlan.band(lo: targetLoPercent, hi: targetHiPercent)
     }
+
+    /// The routine's kilograms, normalized like `targetPercentBand`.
+    var targetBand: ClosedRange<Double>? { SetPlan.band(lo: targetLoKg, hi: targetHiKg) }
 
     /// Shared with the editor so typed values survive persistence and sharing.
     static let setBreakRange = 0...900
@@ -374,6 +383,7 @@ struct SessionPlan: Hashable, Sendable, Codable {
         case targetMaxSeconds
         case pausesAboveTargetBand
         case targetBasisRaw = "targetBasis"
+        case targetLoKg, targetHiKg
     }
 
     /// Which edges of the target band stop the rep clock — the two stored flags as the one
@@ -429,6 +439,8 @@ extension SessionPlan {
         self.targetHiPercent = c.optional(.targetHiPercent).map { SetPlan.percentRange.clamping($0) }
         self.targetMaxSeconds = SetPlan.maxSeconds(c.optional(.targetMaxSeconds))
         self.targetBasisRaw = SetPlan.basisRaw(c.optional(.targetBasisRaw))
+        self.targetLoKg = SetPlan.kilograms(c.optional(.targetLoKg))
+        self.targetHiKg = SetPlan.kilograms(c.optional(.targetHiKg))
     }
 }
 
@@ -584,9 +596,21 @@ struct RoutineDraft: Hashable, Sendable, Codable {
             out.plan.targetHiPercent = lo
         }
         out.plan = Self.consolidatingInheritance(out.plan)
-        // DEMOTE a legacy routine-level band onto the sets and clear it, so "load lives
-        // per set" holds for older routines. Resolution-preserving: a set with its own
-        // target already outranked it; one without now shows the numbers it inherited.
+        // DEMOTE the routine-level band onto the sets and clear it, so "load lives per set"
+        // holds in storage. Resolution-preserving: a set with its own target already
+        // outranked it; one without now shows the numbers it inherited. Kilograms first,
+        // as in `PlanMath.targetBand`: once they land, the percentage finds no set to fill.
+        if let band = out.plan.targetBand {
+            out.plan.sets = out.plan.sets.map { set in
+                guard !set.hasTarget, !set.hasPercentTarget else { return set }
+                var s = set
+                s.targetLoKg = band.lowerBound
+                s.targetHiKg = band.upperBound
+                return s
+            }
+            out.plan.targetLoKg = nil
+            out.plan.targetHiKg = nil
+        }
         if let band = out.plan.targetPercentBand {
             out.plan.sets = out.plan.sets.map { set in
                 guard !set.hasTarget, !set.hasPercentTarget else { return set }

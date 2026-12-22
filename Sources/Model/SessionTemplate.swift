@@ -185,7 +185,7 @@ extension SessionTemplate {
         // `normalized` is the ONE guarantee that no routine-level basis reaches disk: it
         // demotes the band onto the sets and clears the plan's basis, so the stored row
         // needs no column for it. A band left here would be read back as % of MAX.
-        assert(source.targetBasisRaw == nil && source.targetPercentBand == nil,
+        assert(source.targetBasisRaw == nil && source.targetPercentBand == nil && source.targetBand == nil,
                "normalized must demote the routine band and its basis before a save")
         sets = source.sets
         sessionsPerDay = clean.sessionsPerDay
