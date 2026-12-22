@@ -122,6 +122,7 @@ fileprivate struct StyleSpec {
 /// Preview and export for one five-week History card.
 struct ShareCalendarSheet: View {
     @Environment(\.weightUnit) private var weightUnit
+    @Environment(\.extraName) private var extraName
     let request: ShareCalendarRequest
     var onClose: () -> Void
 
@@ -381,7 +382,7 @@ struct ShareCalendarSheet: View {
         guard !Task.isCancelled, options == renderOptions, let png else { return }
         preparedImage = PreparedImage(options: options, image: RenderedShareCalendar(
             image: UIImage(cgImage: cgImage, scale: 3, orientation: .up),
-            file: SharePNG(data: png, filename: "get-a-grip-5-weeks.png")))
+            file: SharePNG(data: png, filename: ExportFileName.name("get-a-grip-5-weeks.png", for: extraName))))
     }
 
     private struct RenderOptions: Equatable {

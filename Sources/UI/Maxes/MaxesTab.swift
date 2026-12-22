@@ -30,6 +30,7 @@ struct MaxesTab: View {
     private var tests: [CriticalForceRecord]
 
     @Environment(TemplateStore.self) private var templates
+    @Environment(\.extraName) private var extraName
 
     @State private var measuring: MeasureTarget?
     @State private var choosingMode: GripSpec?
@@ -47,7 +48,7 @@ struct MaxesTab: View {
 
     var body: some View {
         let gripGroups = groups
-        ScreenScaffold(title: String(localized: "Benchmarks"), subtitle: subtitle,
+        ScreenScaffold(title: String(localized: "Benchmarks"), subtitle: (subtitle ?? "").naming(extraName),
                        gridsOnWideScreens: true) {
             VStack(alignment: .leading, spacing: Metrics.spacing) {
                 if gripGroups.isEmpty {
