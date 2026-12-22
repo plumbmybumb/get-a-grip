@@ -100,7 +100,9 @@ struct ChipGrid<Content: View>: View {
 }
 
 /// `ChipGrid`'s own columns, whose last chip fills what is left of the last row, or a row of
-/// its own when the words would not fit there: one more chip never stands alone beside a hole.
+/// its own when the words would not fit there. Then the chips above it fill their own row: a
+/// single row shares its width, and under full rows the last of them takes the rest. No chip
+/// ever stands beside a hole.
 struct FilledChipRows: Layout {
     var minimum: CGFloat
     private let spacing: CGFloat = 8
@@ -126,6 +128,14 @@ struct FilledChipRows: Layout {
         let sharesRow = used > 0 && last.sizeThatFits(.unspecified).width <= width - used
 
         var items = (0..<count).map { (x: CGFloat($0 % columns) * (cell + spacing), width: cell, row: $0 / columns) }
+        if used > 0, !sharesRow {
+            if count < columns {
+                let share = (width - spacing * CGFloat(count - 1)) / CGFloat(count)
+                for index in items.indices { items[index].x = CGFloat(index) * (share + spacing); items[index].width = share }
+            } else {
+                items[count - 1].width = width - items[count - 1].x
+            }
+        }
         items.append((x: sharesRow ? used : 0, width: sharesRow ? width - used : width,
                       row: sharesRow ? count / columns : (count + columns - 1) / columns))
         let heights = zip(subviews, items).map { $0.sizeThatFits(ProposedViewSize(width: $1.width, height: nil)).height }
