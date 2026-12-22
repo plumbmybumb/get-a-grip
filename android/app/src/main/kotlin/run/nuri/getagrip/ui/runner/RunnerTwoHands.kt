@@ -74,16 +74,16 @@ private val DIAL_FINGER = LARGE_FINGER * 0.64f
 /// Two half-widths of this put the large pair as far apart as they read as one drawing.
 private val LARGE_PAIR_MAX_WIDTH = 328.dp
 
-/// Stacked under the word the large hands need a portrait window's height. A phone on its side
-/// keeps the small pair beside the word in every phase, and so does a window too short for its
-/// text: there the countdown would have no room left under the card.
+/// A phone on its side, or a window too short for its text: a rest card of its own would leave
+/// the countdown no room under it. There the pulling card stays in every phase, with the seconds
+/// on it and the small pair beside the word, and the readouts scroll.
 @Composable
-internal fun usesStackedHands(): Boolean {
+internal fun isShortWindow(): Boolean {
     val window = LocalConfiguration.current
-    if (window.orientation == Configuration.ORIENTATION_LANDSCAPE && window.screenHeightDp < 480) return false
+    if (window.orientation == Configuration.ORIENTATION_LANDSCAPE && window.screenHeightDp < 480) return true
     val fontScale = LocalDensity.current.fontScale
-    // At accessibility sizes the card stands alone and scrolls.
-    return fontScale >= 1.5f || window.screenHeightDp >= 560 * fontScale
+    // At accessibility sizes the rest card stands alone, shorter than the pulling one.
+    return window.screenHeightDp < if (fontScale >= 1.5f) 720f else 560 * fontScale
 }
 
 /// The word shrinks before it wraps: at large text a phrase may take two lines, one word never
@@ -164,11 +164,13 @@ internal fun TwoHandsRestCard(
         Modifier.fillMaxWidth().then(if (largeText) Modifier else Modifier.fillMaxSize())
             .testTag("runner.twoHandsRest"),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (largeText) 10.dp else 3.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
         val word = promptText(snapshot, timerOnly = false, isConnected = isConnected)
-        // The hands' own sentence carries the hand, so the word is spoken alone.
-        Prompt(snapshot, tint, timerOnly = false, isConnected = isConnected, maxLines = linesFor(word), spoken = word)
+        // The hands' own sentence carries the hand, so the word is spoken alone. One line at any
+        // size: the countdown under the card needs the room of a second.
+        Prompt(snapshot, tint, timerOnly = false, isConnected = isConnected, minFontSize = 12.sp,
+            reservesTwoLines = false, spoken = word)
         val next = nextHandText(snapshot)
         Row(
             Modifier.widthIn(max = LARGE_PAIR_MAX_WIDTH).fillMaxWidth()
@@ -217,9 +219,9 @@ private fun LabelledHand(session: RunnerSession, snapshot: RunnerSnapshot, side:
             style = MaterialTheme.typography.titleSmall.copy(textAlign = TextAlign.Center,
                 fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium,
                 color = if (isNext) palette.inkPrimary else palette.inkSecondary),
-            // One line at ordinary sizes, so both hands stand at the same height.
+            // One line, so both hands stand at the same height.
             autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 15.sp),
-            maxLines = if (largeText) 2 else 1,
+            maxLines = 1,
             modifier = Modifier.fillMaxWidth(),
         )
     }
