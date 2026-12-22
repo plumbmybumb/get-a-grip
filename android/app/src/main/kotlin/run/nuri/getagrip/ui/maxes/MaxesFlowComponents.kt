@@ -27,6 +27,7 @@ internal fun MaxesFlowScaffold(
     modifier: Modifier = Modifier,
     closeEnabled: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val palette = LocalGripPalette.current
@@ -47,6 +48,7 @@ internal fun MaxesFlowScaffold(
                     titleContentColor = palette.inkPrimary, navigationIconContentColor = palette.inkPrimary),
             )
         },
+        bottomBar = bottomBar,
         content = content,
     )
 }

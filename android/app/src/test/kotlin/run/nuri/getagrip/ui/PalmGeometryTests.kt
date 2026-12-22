@@ -120,4 +120,15 @@ class PalmGeometryTests {
         assertEquals(0f, PalmGeometry.additionalTopInsetDp(20f))
     }
 
+    /// An exercise's handle hangs from the camera: its cords start at the camera's lower edge,
+    /// and its bar ends where the fingertips would. A shallower camera pulls the handle up.
+    @Test
+    fun theHandleStartsAtTheCamerasLowerEdge() {
+        for (cutout in listOf(0f, 30f, 45f)) {
+            val top = PalmGeometry.handleTopDp(cutout)
+            assertEquals(PalmGeometry.TOTAL_HEIGHT, top + PalmGeometry.HANDLE_HEIGHT)
+            if (cutout > 0f) assertEquals(cutout, PalmGeometry.additionalTopInsetDp(cutout) + top)
+        }
+        assertEquals(24f, PalmGeometry.handleTopDp(24f))
+    }
 }

@@ -38,9 +38,7 @@ import run.nuri.getagrip.data.criticalForceTable
 import run.nuri.getagrip.engine.AgentRoutine
 import run.nuri.getagrip.engine.DayRecord
 import run.nuri.getagrip.engine.DayStamp
-import run.nuri.getagrip.engine.FingerSet
 import run.nuri.getagrip.engine.FingerStrain
-import run.nuri.getagrip.engine.GripPosition
 import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.HandMode
 import run.nuri.getagrip.engine.L10n
@@ -444,7 +442,8 @@ class TemplateStore(
     }
 
     /// Newest-EDITED routine first. "Recent" means "recently in a routine"; logged grips
-    /// can be prepended later without changing the shape or the callers.
+    /// can be prepended later without changing the shape or the callers. Empty without a routine,
+    /// and then the rows that offer these are not drawn.
     private fun recentGrips(routines: List<SessionTemplateEntity>): List<GripSpec> {
         val grips = mutableListOf<GripSpec>()
         val seen = HashSet<String>()
@@ -455,9 +454,7 @@ class TemplateStore(
                 if (grips.size >= recentGripLimit) break@outer
             }
         }
-        // With no history the RECENT rail would be empty exactly where it helps most, a
-        // blank routine. The seed palette is the common no-hang vocabulary.
-        return grips.ifEmpty { seedGrips }
+        return grips
     }
 
     /// Newest per GRIP **AND HAND** — see `MaxRecordEntity.maxKey`. Keyed on grip alone, a
@@ -1515,17 +1512,6 @@ class TemplateStore(
         /// Oldest first, total: two tests saved in one millisecond still have one order.
         val criticalForceOrder: Comparator<CriticalForceRecordEntity> =
             compareBy<CriticalForceRecordEntity> { it.recordedAt }.thenBy { it.id.toString() }
-
-        /// Ordered widest-and-fullest first: the grips a beginner should reach for before
-        /// the two-finger and full-crimp ones further down.
-        val seedGrips: List<GripSpec> = listOf(
-            GripSpec(20, FingerSet.four, GripPosition.halfCrimp),
-            GripSpec(20, FingerSet.frontThree, GripPosition.halfCrimp),
-            GripSpec(20, FingerSet.four, GripPosition.openHand),
-            GripSpec(20, FingerSet.frontTwo, GripPosition.openHand),
-            GripSpec(20, FingerSet.middleTwo, GripPosition.openHand),
-            GripSpec(20, FingerSet.four, GripPosition.fullCrimp),
-        )
     }
 }
 

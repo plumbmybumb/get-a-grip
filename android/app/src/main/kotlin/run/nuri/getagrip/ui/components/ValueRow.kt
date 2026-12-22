@@ -17,10 +17,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -50,12 +53,17 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.text.NumberFormat
 import kotlin.math.abs
 import kotlin.math.pow
@@ -358,6 +366,16 @@ object LadderMath {
         if (up) stops.firstOrNull { it > value + 0.0001 } else stops.lastOrNull { it < value - 0.0001 }
 }
 
+private const val MENU_ARROWS = "arrows"
+
+/// `HandsHeader`'s arrows, which say a title opens. They are part of its text, so they stand
+/// after the last word however it wraps, and the space before them cannot break.
+private val menuArrows = mapOf(
+    MENU_ARROWS to InlineTextContent(Placeholder(16.sp, 16.sp, PlaceholderVerticalAlign.TextCenter)) {
+        Icon(Icons.Filled.UnfoldMore, contentDescription = null, tint = LocalGripPalette.current.graphite)
+    },
+)
+
 /// `[Title] ……… [−] [value unit] [+]` on the dial's own ladder — see `ValueControl.LadderStepper`.
 ///
 /// **ONE TalkBack element while not typing**: "Hold, 10 seconds", with Increase / Decrease /
@@ -421,10 +439,14 @@ private fun LadderStepperRow(
     val titleText: @Composable (Modifier) -> Unit = { m ->
         val name: @Composable (Modifier) -> Unit = {
             Text(
-                title,
+                if (titleMenu == null) AnnotatedString(title) else buildAnnotatedString {
+                    append("$title\u00A0")
+                    appendInlineContent(MENU_ARROWS)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = palette.inkPrimary,
+                inlineContent = menuArrows,
                 modifier = it,
             )
         }

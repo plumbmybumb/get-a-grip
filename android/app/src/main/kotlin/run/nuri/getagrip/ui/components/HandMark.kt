@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -60,8 +61,8 @@ fun HandMark(
         val handLeft = if (mirrored) 0f else size.width - handWidth
 
         if (fingers.isEmpty) {
-            // `PlainMark`, for an exercise: no fingers, and the same for either hand.
-            drawRoundRect(tint, Offset(handLeft, 0f), Size(handWidth, length), radius)
+            // `HandleMark`, for an exercise: no fingers, and the same for either hand.
+            drawPath(PullHandle.path(Rect(Offset(handLeft, 0f), Size(handWidth, length))), tint)
             return@Canvas
         }
         for (slot in 0 until 4) {

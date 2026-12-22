@@ -171,16 +171,16 @@ class MaxEditFlowTests {
             }
         }
         compose.onNodeWithTag("newMax.grip.${candidate.key}").performScrollTo().performClick().assertIsSelected()
-        compose.onNodeWithTag("newMax.enter").performScrollTo().performClick()
+        compose.onNodeWithTag("newMax.enter").performClick()
         compose.runOnIdle { assertEquals(candidate, entered) }
         // Measure asks one question first: one hand at a time, or both together.
-        compose.onNodeWithTag("newMax.measure").performScrollTo().performClick()
+        compose.onNodeWithTag("newMax.measure").performClick()
         // The chooser (2026-10-01): the kind of max first, then the hands start it.
         compose.onNodeWithText("Measure a max").assertIsDisplayed()
         compose.onNodeWithTag("max.mode.criticalForce").assertDoesNotExist()
         compose.onNodeWithTag("max.mode.hands").performClick()
         compose.runOnIdle { assertEquals(candidate to Side.left, measured) }
-        compose.onNodeWithTag("newMax.measure").performScrollTo().performClick()
+        compose.onNodeWithTag("newMax.measure").performClick()
         compose.onNodeWithTag("max.mode.both").performClick()
         compose.runOnIdle { assertEquals(candidate to Side.both, measured) }
         // The menu no longer carries its own "both together" door.

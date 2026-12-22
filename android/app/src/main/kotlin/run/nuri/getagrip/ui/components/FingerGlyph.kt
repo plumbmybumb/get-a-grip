@@ -27,8 +27,8 @@ import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.LocalGripPalette
 
 /// A grip drawn as four BARS — index to little, filled when that finger is on the edge and
-/// hairline when it is not. An exercise somebody named has no fingers, and is one plain block
-/// instead (`PlainMark`).
+/// hairline when it is not. An exercise somebody named has no fingers, and is a pull handle
+/// instead (`HandleMark`).
 ///
 /// Bars, not dots, and that is the whole point. As squares with a full corner radius these
 /// rendered as literal CIRCLES at open hand and drag — indistinguishable from the session
@@ -69,7 +69,7 @@ fun FingerGlyph(
         horizontalAlignment = Alignment.Start,
     ) {
         if (fingers.isEmpty) {
-            PlainMark(dot, gap, barHeight, tint)
+            HandleMark(dot, gap, barHeight, tint)
             return@Column
         }
         // BOTTOM-aligned, so the varying lengths hang from a common knuckle line the way
@@ -111,15 +111,6 @@ fun FingerGlyph(
             )
         }
     }
-}
-
-/// **An exercise somebody named has no fingers to draw**, so its mark is the hand as ONE plain
-/// block: as wide as the four fingers, as tall as the longest, with a finger's own corners.
-/// Neither a bar nor a circle, so it reads as neither a digit nor a session, and it takes the
-/// hand's place without moving anything beside it.
-@Composable
-internal fun PlainMark(finger: Dp, gap: Dp, height: Dp, tint: Color, modifier: Modifier = Modifier) {
-    Box(modifier.size(finger * 4 + gap * 3, height).background(tint, RoundedCornerShape(finger / 2)))
 }
 
 /// The proportion that makes a bar a finger rather than a dot.

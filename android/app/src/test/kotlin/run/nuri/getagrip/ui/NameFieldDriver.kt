@@ -21,7 +21,7 @@ import org.robolectric.shadows.ShadowDialog
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/// "Other…" and its name field, driven through the dialog's own window. A text field inside a
+/// "Other exercise…" and its name field, driven through the dialog's own window. A text field inside a
 /// dialog of the platform's width keeps the test rule laying it out for ever, so no question may
 /// be asked of the rule while one is open.
 internal class NameFieldDriver(private val compose: ComposeTestRule, other: SemanticsNode) {
