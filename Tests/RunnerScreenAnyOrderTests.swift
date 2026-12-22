@@ -173,6 +173,7 @@ final class RunnerScreenAnyOrderTests: XCTestCase {
 
             XCTAssertEqual(shown.repInSet?.number, rep.number, at)
             XCTAssertEqual(shown.repInSet?.count, rep.count, at)
+            XCTAssertEqual(shown.setNumber, slot.setIndex + 1, at)
 
             // The layout, and every other hands mode exactly as it was.
             let between = switch running { case .idle, .leadIn, .resting: true; default: false }

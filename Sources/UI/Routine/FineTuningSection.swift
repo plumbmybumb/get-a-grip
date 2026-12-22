@@ -200,15 +200,14 @@ private struct ThresholdReadout: View {
 
     /// HYSTERETIC, not a bare `>=`: the check parks a load AT the threshold, where noise
     /// flips a bare comparison many times a second (a buzzing haptic, a flickering word).
-    /// The runner's release-band remedy: cross up at the threshold, back down only 5 %
-    /// below, clamped 0.5–2.0 kg.
+    /// The runner's own remedy: cross up at the threshold, back down only under its release
+    /// line, so this check and a session agree on what letting go is.
     @State private var crossed = false
 
     private func updateCrossing(_ kg: Double) {
-        let band = min(max(thresholdKg * 0.05, 0.5), 2.0)
         if kg >= thresholdKg {
             crossed = true
-        } else if kg < thresholdKg - band {
+        } else if kg < SessionRunner.releaseLine(under: thresholdKg) {
             crossed = false
         }
     }
