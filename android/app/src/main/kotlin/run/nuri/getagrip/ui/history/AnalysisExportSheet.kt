@@ -54,7 +54,12 @@ import java.util.UUID
 /** What to export, frozen at the tap. `assemble` turns the captured rows into the export's
  * input — a pass over every log's blobs — so it and the formatting both run on a background
  * dispatcher once the sheet is up, never during composition or on the UI thread. */
-class AnalysisExportRequest(val isWorkout: Boolean = false, val assemble: () -> AnalysisExport.Input)
+class AnalysisExportRequest(
+    val isWorkout: Boolean = false,
+    /// Whose it is, for the file name, when it is not yours.
+    val extraName: String? = null,
+    val assemble: () -> AnalysisExport.Input,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -142,7 +147,7 @@ fun AnalysisExportSheet(request: AnalysisExportRequest, onClose: () -> Unit) {
                 PrimaryButton(title = tr(if (sharing) "Preparing export…" else "Share CSV"), icon = Icons.Outlined.Share) {
                     if (!sharing) coroutineScope.launch {
                         sharing = true
-                        shareFailed = !shareDocument(context, ready)
+                        shareFailed = !shareDocument(context, ready, exportFileName(ready.filename, request.extraName))
                         sharing = false
                     }
                 }
@@ -163,11 +168,13 @@ fun AnalysisExportSheet(request: AnalysisExportRequest, onClose: () -> Unit) {
 
 /** Each share gets a directory of its own, so the file a receiver was handed is never
  * rewritten under it. The directories before it are removed first — see `ShareCache`. */
-private suspend fun shareDocument(context: Context, document: AnalysisExport.CSVDocument): Boolean = runCatching {
+private suspend fun shareDocument(
+    context: Context, document: AnalysisExport.CSVDocument, fileName: String,
+): Boolean = runCatching {
     val uri = withContext(Dispatchers.IO) {
         ShareCache.purge(ShareCache.directory(context))
         val dir = File(context.cacheDir, "$SHARE_DIR/${UUID.randomUUID()}").apply { mkdirs() }
-        val file = File(dir, document.filename)
+        val file = File(dir, fileName)
         file.writeText(document.text)
         FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     }
@@ -175,7 +182,7 @@ private suspend fun shareDocument(context: Context, document: AnalysisExport.CSV
         type = "text/csv"
         putExtra(Intent.EXTRA_STREAM, uri)
         putExtra(Intent.EXTRA_TITLE, context.tr("Get a Grip — training export"))
-        clipData = android.content.ClipData.newRawUri(document.filename, uri)
+        clipData = android.content.ClipData.newRawUri(fileName, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(send, null))

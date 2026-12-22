@@ -7,6 +7,7 @@ import run.nuri.getagrip.R
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import run.nuri.getagrip.ui.l10n.LocalizedPattern
+import run.nuri.getagrip.ui.LocalExtraName
 import run.nuri.getagrip.ui.components.LocalFloatingTabBarInset
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -148,6 +149,7 @@ fun HistoryScreen(
     // is 700 ms with both screens composed.
     val reduceMotion = rememberReduceMotion()
     val routineNames = templates.routineNames
+    val extraName = LocalExtraName.current
 
     Box(modifier.fillMaxSize()) {
         NavHost(
@@ -195,7 +197,7 @@ fun HistoryScreen(
                     onBack = back,
                     onExport = {
                         exportRequest = buildExportRequest(feed, routineNames, clock.today, log,
-                            criticalForce = templates.criticalForceRecords)
+                            criticalForce = templates.criticalForceRecords, extraName = extraName)
                     },
                     // Pop first, then the store's delete — which raises the Undo only when the
                     // delete landed. No dialog, the same bargain as the swipe.
@@ -257,6 +259,7 @@ private fun HistoryRoot(
     val lifetime = feed.lifetime
     val windowCount = HistoryWindows.pageCount(ledger.trackingSince, today)
     val routineNames = templates.routineNames
+    val extraName = LocalExtraName.current
 
     fun displayName(log: WorkoutLogEntity): String = sessionDisplayName(log, routineNames)
 
@@ -283,7 +286,7 @@ private fun HistoryRoot(
                     // comes and goes.
                     IconButton(onClick = {
                         onExport(buildExportRequest(feed, routineNames, today,
-                            criticalForce = templates.criticalForceRecords))
+                            criticalForce = templates.criticalForceRecords, extraName = extraName))
                     }) {
                         Icon(
                             ImageVector.vectorResource(R.drawable.ic_glyph_export),
@@ -352,7 +355,7 @@ private fun HistoryRoot(
                         onOpen = { onOpen(log) },
                         onExport = {
                             onExport(buildExportRequest(feed, routineNames, today, log,
-                                criticalForce = templates.criticalForceRecords))
+                                criticalForce = templates.criticalForceRecords, extraName = extraName))
                         },
                         onDelete = {
                             scope.launch {
@@ -412,13 +415,14 @@ private fun buildExportRequest(
     routineNames: Map<UUID, String>,
     today: DayStamp,
     workout: WorkoutLogEntity? = null,
-    criticalForce: List<CriticalForceRecordEntity> = emptyList(),
+    criticalForce: List<CriticalForceRecordEntity>,
+    extraName: String?,
 ): AnalysisExportRequest {
     val logs = workout?.let { listOf(it) } ?: feed.logs
     val maxRecords = feed.maxRecords
     // A single workout's export prints no tests but still looks them up: a pull set at
     // "% of critical force" reports the CF that stood at its start.
-    return AnalysisExportRequest(isWorkout = workout != null) {
+    return AnalysisExportRequest(isWorkout = workout != null, extraName = extraName) {
         AnalysisExportAssembler.input(
             logs = logs,
             maxRecords = maxRecords,
@@ -523,6 +527,7 @@ private fun MonthCard(
 ) {
     val palette = LocalGripPalette.current
     val templates = LocalTemplateStore.current
+    val extraName = LocalExtraName.current
     val days = remember(window, today) { HistoryWindows.days(window, today) }
     val title = HistoryWindows.title(window, days)
 
@@ -542,6 +547,7 @@ private fun MonthCard(
                             title = title,
                             today = today,
                             bestPull = heaviestCurrentMax(templates.currentMaxes.values),
+                            extraName = extraName,
                         ),
                     )
                 }) {
