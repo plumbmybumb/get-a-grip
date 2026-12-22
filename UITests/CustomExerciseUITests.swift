@@ -75,7 +75,9 @@ final class CustomExerciseUITests: XCTestCase {
         // An iPad's tabs are ordinary buttons along the top.
         let tabs = app.tabBars.firstMatch
         (tabs.exists ? tabs.buttons["History"] : app.buttons["History"]).firstMatch.tap()
-        let row = app.descendants(matching: .any).matching(identifier: "history.session").firstMatch
+        // Not simply the first row: the seeded evening session sorts above one saved earlier in the day.
+        let row = app.buttons.matching(identifier: "history.session")
+            .matching(NSPredicate(format: "label CONTAINS %@", "1 of 12 pulls")).firstMatch
         reveal(row, in: app)
         row.tap()
         let named = app.descendants(matching: .any).matching(
