@@ -119,8 +119,7 @@ class RunnerReleaseRestCueTests {
     @Test fun noRestAndUnspecifiedHandDoNotInventAnUpcomingHand() {
         Harness(rest = 0).use { h ->
             repeat(20) { h.sample(12.0) }
-            assertTrue(h.session.snapshot.phase !is RunnerPhase.Releasing)
-            assertTrue(h.session.snapshot.phase !is RunnerPhase.Resting)
+            assertEquals(RunnerPhase.Releasing(0), h.session.snapshot.phase)
             assertNull(nextHandText(h.session.snapshot))
         }
         val rest = RunnerSnapshot(phase = RunnerPhase.Resting(0))

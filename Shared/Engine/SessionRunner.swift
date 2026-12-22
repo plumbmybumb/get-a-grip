@@ -21,10 +21,10 @@ indirect enum RunnerPhase: Sendable, Equatable {
     case armed(slot: Int)
     /// Force is above threshold and the rep's clock is running.
     case working(slot: Int)
-    /// The hold is DONE and recorded, but you are still on the edge. No clock runs: the
-    /// rest countdown waits until force drops below release. Only reachable when
-    /// `plan.waitForReleaseBeforeRest` is on. Its own phase, not "resting but paused",
-    /// because `isCountingDown` would lie and the screen must say LET GO.
+    /// The hold is DONE and recorded, but you are still on the edge. No clock runs: what
+    /// comes next waits until you let go — see `SessionRunner.waitsForRelease`. Its own
+    /// phase, not "resting but paused", because `isCountingDown` would lie and the screen
+    /// must say LET GO.
     case releasing(slot: Int)
     /// Between reps, or between sets — the slot's own `restAfter` covers both, and
     /// `isSetBreak` is what tells them apart. Wall-clock.
@@ -124,6 +124,10 @@ struct SessionRunner: Sendable {
         min(2.0, max(0.5, thresholdKg * 0.05))
     }
 
+    /// The lowest load that can mean "still on the edge" where the next pull would take it
+    /// at once: below this a gauge is reading its own drift.
+    private static let minimumEdgeKg = 0.5
+
     /// The window a rep's clock runs inside.
     ///
     /// No target band: the session threshold and no ceiling. With one, the BAND is the
@@ -178,7 +182,7 @@ struct SessionRunner: Sendable {
     /// - no `armed` phase, because nothing can observe you taking the load, so the hold
     ///   starts when the lead-in ends;
     /// - the hold's clock runs on `tick` (wall time) instead of device timestamps;
-    /// - `waitForReleaseBeforeRest` is skipped, because there is no release to see.
+    /// - LET GO is skipped, because there is no release to see.
     ///
     /// Everything else is the same code path: a real session with unmeasured load, not
     /// a simulation, which is why it books real reps.
@@ -246,6 +250,16 @@ struct SessionRunner: Sendable {
     /// Last second a countdown cue announced, so a tick speaks only when the number changes.
     private var lastAnnouncedSecond: Int = -1
     private var pausedAt: TimeInterval = 0
+
+    /// The pull that was last armed or running: its hand is the one on the edge. A pull
+    /// skipped from a rest, a lead-in or LET GO was neither, so it never moves this.
+    private var edgeSlot: Int?
+    /// The last pull each hand actually STARTED, for `handRecovery` and `handGrip`.
+    private var lastStartedLeft: Int?
+    private var lastStartedRight: Int?
+    /// Skip set owes no rest and no break: what follows the last recorded pull is the next
+    /// set itself. Holds until that set's first pull is recorded.
+    private var restIsWaived = false
 
     /// Previous sample, for wrap-aware deltas. Set to nil whenever the timeline breaks
     /// (pause, reconnect, tare) so an outage is never credited as hang time.
@@ -351,14 +365,24 @@ struct SessionRunner: Sendable {
     /// Hand the rep over. With a gauge that means WAITING for the load; without one the
     /// hold starts on the same beat, which is what a count-in is for.
     private mutating func arm(slot index: Int, at t: TimeInterval) -> [RunnerCue] {
+        edgeSlot = index
         guard timerOnly else {
             phase = .armed(slot: index)
             return [.armed(slots[index].side)]
         }
         phase = .working(slot: index)
+        noteStarted(slot: index)
         repStartedElapsedSeconds = recordedElapsed
         lastTickAt = t
         return [.armed(slots[index].side), .repStarted]
+    }
+
+    private mutating func noteStarted(slot index: Int) {
+        switch slots[index].side {
+        case .left: lastStartedLeft = index
+        case .right: lastStartedRight = index
+        case .both: break
+        }
     }
 
     /// The slot NOT yet recorded — the one a skip or abort applies to. Differs from
@@ -425,39 +449,81 @@ struct SessionRunner: Sendable {
             cues.append(.sessionCompleted)
             return cues
         }
-        // `restAfter` is 0 on the very last rep, so this is also what stops the session
-        // ending with a pointless countdown.
-        if slots[index].restAfter > 0 {
-            resetRepAccumulators()
-            // Hold the countdown until the hand is off the edge, but only when a release
-            // can be observed: with no gauge or a dead link the session would sit on
-            // LET GO forever, which is worse than starting the rest a few seconds early.
-            if plan.waitForReleaseBeforeRest, !timerOnly, !linkIsDown, currentKg >= releaseKg {
-                phase = .releasing(slot: index)
-                return cues
-            }
-            phase = .resting(slot: index)
-            cues += beginRestCountdown(after: index, at: t)
-            return cues
-        }
-        cues += enter(slot: next, at: t)
-        return cues
+        restIsWaived = false
+        resetRepAccumulators()
+        return cues + leaveEdge(after: index, at: t)
     }
 
-    /// Start the rest a completed hold was waiting for: force dropped off the edge, or
-    /// the link died mid-wait.
-    private mutating func beginRest(after index: Int, at t: TimeInterval) -> [RunnerCue] {
+    /// Recorded: wait for the hand to come off the edge if this gap asks for it, else go on.
+    private mutating func leaveEdge(after index: Int, at t: TimeInterval) -> [RunnerCue] {
+        guard waitsForRelease(after: index) else { return moveOn(after: index, at: t) }
+        phase = .releasing(slot: index)
+        return []
+    }
+
+    /// Whatever follows slot `index` once the hand is off the edge: its rest, or the next
+    /// pull straight away when no rest is owed. A countdown of 0 s is never started — its
+    /// deadline has no tick left to finish on.
+    private mutating func moveOn(after index: Int, at t: TimeInterval) -> [RunnerCue] {
+        let rest = restOwed(after: index)
+        guard rest > 0 else { return enter(slot: index + 1, at: t) }
         phase = .resting(slot: index)
-        return beginRestCountdown(after: index, at: t)
+        // A set break counts down to the next set, so its ticks include the lead-in that
+        // follows it: the numeral and the cues run on into the lead-in without restarting.
+        let leadIn = restLeadIn
+        return beginCountdown(seconds: rest, at: t) { .restTick(secondsRemaining: $0 + leadIn) }
     }
 
-    /// A set break counts down to the next set, so its ticks include the lead-in that
-    /// follows it: the numeral and the cues run on into the lead-in without restarting.
-    private mutating func beginRestCountdown(after index: Int, at t: TimeInterval) -> [RunnerCue] {
-        let leadIn = restLeadIn
-        return beginCountdown(seconds: slots[index].restAfter, at: t) {
-            .restTick(secondsRemaining: $0 + leadIn)
-        }
+    // MARK: - LET GO
+
+    /// Whether the session holds LET GO after slot `index`. Only when a release can be
+    /// observed: with no gauge or a dead link it would sit there forever, which is worse
+    /// than starting the rest a few seconds early. Then by what comes next:
+    /// - something counts down: the routine's own choice (`waitForReleaseBeforeRest`), except
+    ///   after Skip set, which goes straight to the next set's lead-in;
+    /// - nothing does, and the OTHER hand is next: always, or the pull waiting for that hand
+    ///   starts on this one's load;
+    /// - nothing does, and the SAME hand is next: never. It is one continuous hold.
+    private func waitsForRelease(after index: Int) -> Bool {
+        guard !timerOnly, !linkIsDown, currentKg >= edgeLine(after: index) else { return false }
+        if countsDown(after: index) { return plan.waitForReleaseBeforeRest && !restIsWaived }
+        guard let edgeSlot else { return false }
+        return slots[edgeSlot].side != slots[index + 1].side
+    }
+
+    /// At or above this, the hand is still on the edge: the session's release line. Where the
+    /// next pull starts with no countdown it is never above the load that would start that
+    /// pull — a 1.0–1.5 kg band under a 2 kg threshold would otherwise start itself.
+    private func edgeLine(after index: Int) -> Double {
+        guard !countsDown(after: index) else { return releaseKg }
+        let nextStarts = max(Self.minimumEdgeKg, gate(for: slots[index + 1]).engageLo)
+        // A threshold of 0.5 kg or less leaves a release line of zero, which no reading can
+        // be sure to fall below.
+        return releaseKg > 0 ? min(releaseKg, nextStarts) : nextStarts
+    }
+
+    private func countsDown(after index: Int) -> Bool {
+        restOwed(after: index) > 0 || slots[index + 1].leadInBefore > 0
+    }
+
+    /// The rest that runs after slot `index`: its gap, or nothing after Skip set.
+    private func restOwed(after index: Int) -> Int {
+        restIsWaived ? 0 : gap(after: index)
+    }
+
+    /// The gap after a slot as this session runs it. A skipped first pull has no switch to
+    /// make, so the FULL rest follows it: otherwise the other hand, which has just pulled,
+    /// would be on again after five seconds.
+    private func gap(after index: Int) -> Int {
+        let slot = slots[index]
+        guard isSwitchingHands(after: slot), index < results.count,
+              results[index].outcome == .skipped else { return slot.restAfter }
+        return PlanMath.rest(plan.sets[slot.setIndex], in: plan)
+    }
+
+    /// Whether a slot is the first hand of a rep in `HandMode.alternateRounds`.
+    private func isSwitchingHands(after slot: RepSlot) -> Bool {
+        plan.handMode == .alternateRounds && slot.repIndex.isMultiple(of: 2)
     }
 
     private mutating func skipSet(at t: TimeInterval) -> [RunnerCue] {
@@ -478,8 +544,8 @@ struct SessionRunner: Sendable {
             cues.append(.sessionCompleted)
             return cues
         }
-        cues += enter(slot: i, at: t)
-        return cues
+        restIsWaived = true
+        return cues + leaveEdge(after: i - 1, at: t)
     }
 
     private mutating func abort(at t: TimeInterval) -> [RunnerCue] {
@@ -573,10 +639,10 @@ struct SessionRunner: Sendable {
         case .working(let index):
             return workingSample(sample, slot: index, at: t)
         case .releasing(let index):
-            // The ONE place a sample starts a countdown, on the rep's own release
-            // threshold, so "off the edge" means one thing in the whole engine.
-            guard sample.kg < releaseKg else { return [] }
-            return beginRest(after: index, at: t)
+            // The ONE place a sample starts a countdown, below the same line that held LET
+            // GO, so "off the edge" means one thing for the whole gap.
+            guard sample.kg < edgeLine(after: index) else { return [] }
+            return moveOn(after: index, at: t)
         default:
             // Samples outside a rep still update the live readout — the gauge is on
             // screen during rests — but must never move a clock.
@@ -622,6 +688,7 @@ struct SessionRunner: Sendable {
             guard UInt64(sample.deviceMicros &- since) >= Self.engageDebounceMicros else { return [] }
         }
         phase = .working(slot: index)
+        noteStarted(slot: index)
         resetRepAccumulators()
         repStartedElapsedSeconds = recordedElapsed
         peakKg = sample.kg
@@ -726,14 +793,14 @@ struct SessionRunner: Sendable {
         linkIsDown = true
         currentKg = 0
         breakTimeline()
-        // A rep waits for the gauge; a REST does not. Waiting for a release nobody can
+        // A rep waits for the gauge; LET GO does not. Waiting for a release nobody can
         // observe would strand the session with no clock and no way out but Skip.
         if case .releasing(let index) = phase {
-            return [.connectionLost] + beginRest(after: index, at: t)
+            return [.connectionLost] + moveOn(after: index, at: t)
         }
         if case .paused(before: .releasing(let index)) = phase {
-            _ = beginRest(after: index, at: pausedAt)
-            phase = .paused(before: .resting(slot: index))
+            _ = moveOn(after: index, at: pausedAt)
+            phase = .paused(before: phase)
         }
         return [.connectionLost]
     }
@@ -882,8 +949,7 @@ struct SessionRunner: Sendable {
     /// ceiling. Using the displayed integer would extend a Live Activity deadline.
     func countdownRemainingInterval(at t: TimeInterval) -> TimeInterval? {
         guard unpaused.isCountingDown else { return nil }
-        let clock = phase.isPaused ? pausedAt : t
-        return max(0, min(countdownDuration, countdownEndsAt - clock)) + Double(restLeadIn)
+        return countdownLeft(at: t) + Double(restLeadIn)
     }
 
     /// The lead-in that follows the running rest, which only a set break has. A set break
@@ -892,6 +958,27 @@ struct SessionRunner: Sendable {
     private var restLeadIn: Int {
         guard case .resting = unpaused, let next = pending(in: phase) else { return 0 }
         return slots[next].leadInBefore
+    }
+
+    /// How long the running countdown is in all, for a bar's full length and for choosing the
+    /// rest layout. A set break and the lead-in inside it are ONE countdown: 60 for a 60 s
+    /// break with a 5 s lead-in, unchanged from the break into that lead-in, and 5 for a 3 s
+    /// break whose lead-in swallowed it. nil while nothing counts down.
+    var countdownTotalSeconds: Int? {
+        switch unpaused {
+        case .resting(let index):
+            return restOwed(after: index) + restLeadIn
+        case .leadIn(let index):
+            return slots[index].leadInBefore + (isBreakLeadIn ? slots[index - 1].restAfter : 0)
+        default:
+            return nil
+        }
+    }
+
+    /// Unrounded seconds left on the running countdown alone, without the lead-in after it.
+    private func countdownLeft(at t: TimeInterval) -> TimeInterval {
+        let clock = phase.isPaused ? pausedAt : t
+        return max(0, min(countdownDuration, countdownEndsAt - clock))
     }
 
     private func countdownSeconds(at clock: TimeInterval) -> Int {
@@ -909,24 +996,18 @@ struct SessionRunner: Sendable {
         return Int(saturating: ceil(remaining))
     }
 
-    /// The fraction of the CURRENT phase remaining, 1…0 as its clock runs down.
+    /// The fraction of the CURRENT phase remaining, 1…0 as its clock runs down. A set break
+    /// and its lead-in share one length (`countdownTotalSeconds`), so the fraction runs on
+    /// from one into the other.
     ///
     /// `repProgress` is hold-only, zero through lead-in and rest; timer-only needs one
     /// dial filled in all three live phases. `RunnerSession` gates this to `timerOnly`
     /// so measured sessions do not publish a continuous value per force sample.
     func phaseRemainingFraction(at t: TimeInterval) -> Double? {
-        let phaseToRead = unpaused
-        let clock: TimeInterval
-        if phase.isPaused {
-            clock = pausedAt
-        } else {
-            clock = t
-        }
-
-        switch phaseToRead {
+        switch unpaused {
         case .leadIn, .resting:
-            guard countdownDuration > 0 else { return nil }
-            return max(0, min(1, (countdownEndsAt - clock) / countdownDuration))
+            guard let total = countdownTotalSeconds, total > 0 else { return nil }
+            return max(0, min(1, (countdownLeft(at: t) + Double(restLeadIn)) / Double(total)))
         case .working(let index):
             guard timerOnly, index < slots.count, slots[index].holdSeconds > 0 else {
                 return nil
@@ -955,26 +1036,105 @@ struct SessionRunner: Sendable {
         return PlanMath.repCount(plan.sets[slot.setIndex], mode: plan.handMode)
     }
 
+    /// The rep to show as "REP 3/6", counted the way "per side" is typed. Reads
+    /// `displaySlot`, like the set, hand and grip. Before the start it is the first pull,
+    /// which is what the climber is getting ready for; nil when the session is over.
+    var repInSet: RepInSet? {
+        guard let slot = displaySlot ?? (phase == .idle ? slots.first : nil) else { return nil }
+        let perSide = plan.sets[slot.setIndex].repsPerSide
+        return switch plan.handMode {
+        case .alternateEachRep, .alternateRounds: RepInSet(number: slot.repIndex / 2 + 1, count: perSide)
+        case .alternateEachSet, .bothHands: RepInSet(number: slot.repIndex % perSide + 1, count: perSide)
+        }
+    }
+
+    /// Whether the running lead-in was absorbed by the set break before it, also while
+    /// paused. False for the session's first lead-in, after Skip set, and where the routine
+    /// has no break to absorb it: those are countdowns of their own and start full.
+    var isBreakLeadIn: Bool {
+        guard case .leadIn(let index) = unpaused else { return false }
+        return index > 0 && plan.setBreakSeconds > 0 && !restIsWaived
+    }
+
     // MARK: - Rest after both hands (`HandMode.alternateRounds`)
 
-    /// Whether the running gap is the short switch between the two hands of one rep.
-    var isHandSwitch: Bool { false }
+    /// Whether the running gap is the short switch between the two hands of one rep. A
+    /// skipped first pull has the full rest instead (`gap(after:)`), so it is not a switch.
+    var isHandSwitch: Bool {
+        guard case .resting(let index) = unpaused else { return false }
+        return isSwitchingHands(after: slots[index]) && results[index].outcome != .skipped
+    }
 
-    /// How recovered a hand is, 0…1, for the two-hands view. nil ONLY when the routine does
-    /// not use this mode. A paused session reads against the pause time.
-    func handRecovery(_ side: Side, at t: TimeInterval) -> Double? { nil }
+    /// How recovered a hand is, 0…1, for the two-hands view: full on the edge, empty the
+    /// moment it lets go, full again when its next pull is due. nil ONLY when the routine does
+    /// not use this mode (and for `.both`, which is not a hand). A paused session reads
+    /// against the pause time.
+    ///
+    /// The rest is measured from the hand's last pull that actually STARTED to its next
+    /// unrecorded one: the gaps, the lead-ins and the other hand's holds between them, never
+    /// its own skipped holds. So a pull skipped before it began empties nothing, and nothing
+    /// moves while no clock does: paused, armed, slipped, LET GO.
+    func handRecovery(_ side: Side, at t: TimeInterval) -> Double? {
+        guard plan.handMode == .alternateRounds, side != .both else { return nil }
+        // By phase, never by force: a hand still gripping when its countdown starts rests.
+        if isOnEdge(side) { return 1 }
+        guard let next = nextPull(of: side) else { return 0 }
+        guard let last = lastStarted(side) else { return 1 }
+
+        func hold(_ index: Int) -> Double {
+            slots[index].side == side ? 0 : Double(slots[index].holdSeconds)
+        }
+        func countdowns(after index: Int) -> Double {
+            Double(gap(after: index) + slots[index + 1].leadInBefore)
+        }
+        var total = countdowns(after: last)
+        for index in last + 1..<next { total += hold(index) + countdowns(after: index) }
+        guard total > 0 else { return 1 }
+
+        // What is left of the countdown running now, then of every pull up to `next`.
+        var remaining = 0.0
+        switch unpaused {
+        case .releasing(let index):
+            remaining = Double(restOwed(after: index) + slots[index + 1].leadInBefore)
+        case .resting, .leadIn:
+            remaining = countdownLeft(at: t) + Double(restLeadIn)
+        default:
+            break
+        }
+        for index in results.count..<next { remaining += hold(index) + countdowns(after: index) }
+        if case .working = unpaused { remaining -= min(heldSeconds, hold(results.count)) }
+        return max(0, min(1, 1 - remaining / total))
+    }
 
     /// The grip to draw on a hand: the one it is holding while it is on the edge or at
     /// LET GO, otherwise the one its next unrecorded pull uses, or the last one it held when
     /// none is left. nil ONLY when the routine does not use this mode.
-    func handGrip(_ side: Side) -> GripSpec? { nil }
+    func handGrip(_ side: Side) -> GripSpec? {
+        guard plan.handMode == .alternateRounds, side != .both else { return nil }
+        if isOnEdge(side), let edgeSlot { return slots[edgeSlot].grip }
+        if let index = nextPull(of: side) ?? lastStarted(side) { return slots[index].grip }
+        // Every one of its pulls was skipped, so it held nothing.
+        return slots.last { $0.side == side }?.grip
+    }
 
-    /// Whether the running lead-in was absorbed by the set break before it, also while
-    /// paused. False for the session's first lead-in and after Skip set.
-    var isBreakLeadIn: Bool { false }
+    /// Whether a hand's pull is running, slipped or at LET GO. After Skip pull at LET GO the
+    /// phase has moved on to the skipped pull, but the hand has not: hence `edgeSlot`.
+    private func isOnEdge(_ side: Side) -> Bool {
+        switch unpaused {
+        case .working, .releasing: edgeSlot.map { slots[$0].side == side } ?? false
+        default: false
+        }
+    }
 
-    /// The rep to show as "REP 3/6". Reads `displaySlot`, like the set, hand and grip.
-    var repInSet: RepInSet? { nil }
+    /// The first pull of a hand that is not recorded yet. `results` is in slot order.
+    private func nextPull(of side: Side) -> Int? {
+        guard !isFinished else { return nil }
+        return slots.indices.dropFirst(results.count).first { slots[$0].side == side }
+    }
+
+    private func lastStarted(_ side: Side) -> Int? {
+        side == .left ? lastStartedLeft : lastStartedRight
+    }
 
     var isFinished: Bool { phase == .finished }
     /// A batch is being rejected fail-closed (it began at or behind the high-water mark).

@@ -179,9 +179,10 @@ final class RunnerTrainingGuidanceTests: XCTestCase {
     func testNoRestDoesNotShowANextRestInstruction() {
         let session = session(rest: 0)
         completeFirstHold(session)
-        XCTAssertEqual(session.snapshot.phase, .armed(slot: 1))
+        XCTAssertEqual(session.snapshot.phase, .releasing(slot: 0),
+                       "The other hand is next, so this one has to let go first")
         XCTAssertNil(session.snapshot.nextRestHand)
-        XCTAssertFalse(session.snapshot.showsReleaseBorder)
+        XCTAssertTrue(session.snapshot.showsReleaseBorder)
     }
 
     func testSkippingAPullKeepsTheBorderIfTheEngineStillRequiresRelease() {
