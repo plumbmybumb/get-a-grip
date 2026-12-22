@@ -300,6 +300,7 @@ class MaxMeasureSafetyTests {
         compose.onNodeWithTag("max.review.save").assertIsNotEnabled().performClick()
         compose.onNodeWithTag("max.measure.adjust").assertIsNotEnabled()
         compose.onNodeWithTag("max.review.back").assertIsNotEnabled()
+        compose.onNodeWithTag("max.review.discard").assertIsNotEnabled()
         compose.runOnIdle {
             assertEquals(1, submissions.size)
             firstSave.complete(null)
@@ -398,6 +399,67 @@ class MaxMeasureSafetyTests {
             assertFalse(world.device.isStreaming)
             assertTrue(ProgressorCommand.stopWeightMeasurement in world.client.commands)
         }
+    }
+
+    /// The way out of the review that keeps nothing. It leaves the visit, not just the review.
+    @Test fun notSavingFromTheReviewLeavesTheVisitWithNothingWritten() {
+        val world = World()
+        val visible = mutableStateOf(true)
+        var submissions = 0
+        compose.setContent {
+            CompositionLocalProvider(LocalDeviceStore provides world.device) {
+                GetAGripTheme {
+                    if (visible.value) MaxMeasureScreen(GripSpec(),
+                        onSave = { submissions += 1; receipt(it) }, onClose = { visible.value = false },
+                        savedMax = { null })
+                }
+            }
+        }
+        pull(world, 30.0)
+        click("max.measure.save")
+        compose.onNodeWithTag("max.review.discard").assertTextContains("Don't save").assertIsEnabled()
+        val discard = compose.onNodeWithTag("max.review.discard").getUnclippedBoundsInRoot()
+        val save = compose.onNodeWithTag("max.review.save").getUnclippedBoundsInRoot()
+        assertTrue(discard.right < save.left && discard.top == save.top,
+            "Beside Save and before it, as on the critical force result")
+        click("max.review.discard")
+        compose.onNodeWithTag("max.review.save").assertDoesNotExist()
+        compose.onNodeWithTag("max.measure.save").assertDoesNotExist()
+        compose.runOnIdle {
+            assertFalse(visible.value)
+            assertEquals(0, submissions)
+            assertNull(world.device.onTracePoint)
+            assertFalse(world.device.isStreaming)
+            assertTrue(ProgressorCommand.stopWeightMeasurement in world.client.commands)
+        }
+    }
+
+    /// Deleting every pull leaves nothing to save and still a way to leave.
+    @Test fun aReviewWithNoPullsLeftCanStillBeLeft() {
+        val world = World()
+        val session = LiveMaxSession(bothTogether = false, side = Side.left)
+        var closed = 0
+        show(world, session = session, onClose = { closed += 1 })
+        pull(world, 30.0)
+        click("max.measure.save")
+        compose.runOnIdle { session.remove(session.snapshot.log.attempts.single().id) }
+        compose.mainClock.advanceTimeBy(50)
+        compose.onNodeWithTag("max.review.save").assertIsNotEnabled()
+        click("max.review.discard")
+        compose.runOnIdle { assertEquals(1, closed) }
+    }
+
+    @Config(sdk = [35], qualifiers = "fr-w360dp-h780dp-mdpi")
+    @Test fun bothWaysOutOfTheReviewStayReachableInFrenchAndLargeText() {
+        val world = World()
+        var closed = 0
+        show(world, largeText = true, onClose = { closed += 1 })
+        pull(world, 30.0)
+        click("max.measure.save")
+        compose.onNodeWithTag("max.review.save").assertIsDisplayed().assertIsEnabled()
+        captureReview("android-review-fr-large.png")
+        click("max.review.discard")
+        compose.runOnIdle { assertEquals(1, closed) }
     }
 
     private fun captureReview(name: String) {

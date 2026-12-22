@@ -7,11 +7,13 @@ import SwiftUI
 ///
 /// Each hand keeps its hardest pull; tap another to keep that one instead. A pull made
 /// with the wrong hand selected moves across with a swipe or its menu — the commonest
-/// slip in a two-hand visit — and a bad one can be deleted. Nothing is written until Save.
+/// slip in a two-hand visit — and a bad one can be deleted. Nothing is written until Save;
+/// Don't save leaves the visit with nothing written, as it does on the critical force result.
 struct MaxAttemptReviewSheet: View {
     let session: LiveMaxSession
     var saveFailed: Bool
     var onSave: () -> Void
+    var onDiscard: () -> Void
     var onClose: () -> Void
 
     @Environment(\.weightUnit) private var weightUnit
@@ -138,11 +140,14 @@ struct MaxAttemptReviewSheet: View {
                     .foregroundStyle(Accent.alarm)
                     .multilineTextAlignment(.center)
             }
-            PrimaryGlassButton(title: draft.results.count == 1 ? String(localized: "Save max")
-                                                               : String(localized: "Save maxes"),
-                               systemImage: "checkmark", tint: Accent.graphite, action: onSave)
-                .disabled(draft.results.isEmpty)
-                .accessibilityIdentifier("max.review.save")
+            AdaptiveActionRow(oneLinePerCell: true) {
+                discardButton
+                PrimaryGlassButton(title: draft.results.count == 1 ? String(localized: "Save max")
+                                                                   : String(localized: "Save maxes"),
+                                   systemImage: "checkmark", tint: Accent.graphite, action: onSave)
+                    .disabled(draft.results.isEmpty)
+                    .accessibilityIdentifier("max.review.save")
+            }
             SecondaryGlassButton(title: String(localized: "Adjust values"), systemImage: "pencil") {
                 adjusting = true
             }
@@ -154,6 +159,21 @@ struct MaxAttemptReviewSheet: View {
         .padding(.bottom, 6)
         .frame(maxWidth: Metrics.maxContentWidth)
         .frame(maxWidth: .infinity)
+    }
+
+    /// `SolidSecondaryButton`'s fill, filling its cell as Save does so the pair reads as one
+    /// choice.
+    private var discardButton: some View {
+        Button(action: onDiscard) {
+            Text("Don't save")
+                .font(.system(.headline, weight: .semibold))
+                .foregroundStyle(Ink.primary)
+                .actionLabelLayout(minHeight: Metrics.buttonHeight, fullWidth: true, fillsRowHeight: true)
+                .background(Color.adaptive(Color(hex: "FFFFFF"), Color(hex: "343A44")), in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(PressFeedbackButtonStyle())
+        .accessibilityIdentifier("max.review.discard")
     }
 
     private func handTitle(_ side: Side) -> String {

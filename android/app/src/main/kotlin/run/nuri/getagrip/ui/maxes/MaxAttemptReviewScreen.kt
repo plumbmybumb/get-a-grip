@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import run.nuri.getagrip.engine.MaxAttemptLog
 import run.nuri.getagrip.engine.Side
+import run.nuri.getagrip.ui.components.AdaptiveActionRow
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.components.SecondaryButton
@@ -75,7 +76,8 @@ import run.nuri.getagrip.ui.units.WeightUnits
 ///
 /// Each hand keeps its hardest pull; tap another to keep that one instead. A pull made with
 /// the wrong hand selected moves across from its menu — the commonest slip in a two-hand
-/// visit — and a bad one can be deleted. Nothing is written until Save.
+/// visit — and a bad one can be deleted. Nothing is written until Save; Don't save leaves
+/// the visit with nothing written, as it does on the critical force result.
 ///
 /// TRANSLATION NOTE (from Sources/UI/Maxes/MaxAttemptReviewSheet.swift): iOS hides Move and
 /// Delete behind a swipe and a context menu. Android has neither on a plain row, so each row
@@ -83,7 +85,12 @@ import run.nuri.getagrip.ui.units.WeightUnits
 /// sheet, as the correction screen already is.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MaxAttemptReviewScreen(session: LiveMaxSession, onSave: () -> Unit, onClose: () -> Unit) {
+internal fun MaxAttemptReviewScreen(
+    session: LiveMaxSession,
+    onSave: () -> Unit,
+    onDiscard: () -> Unit,
+    onClose: () -> Unit,
+) {
     val palette = LocalGripPalette.current
     val haptics = LocalHapticFeedback.current
     val draft = session.snapshot
@@ -121,7 +128,7 @@ internal fun MaxAttemptReviewScreen(session: LiveMaxSession, onSave: () -> Unit,
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                     .readablePageWidth()
                     .padding(horizontal = Metrics.hPadding).padding(top = 10.dp, bottom = 6.dp),
-            ) { Footer(session, onSave) }
+            ) { Footer(session, onSave, onDiscard) }
         },
     ) { padding ->
         Column(
@@ -246,26 +253,40 @@ private fun PullRow(
 }
 
 @Composable
-private fun Footer(session: LiveMaxSession, onSave: () -> Unit) {
+private fun Footer(session: LiveMaxSession, onSave: () -> Unit, onDiscard: () -> Unit) {
     val palette = LocalGripPalette.current
     val results = session.snapshot.results
+    val idle = !session.isSaving && !session.committed
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (session.saveFailed) {
             Text(tr("Couldn't save. Try again."),
                 style = MaterialTheme.typography.bodySmall, color = palette.alarm, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().testTag("max.review.saveFailed"))
         }
-        PrimaryButton(
-            title = if (results.size == 1) tr("Save max") else tr("Save maxes"),
-            icon = Icons.Filled.Check,
-            enabled = results.isNotEmpty() && !session.isSaving && !session.committed,
-            modifier = Modifier.fillMaxWidth().testTag("max.review.save"),
-            onClick = onSave,
-        )
+        val discard = tr("Don't save")
+        val save = if (results.size == 1) tr("Save max") else tr("Save maxes")
+        AdaptiveActionRow(listOf(listOf(discard), listOf(save)), iconAllowance = 32.dp) { index, cell ->
+            if (index == 0) {
+                SecondaryButton(
+                    title = discard,
+                    enabled = idle,
+                    modifier = cell.testTag("max.review.discard"),
+                    onClick = onDiscard,
+                )
+            } else {
+                PrimaryButton(
+                    title = save,
+                    icon = Icons.Filled.Check,
+                    enabled = results.isNotEmpty() && idle,
+                    modifier = cell.testTag("max.review.save"),
+                    onClick = onSave,
+                )
+            }
+        }
         SecondaryButton(
             title = tr("Adjust values"),
             icon = Icons.Outlined.Edit,
-            enabled = results.isNotEmpty() && !session.isSaving && !session.committed,
+            enabled = results.isNotEmpty() && idle,
             modifier = Modifier.fillMaxWidth().testTag("max.measure.adjust"),
         ) { session.adjusting = true }
     }
