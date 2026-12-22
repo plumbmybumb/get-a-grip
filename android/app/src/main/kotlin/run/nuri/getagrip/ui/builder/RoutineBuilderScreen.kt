@@ -5,6 +5,7 @@ package run.nuri.getagrip.ui.builder
 
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,6 +72,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +82,7 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.PlanMath
@@ -92,6 +97,7 @@ import run.nuri.getagrip.ui.LocalExtraName
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.components.SecondaryButton
 import run.nuri.getagrip.ui.components.TextButton
+import run.nuri.getagrip.ui.components.nudged
 import run.nuri.getagrip.ui.components.rememberUsedExercises
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.InstrumentSurface
@@ -186,6 +192,9 @@ fun RoutineBuilderHost(
     /// A Save in flight: both Saves dim and a second tap is refused. The write is not instant and
     /// a new draft has no id yet, so two taps used to create the routine TWICE.
     var saving by remember { mutableStateOf(false) }
+    /// Save was tapped with something still missing — see `showWhatIsMissing`.
+    var missingTick by remember { mutableIntStateOf(0) }
+    val pages = updateTransition(page, label = "builderPage")
 
     val reduceMotion = rememberReduceMotion()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -253,9 +262,22 @@ fun RoutineBuilderHost(
         if (isDirty) showDiscard = true else discard()
     }
 
+    /// A grey Save answers instead of ignoring the tap: it turns to the page that needs
+    /// something and nudges the control that settles it. The words are in the subtitle.
+    fun showWhatIsMissing() {
+        val target = if (draft.plan.executable.sets.isEmpty()) BuilderPage.Sets else BuilderPage.Schedule
+        go(target)
+        scope.launch {
+            // Once the page has arrived: a control that mounts with the tick does not play it.
+            snapshotFlow { page != target || (pages.currentState == target && !pages.isRunning) }.first { it }
+            if (page == target) missingTick += 1
+        }
+    }
+
     fun save() {
         focus.clearFocus()
-        if (!canSave || saving) return
+        if (saving) return
+        if (!canSave) return showWhatIsMissing()
         saving = true
         scope.launch {
             try {
@@ -312,7 +334,13 @@ fun RoutineBuilderHost(
                             TextButton(onClick = { cancel() }) { Text(tr("Cancel")) }
                         },
                         actions = {
-                            TextButton(onClick = { save() }, enabled = canSave && !saving) {
+                            val colors = ButtonDefaults.textButtonColors()
+                            TextButton(
+                                onClick = { save() },
+                                enabled = !saving,
+                                colors = if (canSave) colors else colors.copy(contentColor = colors.disabledContentColor),
+                                modifier = Modifier.semantics { validationIssue?.let { stateDescription = it } },
+                            ) {
                                 Text(tr("Save"), fontWeight = FontWeight.SemiBold)
                             }
                         },
@@ -332,7 +360,8 @@ fun RoutineBuilderHost(
                 if (creating) {
                     CreateNavigation(
                         page = page,
-                        canSave = canSave && !saving,
+                        issue = validationIssue,
+                        saving = saving,
                         onBack = { page.previous?.let(::go) },
                         onNext = { page.next?.let(::go) },
                         onSave = { save() },
@@ -356,8 +385,7 @@ fun RoutineBuilderHost(
                 }
                 // A slide in the direction of travel; a cross-fade under Reduce Motion. No swipe
                 // between pages: the steppers and set rows own horizontal touches.
-                AnimatedContent(
-                    targetState = page,
+                pages.AnimatedContent(
                     transitionSpec = {
                         if (reduceMotion) {
                             fadeIn(Motion.state(true)) togetherWith fadeOut(Motion.state(true))
@@ -369,7 +397,6 @@ fun RoutineBuilderHost(
                                     fadeOut(Motion.state(false)))
                         }
                     },
-                    label = "builderPage",
                     modifier = Modifier.fillMaxSize(),
                 ) { shown ->
                     // A fresh scroll state per page, so every page opens at its top.
@@ -471,6 +498,7 @@ fun RoutineBuilderHost(
                                     }
                                     SetButtons(
                                         canDuplicate = draft.plan.sets.isNotEmpty(),
+                                        missingTick = missingTick,
                                         // A FRESH set that follows the Rhythm page.
                                         onAdd = { addSet(SetPlan()) },
                                         onDuplicateLast = {
@@ -496,6 +524,7 @@ fun RoutineBuilderHost(
                                 BuilderPage.Schedule -> {
                                     EveryDaySection(
                                         EveryDayValues.of(draft),
+                                        modifier = Modifier.nudged(missingTick),
                                         notificationsRefused = settings.deniedNotifications,
                                         offersReminders = LocalExtraName.current == null,
                                         update = update,
@@ -628,7 +657,8 @@ private fun Advisory(text: String, icon: androidx.compose.ui.graphics.vector.Ima
 /// "Add a set" and, once one exists, "Duplicate last set" — side by side while both labels keep
 /// one line, stacked when they would not.
 @Composable
-private fun SetButtons(canDuplicate: Boolean, onAdd: () -> Unit, onDuplicateLast: () -> Unit) {
+private fun SetButtons(canDuplicate: Boolean, missingTick: Int, onAdd: () -> Unit, onDuplicateLast: () -> Unit) {
+    val nudge = Modifier.nudged(missingTick)
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
     val density = LocalDensity.current
@@ -642,12 +672,12 @@ private fun SetButtons(canDuplicate: Boolean, onAdd: () -> Unit, onDuplicateLast
         val sideBySide = !canDuplicate || (widest + 18.dp + 8.dp + 32.dp) * 2 + 10.dp <= maxWidth
         if (sideBySide) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DashedButton(add, Icons.Filled.Add, Modifier.weight(1f), onAdd)
+                DashedButton(add, Icons.Filled.Add, Modifier.weight(1f).then(nudge), onAdd)
                 if (canDuplicate) DashedButton(duplicate, Icons.Outlined.ContentCopy, Modifier.weight(1f), onDuplicateLast)
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                DashedButton(add, Icons.Filled.Add, Modifier.fillMaxWidth(), onAdd)
+                DashedButton(add, Icons.Filled.Add, Modifier.fillMaxWidth().then(nudge), onAdd)
                 DashedButton(duplicate, Icons.Outlined.ContentCopy, Modifier.fillMaxWidth(), onDuplicateLast)
             }
         }
@@ -724,7 +754,9 @@ private fun BuilderTitle(title: String, subtitle: String, canSave: Boolean, modi
 @Composable
 private fun CreateNavigation(
     page: BuilderPage,
-    canSave: Boolean,
+    /// What keeps the routine from being saved; Save is grey and answers with it.
+    issue: String?,
+    saving: Boolean,
     onBack: () -> Unit,
     onNext: () -> Unit,
     onSave: () -> Unit,
@@ -755,7 +787,14 @@ private fun CreateNavigation(
             if (page.next != null) {
                 PrimaryButton(tr("Next"), modifier = m, onClick = onNext)
             } else {
-                PrimaryButton(tr("Save routine"), modifier = m, icon = Icons.Filled.Check, enabled = canSave, onClick = onSave)
+                PrimaryButton(
+                    tr("Save routine"),
+                    modifier = m.semantics { issue?.let { stateDescription = it } },
+                    icon = Icons.Filled.Check,
+                    enabled = !saving,
+                    isWaiting = issue != null,
+                    onClick = onSave,
+                )
             }
         }
         Box(Modifier.widthIn(max = Metrics.maxContentWidth)) {

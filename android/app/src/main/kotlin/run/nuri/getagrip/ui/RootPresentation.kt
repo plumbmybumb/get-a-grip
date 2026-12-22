@@ -16,6 +16,7 @@ import run.nuri.getagrip.ui.builder.BuilderMode
 import run.nuri.getagrip.ui.criticalforce.CriticalForceTestRequest
 import run.nuri.getagrip.ui.maxes.LiveMaxSession
 import run.nuri.getagrip.ui.maxes.NewMaxDraft
+import run.nuri.getagrip.ui.today.DoneTicks
 
 /// **What the root is presenting, retained across a rotation** — the same move
 /// `WorkoutViewModel` makes for the runner.
@@ -35,6 +36,8 @@ internal class RootPresentation : ViewModel() {
 
     /// The routine the builder just saved, for Today to open at. Today takes it once.
     var builtRoutine: UUID? = null
+
+    val doneTicks = DoneTicks()
 
     var newMax: NewMaxDraft? by mutableStateOf(null)
     var editingMax: MaxEditRequest? by mutableStateOf(null)

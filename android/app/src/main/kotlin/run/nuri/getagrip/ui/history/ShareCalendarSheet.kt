@@ -92,6 +92,7 @@ import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.Side
 import run.nuri.getagrip.store.DayLedger
 import run.nuri.getagrip.store.LocalDayClock
+import run.nuri.getagrip.ui.components.ChangingIcon
 import run.nuri.getagrip.ui.components.SubmissionState
 import run.nuri.getagrip.ui.components.benchmarkBore
 import run.nuri.getagrip.ui.components.climbNotch
@@ -169,6 +170,8 @@ fun ShareCalendarSheet(request: ShareCalendarRequest, onClose: () -> Unit) {
     var includeBestPull by remember { mutableStateOf(true) }
     var saved by remember { mutableStateOf(false) }
     val exportSubmission = remember { SubmissionState() }
+    /// The submission under way is the save, not the share.
+    var saving by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
 
     val layer = rememberGraphicsLayer()
@@ -244,11 +247,15 @@ fun ShareCalendarSheet(request: ShareCalendarRequest, onClose: () -> Unit) {
 
             run.nuri.getagrip.ui.components.PrimaryButton(
                 title = if (saved) tr("Saved to Photos") else tr("Save to Photos"),
-                icon = if (saved) Icons.Filled.Check else Icons.Outlined.Download,
+                mark = {
+                    ChangingIcon(if (saved) Icons.Filled.Check else Icons.Outlined.Download,
+                        isBusy = saving && exportSubmission.isRunning)
+                },
                 enabled = !exportSubmission.isRunning,
             ) {
                 val exportedStyle = style
                 val exportedBestPull = includeBestPull
+                saving = true
                 exportSubmission.launch(scope) {
                     val png = capture(layer)
                     failure = if (png == null) context.tr(COULD_NOT_RENDER) else {
@@ -268,6 +275,7 @@ fun ShareCalendarSheet(request: ShareCalendarRequest, onClose: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !exportSubmission.isRunning,
             ) {
+                saving = false
                 exportSubmission.launch(scope) {
                     val png = capture(layer)
                     failure = when {

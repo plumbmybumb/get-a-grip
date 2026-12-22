@@ -71,6 +71,7 @@ import run.nuri.getagrip.ui.components.EdgeMark
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.components.SecondaryButton
 import run.nuri.getagrip.ui.components.climbNotch
+import run.nuri.getagrip.ui.components.popped
 import run.nuri.getagrip.ui.components.pressFeedback
 import run.nuri.getagrip.ui.components.tint
 import run.nuri.getagrip.ui.l10n.tr
@@ -105,6 +106,9 @@ fun RoutineCard(
     isUpNext: Boolean = false,
     deviceState: ProgressorConnectionState = ProgressorConnectionState.Idle,
     battery: Double? = null,
+    /// Counts up once the day's last session is behind you and this card is back in view: the
+    /// tick pops, once.
+    doneTick: Int = 0,
     onStart: () -> Unit = {},
     /// The same session with no gauge — timers, count-in and hand prompts only.
     onStartTimerOnly: () -> Unit = {},
@@ -181,7 +185,7 @@ fun RoutineCard(
                     onCreateWithAI = onCreateWithAI,
                     onDelete = onDelete,
                 )
-                CompletionRow(summary, completionText)
+                CompletionRow(summary, completionText, doneTick)
             }
             PlanRow(summary, onOverview)
             StartBlock(summary, deviceState, battery, onStart, onStartTimerOnly)
@@ -274,7 +278,7 @@ private fun TitleRow(
 // MARK: - 2 · Completion
 
 @Composable
-private fun CompletionRow(summary: RoutineSummary, completionText: String) {
+private fun CompletionRow(summary: RoutineSummary, completionText: String, doneTick: Int) {
     val palette = LocalGripPalette.current
     Row(
         Modifier
@@ -373,7 +377,7 @@ private fun CompletionRow(summary: RoutineSummary, completionText: String) {
                 Icons.Filled.CheckCircle,
                 contentDescription = null,
                 tint = palette.graphite,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(18.dp).popped(doneTick).testTag("today.done"),
             )
         }
     }

@@ -114,6 +114,8 @@ fun TodayScreen(
     canChangePerson: () -> Boolean = { true },
     /// The routine to open on, when the builder has just saved one.
     openAt: UUID? = null,
+    /// See `RoutineCard.doneTick`. The host counts: the runner takes this screen's place.
+    doneTick: (UUID) -> Int = { 0 },
 ) {
     val palette = LocalGripPalette.current
     val templates = LocalTemplateStore.current
@@ -273,6 +275,7 @@ fun TodayScreen(
                     selectedID = selected?.id,
                     deviceState = device.state,
                     battery = device.batteryFraction,
+                    doneTick = doneTick,
                     onSettled = { id ->
                         chosenRoutineID = id
                         chosenOnDay = today

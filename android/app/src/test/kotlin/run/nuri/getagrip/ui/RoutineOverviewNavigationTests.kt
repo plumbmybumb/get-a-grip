@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -21,15 +22,21 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
 import run.nuri.getagrip.GetAGripApplication
 import run.nuri.getagrip.MainActivity
 import run.nuri.getagrip.data.SessionTemplateEntity
 import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.HandMode
 import run.nuri.getagrip.engine.RoutineDraft
+import run.nuri.getagrip.engine.RunnerEvent
+import run.nuri.getagrip.engine.SessionKind
 import run.nuri.getagrip.engine.SessionPlan
 import run.nuri.getagrip.engine.SetPlan
+import run.nuri.getagrip.runner.WorkoutViewModel
+import java.time.Duration
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Exercise the real routes: a card-only callback test cannot distinguish an
  * overview from accidentally opening the builder or switching tabs under a sheet. */
@@ -137,6 +144,79 @@ class RoutineOverviewNavigationTests {
         compose.onNodeWithTag("today.routineOverview").assertExists()
         assertEquals(0, runBlocking { application.database.logs().all() }.size,
             "Cancelling the Log action must not create a session")
+    }
+
+    /// The day's last session, logged from the card: the tick pops once Today is back in view.
+    /// A second one finds the day already done, and nothing that only redraws the card pops it.
+    @Test fun theDoneTickPopsOnceForTheSessionThatFinishedTheDay() {
+        val tick = compose.onNodeWithTag("today.done", useUnmergedTree = true)
+        tick.assertDoesNotExist()
+        logAClimb()
+        val rest = 18f * application.resources.displayMetrics.density
+        assertTrue(widths(tick) { compose.onNodeWithText("Save").performClick() }.max() > rest * 1.1f)
+        assertEquals(rest, tick.width(), 0.5f)
+
+        logAClimb()
+        assertEquals(rest, widths(tick) { compose.onNodeWithText("Save").performClick() }.max(), 0.5f)
+
+        assertEquals(rest, widths(tick) { tab("History").performClick(); tab("Today").performClick() }.max(), 0.5f)
+        assertEquals(rest, widths(tick) { compose.runOnUiThread { controller.recreate() } }.max(), 0.5f)
+    }
+
+    /// The runner takes Today's place, so the tick waits for the card that comes back.
+    @Test fun aRoutineFinishedInTheRunnerPopsItsTickBackOnToday() {
+        log(SessionKind.hangManual)
+        compose.onNodeWithText("Save").performClick()
+        val tick = compose.onNodeWithTag("today.done", useUnmergedTree = true)
+        compose.waitUntil(5_000) {
+            compose.runOnIdle { application.templates.completed(application.templates.routines.first()) == 1 }
+        }
+        tick.assertDoesNotExist()
+
+        compose.onNodeWithText("Start without a gauge").performClick()
+        val model = ViewModelProvider(controller.get())[WorkoutViewModel::class.java]
+        compose.runOnIdle {
+            val session = model.active!!.session
+            repeat(40) {
+                if (session.snapshot.completedRepCount > 0) return@repeat
+                ShadowSystemClock.advanceBy(Duration.ofMillis(500))
+                session.tickNow()
+            }
+            assertEquals(1, session.snapshot.completedRepCount)
+            session.send(RunnerEvent.Abort)
+        }
+        val rest = 18f * application.resources.displayMetrics.density
+        assertTrue(widths(tick) { compose.onNodeWithText("Save and finish").performClick() }.max() > rest * 1.1f)
+        assertEquals(null, model.active)
+        assertEquals(rest, tick.width(), 0.5f)
+    }
+
+    private fun logAClimb() = log(SessionKind.climbLimit)
+
+    private fun log(kind: SessionKind) {
+        compose.onNodeWithContentDescription("Log a climb or hangs without the gauge").performScrollTo().performClick()
+        compose.onNodeWithText(kind.shortName).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun SemanticsNodeInteraction.width(): Float = fetchSemanticsNode().boundsInRoot.width
+
+    /// Every width the tick was drawn at while `action` played out.
+    private fun widths(tick: SemanticsNodeInteraction, action: () -> Unit): Set<Float> {
+        action()
+        val seen = mutableSetOf<Float>()
+        compose.mainClock.autoAdvance = false
+        repeat(120) {
+            compose.mainClock.advanceTimeByFrame()
+            // The write itself runs on the store's own time.
+            if (it < 20) Thread.sleep(10)
+            compose.runOnIdle {}
+            if (compose.onAllNodesWithTag("today.done", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+                seen += tick.width()
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        return seen
     }
 
     private fun tab(label: String): SemanticsNodeInteraction = compose.onNode(

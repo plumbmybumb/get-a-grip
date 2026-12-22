@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import java.io.File
 import kotlinx.coroutines.delay
+import run.nuri.getagrip.ui.components.ChangingIcon
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.components.SecondaryButton
 import run.nuri.getagrip.ui.l10n.tr
@@ -156,7 +157,7 @@ fun AnalysisExportSheet(request: AnalysisExportRequest, onClose: () -> Unit) {
                     }
                 }
                 SecondaryButton(title = tr(if (justCopied) "Copied" else "Copy"),
-                    icon = if (justCopied) Icons.Filled.Check else Icons.Outlined.ContentCopy,
+                    mark = { ChangingIcon(if (justCopied) Icons.Filled.Check else Icons.Outlined.ContentCopy) },
                     modifier = Modifier.fillMaxWidth()) {
                     clipboard.nativeClipboard.setPrimaryClip(android.content.ClipData.newPlainText(
                         context.tr("Get a Grip — training export"), ready.text))

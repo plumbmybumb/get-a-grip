@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import run.nuri.getagrip.engine.AgentRoutine
 import run.nuri.getagrip.ui.components.CapsLabel
+import run.nuri.getagrip.ui.components.ChangingIcon
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.components.pressFeedback
@@ -143,7 +144,7 @@ fun AgentRoutineSheet(onRoutine: (AgentRoutine.Reading) -> Unit, onClose: () -> 
             ) {
                 PrimaryButton(
                     title = if (copied) tr("Copied") else tr("Copy instructions"),
-                    icon = if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy,
+                    mark = { ChangingIcon(if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (copyInstructions(context)) {

@@ -69,6 +69,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.withFrameNanos
 import run.nuri.getagrip.ui.theme.InstrumentSurface
 import run.nuri.getagrip.ui.theme.screenArrival
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -344,6 +345,16 @@ fun RootTabView() {
     // set of rules about what settles a day.
     var loggingSession by presentation::loggingSession
 
+    fun doneRoutines() = templates.routines.filter(templates::isDoneForToday).map { it.id }.toSet()
+    // Today is back in view, from the runner (whose early return starts this again) or from
+    // the log sheet.
+    LaunchedEffect(loggingSession) {
+        if (loggingSession) return@LaunchedEffect
+        // The deck composes its cards as it is measured, and a tick there before its card is not played.
+        withFrameNanos {}
+        presentation.doneTicks.uncovered(doneRoutines())
+    }
+
     val peopleSnackbar = remember { SnackbarHostState() }
 
     Scaffold(
@@ -440,7 +451,10 @@ fun RootTabView() {
                                 service = AndroidSessionServiceController(appContext),
                             )
                         }
-                        if (started) templates.noteSessionStarted(template)
+                        if (started) {
+                            presentation.doneTicks.covered(doneRoutines())
+                            templates.noteSessionStarted(template)
+                        }
                     },
                     onBuild = {
                         building = if (templates.routines.isEmpty()) BuilderMode.FirstRun else BuilderMode.AddAnother
@@ -448,7 +462,10 @@ fun RootTabView() {
                     onEdit = { template -> building = BuilderMode.Edit(template.id) },
                     onEditImport = { draft -> building = BuilderMode.Importing(draft) },
                     onShowHistory = { current = Tab.History },
-                    onLogSession = { loggingSession = true },
+                    onLogSession = {
+                        presentation.doneTicks.covered(doneRoutines())
+                        loggingSession = true
+                    },
                     onOpenGauge = { liveGauge = true },
                     // The presentations Today cannot see (hosted here, Today composed beneath), so the
                     // guard has to be told.
@@ -456,6 +473,7 @@ fun RootTabView() {
                         LocalWhatsNew.current?.isUp != true,
                     canChangePerson = isFree,
                     openAt = remember { presentation.builtRoutine.also { presentation.builtRoutine = null } },
+                    doneTick = presentation.doneTicks::of,
                 )
                 Tab.History -> HistoryScreen(onLogSession = { loggingSession = true })
                 Tab.Maxes -> MaxesTabScreen(

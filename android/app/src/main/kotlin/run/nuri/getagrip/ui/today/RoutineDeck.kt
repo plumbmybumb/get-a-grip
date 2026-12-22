@@ -100,6 +100,8 @@ fun RoutineDeck(
     selectedID: UUID? = null,
     deviceState: ProgressorConnectionState = ProgressorConnectionState.Idle,
     battery: Double? = null,
+    /// See `RoutineCard.doneTick`.
+    doneTick: (UUID) -> Int = { 0 },
     onSettled: (UUID) -> Unit = {},
     onStart: (SessionTemplateEntity) -> Unit = {},
     onStartTimerOnly: (SessionTemplateEntity) -> Unit = {},
@@ -198,6 +200,7 @@ fun RoutineDeck(
                 isUpNext = routines.size > 1 && routine.id == upNextID,
                 deviceState = deviceState,
                 battery = battery,
+                doneTick = doneTick(routine.id),
                 onStart = { onStart(routine) },
                 onStartTimerOnly = { onStartTimerOnly(routine) },
                 onOverview = { onOverview(routine) },

@@ -52,6 +52,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.SettingsInputAntenna
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -108,6 +109,7 @@ import run.nuri.getagrip.store.LocalSettingsStore
 import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.ui.LocalExtraName
 import run.nuri.getagrip.ui.components.CapsLabel
+import run.nuri.getagrip.ui.components.ChangingIcon
 import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.components.pressFeedback
 import run.nuri.getagrip.ui.l10n.tr
@@ -619,8 +621,10 @@ private fun AboutCard() {
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(end = 12.dp, top = 8.dp, bottom = 8.dp),
         ) {
+            ChangingIcon(if (diagnosticsCopied) Icons.Filled.Check else Icons.Outlined.ContentCopy, size = 18.dp)
+            Spacer(Modifier.size(8.dp))
             Text(tr(if (diagnosticsCopied) "Copied" else "Copy the diagnostics to the clipboard"),
-                Modifier.fillMaxWidth().semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+                Modifier.weight(1f).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
         }
 
         Spacer(Modifier.size(4.dp))

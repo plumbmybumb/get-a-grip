@@ -8,6 +8,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
@@ -146,6 +147,22 @@ object Motion {
     fun <T> gripChangePulse(): FiniteAnimationSpec<T> = tween(durationMillis = 300, easing = FastOutSlowInEasing)
     fun <T> gripChangeIn(): FiniteAnimationSpec<T> = tween(durationMillis = GRIP_CHANGE_RISE_MILLIS.toInt(), easing = LinearOutSlowInEasing)
     fun <T> gripChangeOut(): FiniteAnimationSpec<T> = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+
+    /// A finished day's tick: up and settled, once Today's own arrival is out of the way.
+    fun pop(): FiniteAnimationSpec<Float> = keyframes {
+        delayMillis = 200
+        durationMillis = 300
+        1.3f at 120 using FastOutSlowInEasing
+    }
+
+    /// A refused tap's answer, in dp from the control's place.
+    fun nudge(): FiniteAnimationSpec<Float> = keyframes {
+        durationMillis = 380
+        -8f at 70
+        7f at 160
+        -4f at 240
+        2f at 310
+    }
 
     /// Reduce Motion: a cross-fade-length ease with no travel and no overshoot.
     private fun <T> reduced(): FiniteAnimationSpec<T> = tween(durationMillis = 200, easing = FastOutSlowInEasing)

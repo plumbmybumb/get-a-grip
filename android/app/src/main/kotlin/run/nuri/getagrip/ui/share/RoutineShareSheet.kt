@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import run.nuri.getagrip.engine.FingerSet
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.PlanMath
+import run.nuri.getagrip.ui.components.ChangingIcon
 import run.nuri.getagrip.ui.components.EdgeMark
 import run.nuri.getagrip.ui.components.SecondaryButton
 import run.nuri.getagrip.ui.components.tint
@@ -149,7 +150,7 @@ fun RoutineShareSheet(request: RoutineShareRequest, onClose: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryButton(
                     title = if (copied) tr("Link copied") else tr("Copy link"),
-                    icon = if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy,
+                    mark = { ChangingIcon(if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy) },
                     modifier = Modifier.weight(1f),
                 ) {
                     if (copyLink(context, request.name, request.url)) {

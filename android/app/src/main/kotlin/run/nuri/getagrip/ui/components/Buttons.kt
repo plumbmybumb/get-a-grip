@@ -151,20 +151,27 @@ fun PrimaryButton(
     icon: ImageVector? = null,
     tint: Color = LocalGripPalette.current.graphite,
     enabled: Boolean = true,
+    /// Looks disabled and still takes the tap, for an action that answers by showing what is
+    /// missing.
+    isWaiting: Boolean = false,
+    /// In the icon's place, for one that changes. See `ChangingIcon`.
+    mark: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val palette = LocalGripPalette.current
     val interactionSource = remember { MutableInteractionSource() }
+    val greyFill = tint.copy(alpha = 0.35f)
+    val greyInk = palette.graphiteInverse.copy(alpha = 0.6f)
     Button(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
         shape = CapsuleShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = tint,
-            contentColor = palette.graphiteInverse,
-            disabledContainerColor = tint.copy(alpha = 0.35f),
-            disabledContentColor = palette.graphiteInverse.copy(alpha = 0.6f),
+            containerColor = if (isWaiting) greyFill else tint,
+            contentColor = if (isWaiting) greyInk else palette.graphiteInverse,
+            disabledContainerColor = greyFill,
+            disabledContentColor = greyInk,
         ),
         contentPadding = PaddingValues(horizontal = Metrics.buttonHorizontalPadding, vertical = Metrics.buttonVerticalPadding),
         modifier = modifier
@@ -179,7 +186,7 @@ fun PrimaryButton(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (icon != null) Icon(icon, contentDescription = null)
+            if (mark != null) mark() else if (icon != null) Icon(icon, contentDescription = null)
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,
@@ -198,6 +205,8 @@ fun SecondaryButton(
     icon: ImageVector? = null,
     contentColor: Color = LocalGripPalette.current.inkPrimary,
     enabled: Boolean = true,
+    /// In the icon's place, for one that changes. See `ChangingIcon`.
+    mark: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val palette = LocalGripPalette.current
@@ -226,7 +235,7 @@ fun SecondaryButton(
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (icon != null) Icon(icon, contentDescription = null)
+            if (mark != null) mark() else if (icon != null) Icon(icon, contentDescription = null)
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         }
     }

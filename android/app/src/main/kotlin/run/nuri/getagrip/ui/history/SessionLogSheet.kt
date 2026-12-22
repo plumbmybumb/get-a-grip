@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,6 +54,7 @@ import run.nuri.getagrip.ui.components.DialTrack
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.components.SubmissionState
 import run.nuri.getagrip.ui.components.TextButton
+import run.nuri.getagrip.ui.components.nudged
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.LocalGripPalette
@@ -141,11 +143,17 @@ fun SessionLogSheet(onClose: () -> Unit) {
     var draft by remember { mutableStateOf(SessionLogDraft()) }
     var failed by remember { mutableStateOf(false) }
     val submission = remember { SubmissionState() }
+    /// Save was tapped with no kind chosen.
+    var missingKind by remember { mutableIntStateOf(0) }
 
     fun save() {
         if (submission.isRunning) return
         val submitted = draft
-        val kind = submitted.kind ?: return
+        // Grey until there is a kind, and still tappable: it answers with the choice it waits for.
+        val kind = submitted.kind?.takeIf { submitted.canSave } ?: run {
+            missingKind += 1
+            return
+        }
         failed = false
         submission.launch(scope) {
             val log = templates.recordLoggedSession(
@@ -183,7 +191,7 @@ fun SessionLogSheet(onClose: () -> Unit) {
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                KindBlock(draft.kind) { draft = draft.copy(kind = it) }
+                KindBlock(draft.kind, Modifier.nudged(missingKind)) { draft = draft.copy(kind = it) }
 
                 /// Today or yesterday only. A full date picker would be the heaviest control here, for a case
                 /// that barely happens and that History already shows as missing.
@@ -247,17 +255,19 @@ fun SessionLogSheet(onClose: () -> Unit) {
                     )
                 }
             }
-            PrimaryButton(tr("Save"), modifier = Modifier.padding(vertical = 10.dp),
-                enabled = draft.canSave && !submission.isRunning, onClick = ::save)
+            val reason = if (draft.canSave) null else tr("Choose a session kind first")
+            PrimaryButton(tr("Save"),
+                modifier = Modifier.padding(vertical = 10.dp).semantics { reason?.let { stateDescription = it } },
+                enabled = !submission.isRunning, isWaiting = reason != null, onClick = ::save)
         }
     }
 }
 
 @Composable
-private fun KindBlock(selected: SessionKind?, onSelect: (SessionKind) -> Unit) {
+private fun KindBlock(selected: SessionKind?, modifier: Modifier = Modifier, onSelect: (SessionKind) -> Unit) {
     val palette = LocalGripPalette.current
     var expanded by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             CapsLabel(tr("WHAT KIND OF SESSION"), Modifier.weight(1f))
             val disclosureState = tr(if (expanded) "Expanded" else "Collapsed")
