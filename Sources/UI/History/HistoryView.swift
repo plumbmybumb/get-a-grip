@@ -101,6 +101,8 @@ struct HistoryView: View {
         }
     }
     @State private var derived = DerivedCache()
+    /// Here rather than in `TrendDeck`, whose view is made again by a fold or a rotation.
+    @State private var trend = TrendCache()
 
     var body: some View {
         NavigationStack {
@@ -294,7 +296,7 @@ struct HistoryView: View {
     /// that block alone.
     private func trendBlock(wide: Bool = false) -> some View {
         TrendDeck(generation: derived.generation, logs: logs,
-                  routineNames: templates.routineNames, wide: wide)
+                  routineNames: templates.routineNames, cache: trend, wide: wide)
             .equatable()
             .staggerIn(1)
     }

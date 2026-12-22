@@ -14,7 +14,8 @@ import SwiftUI
 /// - **The model is built off the main actor** (`TrendModel.build`) in a `.task` keyed on
 ///   the history's generation. The first open used to decode every rep blob on the main
 ///   thread before the tab could draw. A same-height placeholder stands in, and a stale
-///   model keeps drawing while its replacement builds, so nothing jumps.
+///   model keeps drawing while its replacement builds, so nothing jumps. A finished one is
+///   kept by `HistoryView` (`TrendCache`) for as long as nothing in it can have changed.
 ///
 /// VALUE-COMPARED (`.equatable()` at the call site) on `generation`, the live routine
 /// names and the layout — never on `logs`, which is only snapshotted when the generation
@@ -25,6 +26,7 @@ struct TrendDeck: View, Equatable {
     /// Read only inside the snapshot task — see the type's note.
     let logs: [WorkoutLog]
     let routineNames: [UUID: String]
+    let cache: TrendCache
     /// The wide pane: every routine's card stacked, nothing peeking or paging.
     let wide: Bool
 
@@ -39,39 +41,21 @@ struct TrendDeck: View, Equatable {
     /// compare a grip across routines. Cards without it fall back to their own and remember
     /// nothing.
     @State private var selectedGripKey: String?
-    @State private var model: TrendModel?
     /// The plot is under 300 pt wide — an unfolded Duo's 294 pt summary pane. Four date
     /// labels there ran "Oct 12" into the end label ("Oct 1Oct 31", measured 2026-10-31);
     /// three keep the ends and the middle. Every card is one width, so one flag serves all.
     @State private var narrowChart = false
 
-    private struct BuildKey: Equatable {
-        let generation: Int
-        let routineNames: [UUID: String]
-    }
-
     var body: some View {
         Group {
-            if let model {
+            if let model = cache.model {
                 cards(model.routines)
             } else {
                 placeholder.columnPadding()
             }
         }
-        .task(id: BuildKey(generation: generation, routineNames: routineNames)) {
-            // Columns only on main: the blob is copied, never decoded, here.
-            let rows = logs.compactMap { log -> TrendModel.Row? in
-                guard log.kind == .hang else { return nil }
-                return TrendModel.Row(id: log.id, templateID: log.templateID,
-                                      templateName: log.templateName,
-                                      startedAt: log.startedAt, resultsData: log.resultsData)
-            }
-            let names = routineNames
-            let built = await Task.detached(priority: .userInitiated) {
-                TrendModel.build(rows: rows, routineNames: names)
-            }.value
-            guard !Task.isCancelled else { return }
-            model = built
+        .task(id: TrendCache.Key(generation: generation, routineNames: routineNames)) {
+            await cache.refresh(.init(generation: generation, routineNames: routineNames), logs: logs)
         }
     }
 
@@ -319,5 +303,37 @@ struct TrendDeck: View, Equatable {
         return delta > 0
             ? String(localized: "Up \(magnitude) \(weightUnit.symbol) across \(series.count) sessions.")
             : String(localized: "Down \(magnitude) \(weightUnit.symbol) across \(series.count) sessions.")
+    }
+}
+
+/// The last trend that was built to the end, and what it was built from. `.task(id:)` runs
+/// again every time its view comes back (a tab, a closed session, an unfolded phone), and
+/// each run used to decode every session ever logged. Held by `HistoryView`, so it goes with
+/// the rest of that screen when another profile is shown.
+@Observable @MainActor
+final class TrendCache {
+    struct Key: Equatable {
+        let generation: Int
+        let routineNames: [UUID: String]
+    }
+
+    private(set) var model: TrendModel?
+    @ObservationIgnored private var built: Key?
+
+    func refresh(_ key: Key, logs: [WorkoutLog]) async {
+        guard key != built else { return }
+        // Columns only on main: the blob is copied, never decoded, here.
+        let rows = logs.compactMap { log -> TrendModel.Row? in
+            guard log.kind == .hang else { return nil }
+            return TrendModel.Row(id: log.id, templateID: log.templateID,
+                                  templateName: log.templateName,
+                                  startedAt: log.startedAt, resultsData: log.resultsData)
+        }
+        let model = await Task.detached(priority: .userInitiated) {
+            TrendModel.build(rows: rows, routineNames: key.routineNames)
+        }.value
+        guard !Task.isCancelled else { return }
+        self.model = model
+        built = key
     }
 }
