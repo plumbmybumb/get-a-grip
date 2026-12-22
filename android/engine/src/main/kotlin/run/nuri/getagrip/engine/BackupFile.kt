@@ -19,7 +19,8 @@ import java.util.UUID
 ///     out.write(writer.lastLine)
 ///
 /// Both apps write routines (by `createdAt`), workouts (`startedAt`), maxes and critical force
-/// tests (`recordedAt`), then by id. The reader takes any order.
+/// tests (`recordedAt`), then by id: whole milliseconds, then the id's text, because `UUID`
+/// itself sorts by signed halves. The reader takes any order.
 class BackupWriter(
     /// `exportedAt` is now: rows are dated against it.
     header: BackupHeader,
@@ -177,8 +178,9 @@ class BackupReader(stream: InputStream, private val now: Instant) {
     private fun finish(last: BackupJson.Object) {
         val counts = last.members.mapNotNull { (key, value) -> (value as? BackupJson.Number)?.let { key to it.value } }
             .toMap()
-        if (BackupRow.Kind.entries.any { it.rawValue !in counts } || counts.values.sum() != rowLines.toDouble() ||
-            lines.next()
+        if (BackupRow.Kind.entries.any { it.rawValue !in counts } ||
+            counts.values.any { it < 0 || it != Math.rint(it) } ||
+            counts.values.sum() != rowLines.toDouble() || lines.next()
         ) throw BackupRefusal.incomplete
         isDone = true
     }

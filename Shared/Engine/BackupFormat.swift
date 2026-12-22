@@ -17,9 +17,14 @@ enum BackupFormat {
     static let maxLineBytes = 1024 * 1024
     static let maxNesting = 64
     static let maxNoteScalars = 2_000
+    /// Characters in one number. Past some length the platforms no longer read it alike.
+    static let maxNumberLength = 1_000
     /// Not reachable by training: they bound what one row can make a screen work out.
     static let maxSets = 200
     static let maxTraceBytes = 64 * 1024
+    static let maxPulls = 10_000
+    /// As many as a `protocolKey` can ask for.
+    static let maxCriticalForcePulls = 999
 
     static let firstDate = Date(timeIntervalSince1970: 1_420_070_400)   // 2015-01-01 UTC
     static let maxAhead: TimeInterval = 2 * 86_400
@@ -238,7 +243,7 @@ indirect enum BackupRule: Sendable {
     case name
     case note
     case trace
-    case list(BackupRule, max: Int = .max)
+    case list(BackupRule, max: Int)
     case object([BackupField])
 
     static let kg = BackupRule.decimal(0...1000)
@@ -423,7 +428,7 @@ extension BackupRow.Kind {
         BackupField("type", .word), BackupField("id", .id),
         BackupField("startedAt", .time), BackupField("finishedAt", .time), BackupField("dayKey", .day),
         .optional("templateID", .id), BackupField("templateName", .name),
-        .optional("planData", .plan), .optional("resultsData", .list(.pull)),
+        .optional("planData", .plan), .optional("resultsData", .list(.pull, max: BackupFormat.maxPulls)),
         BackupField("sessionsPerDayTarget", .whole(RoutineDraft.sessionsRange)),
         BackupField("totalHeldSeconds", .decimal()),
         BackupField("peakKg", .kg), BackupField("avgKg", .kg),
@@ -447,7 +452,8 @@ extension BackupRow.Kind {
         BackupField("repsRun", .whole()), BackupField("restsKept", .whole()),
         BackupField("restsTotal", .whole()),
         .optional("bodyMassKg", .kg), .optional("maxAtTestKg", .kg),
-        .optional("repsData", .list(.criticalForcePull)), .optional("traceData", .trace),
+        .optional("repsData", .list(.criticalForcePull, max: BackupFormat.maxCriticalForcePulls)),
+        .optional("traceData", .trace),
         BackupField("note", .note),
     ]
 }

@@ -262,6 +262,7 @@ private class BackupScanner(private val text: String) {
             if (peek == '+' || peek == '-') at += 1
             digits()
         }
+        if (at - start > BackupFormat.maxNumberLength) throw BackupJson.Malformed()
         // A number too large to hold reads as infinity.
         val value = text.substring(start, at).toDouble()
         if (!value.isFinite()) throw BackupJson.Malformed()

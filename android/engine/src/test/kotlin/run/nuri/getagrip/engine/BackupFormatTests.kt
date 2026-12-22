@@ -209,6 +209,32 @@ class BackupFormatTests {
     }
 
     @Test
+    fun aNumberAtTheLimitIsReadAndALongerOneIsSkipped() {
+        val row = lines.getValue("max")
+        val limit = BackupFormat.maxNumberLength
+        for ((length, expected) in listOf(limit to 1, limit + 1 to 0, 500_000 to 0)) {
+            for (number in listOf("40." + "0".repeat(length - 3), "4e" + "0".repeat(length - 3) + "1")) {
+                val outcome = read(headerLine + row.replace("\"kg\":40", "\"kg\":$number") + "\n" + end(1))
+                assertEquals(expected, outcome.counts.maxes, "$length")
+                assertEquals(1 - expected, outcome.skippedRows, "$length")
+            }
+        }
+    }
+
+    @Test
+    fun pullsAtTheLimitAreKept() {
+        fun list(element: String, count: Int): String = List(count) { element }.joinToString(",", "[", "]")
+        for ((extra, isKept) in listOf(0 to true, 1 to false)) {
+            val writer = BackupWriter(BackupSample.header)
+            val workout = BackupSample.session.copy(resultsData = list("{}", BackupFormat.maxPulls + extra))
+            val pull = """{"coverage":0,"impulseKgS":0,"index":0,"peakKg":0}"""
+            val test = BackupSample.test.copy(repsData = list(pull, BackupFormat.maxCriticalForcePulls + extra))
+            assertEquals(isKept, writer.line(workout) != null)
+            assertEquals(isKept, writer.line(test) != null)
+        }
+    }
+
+    @Test
     fun aTraceAtTheLimitIsKept() {
         for ((count, isKept) in listOf(BackupFormat.maxTraceBytes to true, BackupFormat.maxTraceBytes + 1 to false)) {
             val row = BackupSample.test.copy(traceData = ByteArray(count) { 7 })

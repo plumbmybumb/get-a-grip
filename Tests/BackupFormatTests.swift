@@ -209,6 +209,32 @@ final class BackupFormatTests: XCTestCase {
         }
     }
 
+    func testANumberAtTheLimitIsReadAndALongerOneIsSkipped() throws {
+        let row = try XCTUnwrap(cases().lines["max"])
+        for (length, expected) in [(BackupFormat.maxNumberLength, 1), (BackupFormat.maxNumberLength + 1, 0), (500_000, 0)] {
+            for number in ["40." + String(repeating: "0", count: length - 3), "4e" + String(repeating: "0", count: length - 3) + "1"] {
+                let line = row.replacingOccurrences(of: #""kg":40"#, with: #""kg":\#(number)"#)
+                let outcome = try read(Data((headerLine + line + "\n" + end(1)).utf8))
+                XCTAssertEqual(outcome.counts.maxes, expected, "\(length)")
+                XCTAssertEqual(outcome.skippedRows, 1 - expected, "\(length)")
+            }
+        }
+    }
+
+    func testPullsAtTheLimitAreKept() {
+        func list(_ element: String, _ count: Int) -> Data {
+            Data("[\(Array(repeating: element, count: count).joined(separator: ","))]".utf8)
+        }
+        for (extra, isKept) in [(0, true), (1, false)] {
+            var writer = BackupWriter(header: BackupSample.header)
+            var workout = BackupSample.session, test = BackupSample.test
+            workout.resultsData = list("{}", BackupFormat.maxPulls + extra)
+            test.repsData = list(#"{"coverage":0,"impulseKgS":0,"index":0,"peakKg":0}"#, BackupFormat.maxCriticalForcePulls + extra)
+            XCTAssertEqual(writer.line(for: .workout(workout)) != nil, isKept)
+            XCTAssertEqual(writer.line(for: .criticalForce(test)) != nil, isKept)
+        }
+    }
+
     func testATraceAtTheLimitIsKept() throws {
         for (count, isKept) in [(BackupFormat.maxTraceBytes, true), (BackupFormat.maxTraceBytes + 1, false)] {
             var row = BackupSample.test

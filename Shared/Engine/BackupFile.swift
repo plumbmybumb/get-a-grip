@@ -13,7 +13,8 @@ import Foundation
 ///     write(writer.lastLine)
 ///
 /// Both apps write routines (by `createdAt`), workouts (`startedAt`), maxes and critical force
-/// tests (`recordedAt`), then by id. The reader takes any order.
+/// tests (`recordedAt`), then by id: `BackupFormat.millis`, then `uuidString`, so that both
+/// write one order. The reader takes any.
 struct BackupWriter {
     let firstLine: Data
     /// What was written, and what the last line says.
@@ -156,6 +157,7 @@ final class BackupReader {
     private func finish(_ given: [String: BackupJSON]) throws {
         let counts = given.compactMapValues { if case .number(let count) = $0 { count } else { nil } }
         guard BackupRow.Kind.allCases.allSatisfy({ counts[$0.rawValue] != nil }),
+              counts.values.allSatisfy({ $0 >= 0 && $0 == $0.rounded() }),
               counts.values.reduce(0, +) == Double(rowLines), try lines.next() == nil
         else { throw BackupRefusal.incomplete }
         isDone = true

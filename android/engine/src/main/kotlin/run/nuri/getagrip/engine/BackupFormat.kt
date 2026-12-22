@@ -23,9 +23,16 @@ object BackupFormat {
     const val maxNesting = 64
     const val maxNoteScalars = 2_000
 
+    /// Characters in one number. Past some length the platforms no longer read it alike.
+    const val maxNumberLength = 1_000
+
     /// Not reachable by training: they bound what one row can make a screen work out.
     const val maxSets = 200
     const val maxTraceBytes = 64 * 1024
+    const val maxPulls = 10_000
+
+    /// As many as a `protocolKey` can ask for.
+    const val maxCriticalForcePulls = 999
 
     val firstDate: Instant = Instant.parse("2015-01-01T00:00:00Z")
     const val maxAheadSeconds = 2 * 86_400L
@@ -227,7 +234,7 @@ sealed interface BackupRule {
     data object Name : BackupRule
     data object Note : BackupRule
     data object Trace : BackupRule
-    data class Items(val element: BackupRule, val max: Int = Int.MAX_VALUE) : BackupRule
+    data class Items(val element: BackupRule, val max: Int) : BackupRule
     data class Object(val fields: List<BackupField>) : BackupRule
 
     companion object {
@@ -447,7 +454,7 @@ object BackupFields {
         BackupField("dayKey", BackupRule.Day),
         optional("templateID", BackupRule.Id), BackupField("templateName", BackupRule.Name),
         optional("planData", BackupRule.Object(plan)),
-        optional("resultsData", BackupRule.Items(BackupRule.Object(pull))),
+        optional("resultsData", BackupRule.Items(BackupRule.Object(pull), max = BackupFormat.maxPulls)),
         BackupField("sessionsPerDayTarget", BackupRule.Whole(RoutineDraft.sessionsRange)),
         BackupField("totalHeldSeconds", decimal),
         BackupField("peakKg", BackupRule.kg), BackupField("avgKg", BackupRule.kg),
@@ -469,7 +476,7 @@ object BackupFields {
         BackupField("peakKg", BackupRule.kg), optional("endForceKg", BackupRule.kg),
         BackupField("repsRun", whole), BackupField("restsKept", whole), BackupField("restsTotal", whole),
         optional("bodyMassKg", BackupRule.kg), optional("maxAtTestKg", BackupRule.kg),
-        optional("repsData", BackupRule.Items(BackupRule.Object(criticalForcePull))),
+        optional("repsData", BackupRule.Items(BackupRule.Object(criticalForcePull), max = BackupFormat.maxCriticalForcePulls)),
         optional("traceData", BackupRule.Trace),
         BackupField("note", BackupRule.Note),
     )

@@ -10,7 +10,9 @@ UTF-8, one JSON object per line, `.jsonl`. Every line has a `type`.
 
 1. A header.
 2. The rows, one per line: routines, workouts, maxes, critical force tests, each kind by the
-   date it was made, started or recorded, then by id. A reader takes them in any order.
+   date it was made, started or recorded, then by id. Both are compared as the file spells
+   them: whole milliseconds, and the id's upper-case letters and digits from left to right. A
+   reader takes them in any order.
 3. The counts.
 
 ```
@@ -43,7 +45,8 @@ keys, no spaces, `/` escaped, and the shortest number that reads back the same.
 | Notes | Cut to 2,000 characters. Control characters other than line breaks and tabs are dropped |
 
 A name or note is never a reason to lose a row. `null` means the same as absent. The JSON has
-to be strict: no repeated keys, no `NaN`, nothing nested deeper than 64.
+to be strict: no repeated keys, only ASCII in a key, no `NaN`, no number longer than 1,000
+characters, nothing nested deeper than 64.
 
 ## What a reader does
 
@@ -54,13 +57,15 @@ to be strict: no repeated keys, no `NaN`, nothing nested deeper than 64.
 | More than 128 MB | Refused: `fileTooLarge` |
 | More than 500 routines, 20,000 workouts, 20,000 maxes or 2,000 tests | Refused: `tooManyRows` |
 | No counts, counts that do not add up, or anything after them | Refused: `incomplete` |
-| A damaged row, a field out of range, a line over 1 MB, more than 200 sets, a trace over 64 KB | The row is skipped and counted |
+| A damaged row, a field out of range or a line over 1 MB | The row is skipped and counted |
+| More than 200 sets, 10,000 pulls in a workout, 999 in a test, 1,440 reminders, a trace over 64 KB | The row is skipped and counted |
 | An unknown `type`, or an id that already came | The row is skipped and counted |
 | An unknown field | The field is skipped and counted |
 
-The counts must add up to the lines between the first and the last, skipped ones included. A
-later version that adds a kind of row adds its count too, so this reader can still tell that
-the file is whole. Blank lines, Windows line ends and a byte order mark are allowed.
+The counts are whole numbers, zero or more, and must add up to the lines between the first and
+the last, skipped ones included. A later version that adds a kind of row adds its count too, so
+this reader can still tell that the file is whole. Blank lines, Windows line ends and a byte
+order mark are allowed.
 
 The writer applies the same checks to every row. A row that fails one is left out and counted,
 never dropped in silence.

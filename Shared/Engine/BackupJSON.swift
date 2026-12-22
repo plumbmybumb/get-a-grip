@@ -192,6 +192,7 @@ extension BackupJSON {
                 if peek == UInt8(ascii: "+") || peek == UInt8(ascii: "-") { at += 1 }
                 try digits()
             }
+            guard at - start <= BackupFormat.maxNumberLength else { throw Malformed() }
             // A number too large to hold reads as infinity.
             guard let value = Double(String(decoding: bytes[start..<at], as: UTF8.self)), value.isFinite
             else { throw Malformed() }
