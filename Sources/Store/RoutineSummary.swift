@@ -59,9 +59,9 @@ struct RoutineSummary: Identifiable, Hashable, Sendable {
     /// agrees, a SPAN when they differ — never silence, which read as the app not knowing
     /// its own routine (Nuri, 2026-08-17). The span runs in LADDER order ("20–10 mm" for
     /// a ladder that thins out): it states the protocol's direction. A first edge that is
-    /// neither extreme falls back to ascending.
+    /// neither extreme falls back to ascending. An exercise has no edge to state.
     var edgeLine: String? {
-        let edges = ladder.map(\.grip.edgeMM)
+        let edges = ladder.filter { !$0.grip.position.isExercise }.map(\.grip.edgeMM)
         guard let first = edges.first, let lo = edges.min(), let hi = edges.max() else {
             return nil
         }
