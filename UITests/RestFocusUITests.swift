@@ -113,13 +113,14 @@ final class RestFocusUITests: XCTestCase {
         let identity = element("runner.restFocus", in: app)
         XCTAssertTrue(identity.waitForExistence(timeout: 5))
         attachScreenshot(app, name: "Grip change — next hand and full grip above the live graph")
-        let graphFrame = element("runner.graph", in: app).frame
-        let pauseFrame = app.buttons["runner.pause"].frame
-        let endFrame = app.buttons["runner.end"].frame
         let countdown = element("runner.restFocus.countdown", in: app)
         let twoSeconds = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "2"),
                                                    object: countdown)
         XCTAssertEqual(XCTWaiter.wait(for: [twoSeconds], timeout: 20), .completed)
+        // Paused, and long after the enlarged hand has finished pushing the panel down.
+        let graphFrame = element("runner.graph", in: app).frame
+        let pauseFrame = app.buttons["runner.pause"].frame
+        let endFrame = app.buttons["runner.end"].frame
         XCTAssertTrue(identity.exists)
         let grip = element("runner.restFocus.grip", in: app)
         XCTAssertTrue(grip.label.localizedCaseInsensitiveContains("new grip next"), grip.debugDescription)
