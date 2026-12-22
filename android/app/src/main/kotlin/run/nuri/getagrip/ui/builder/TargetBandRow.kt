@@ -98,6 +98,9 @@ fun TargetBandRow(
     /// Every critical force on file, by grip and hand — what a "% of critical force" band
     /// resolves against (`TargetBasis.criticalForce`).
     criticalForces: CriticalForceTable = CriticalForceTable(),
+    /// The routine has a target, which a set without its own follows. "None" would then say the
+    /// set runs without one.
+    followsRoutine: Boolean = false,
     onChange: (SetPlan) -> Unit,
 ) {
     val palette = LocalGripPalette.current
@@ -238,9 +241,12 @@ fun TargetBandRow(
     val editingCustom = showsCustomFields || kgBand != null ||
         (percentBand != null && PRESETS.none { matches(it.lo, it.hi) })
 
+    /// What a set without a target of its own runs with: the routine's, or none.
+    val noTargetText = if (followsRoutine) tr("Routine") else tr("None")
+
     val valueText = when {
         kgBand != null -> WeightUnits.band(kgBand)
-        percentBand == null -> tr("None")
+        percentBand == null -> noTargetText
         // **When the hands differ there is no single number to lead with**: show the percentage
         // (what you set, true of both hands); the caption carries the two loads.
         differsByHand -> percentText(percentBand)
@@ -399,7 +405,7 @@ fun TargetBandRow(
                     base = 3,
                     content = buildList {
                         add { cell: Modifier ->
-                            Chip(tr("None"), !hasTarget && !editingCustom, cell) { clear() }
+                            Chip(noTargetText, !hasTarget && !editingCustom, cell) { clear() }
                         }
                         PRESETS.forEach { preset ->
                             add { cell: Modifier ->

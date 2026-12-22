@@ -279,7 +279,7 @@ fun SetRowView(
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         TargetBandRow(set, maxes, sessionPlan.handMode, criticalForces = criticalForces,
-                            onChange = onSetChange)
+                            followsRoutine = sessionPlan.targetPercentBand != null, onChange = onSetChange)
                         // With no band of its own the set follows the routine's, said under the row that
                         // could override it.
                         val inherited = inheritedTargetText(set, sessionPlan, maxes, criticalForces)
