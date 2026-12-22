@@ -155,6 +155,28 @@ final class BuilderTargetUITests: XCTestCase {
                        sets.element(boundBy: 1).label)
     }
 
+    /// Two reminders at one time: Save brings them back into view and saves nothing, and
+    /// Whenever, which has no reminders, lets it through.
+    func testAWaitingSaveBringsTheRemindersIntoView() {
+        let app = launchApp(arguments: ["-mockDevice", "-seedTwoRoutines", "-previewBuilderNew",
+                                        "-builderSeedSets", "1", "-builderPage", "3",
+                                        "-builderSameReminders", "-builderScrollTo", "end"])
+        defer { app.terminate() }
+        let save = app.buttons["Save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 8))
+        let whenever = app.buttons["Whenever"].firstMatch
+        waitFor(whenever, NSPredicate(format: "isHittable == false"), timeout: 5)
+        attachScreenshot(app, name: "Reminders above the fold")
+        save.tap()
+        waitFor(whenever, NSPredicate(format: "isHittable == true"), timeout: 3)
+        XCTAssertGreaterThan(whenever.frame.minY, save.frame.maxY)
+        attachScreenshot(app, name: "Save leads to the reminders")
+        XCTAssertTrue(save.exists)
+        whenever.tap()
+        waitFor(app.staticTexts["Choose a different time for each daily reminder."].firstMatch,
+                NSPredicate(format: "exists == false"), timeout: 3)
+    }
+
     /// The steppers stay when the range they reach is a preset's.
     func testSteppingOntoAPresetKeepsTheSteppers() {
         let app = launchApp(arguments: ["-mockDevice", "-seedTwoRoutines", "-previewBuilderNew",

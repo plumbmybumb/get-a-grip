@@ -66,6 +66,12 @@ struct RoutineBuilderView: View {
                 draft.plan.sets = Array(draft.plan.sets.prefix(max(0, n)))
                 draft.plan.targetLoPercent = 0.20
                 draft.plan.targetHiPercent = 0.30
+                // `-builderSameReminders`: two reminders at one time, which Save refuses.
+                if ProcessInfo.processInfo.arguments.contains("-builderSameReminders") {
+                    let time = ReminderTime(hour: 8, minute: 0)
+                    draft.remindersEnabled = true
+                    draft.reminders = [time, time]
+                }
                 // `-builderCustomTiming N`: set N carries its own 7 s hold, 15 s rest.
                 if let n = BuilderDebug.int("-builderCustomTiming"), draft.plan.sets.indices.contains(n - 1) {
                     draft.plan.sets[n - 1].holdSeconds = 7

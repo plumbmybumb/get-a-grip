@@ -28,7 +28,7 @@ enum BuilderPage: Int, CaseIterable, Identifiable {
 
 #if DEBUG
 /// Headless states for `simctl` screenshots, which cannot tap: `-builderPage N`,
-/// `-builderExpandSet N`, `-builderSeedSets N`, `-builderCustomTiming N`,
+/// `-builderExpandSet N`, `-builderSeedSets N`, `-builderCustomTiming N`, `-builderSameReminders`,
 /// `-builderScrollTo expanded|end`, `-builderOpenTarget`,
 /// `-builderTargetBasis routine|set|kilograms|none` (with `-builderSeedSets`).
 enum BuilderDebug {
