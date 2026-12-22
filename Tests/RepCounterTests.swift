@@ -39,6 +39,7 @@ final class RepCounterTests: XCTestCase {
     func testItLooksForwardInARestAndNotAtLetGo() {
         var session = SessionDriver(plan(.alternateRounds, sets: 2))
         XCTAssertEqual(session.runner.repInSet, RepInSet(number: 1, count: 3), "connecting")
+        XCTAssertEqual(session.runner.setNumber, 1, "and the set beside it")
         session.send(.start)
         XCTAssertEqual(session.runner.repInSet, RepInSet(number: 1, count: 3), "lead-in")
         session.wait(1)
@@ -56,9 +57,11 @@ final class RepCounterTests: XCTestCase {
         XCTAssertEqual(session.runner.repInSet, RepInSet(number: 1, count: 2))
         session.send(.abort)
         XCTAssertNil(session.runner.repInSet, "nothing left to count")
+        XCTAssertNil(session.runner.setNumber)
     }
 
     func testAnEmptyRoutineHasNoRep() {
         XCTAssertNil(SessionRunner(plan: SessionPlan(sets: [])).repInSet)
+        XCTAssertNil(SessionRunner(plan: SessionPlan(sets: [])).setNumber)
     }
 }

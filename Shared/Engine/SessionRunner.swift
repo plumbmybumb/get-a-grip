@@ -1069,7 +1069,8 @@ struct SessionRunner: Sendable {
 
     /// 1-based set position, for "SET 2 OF 6". Reads `displaySlot`, so a set break names
     /// the set you are about to start, in the same forward tense as the grip line.
-    var setNumber: Int? { displaySlot.map { $0.setIndex + 1 } }
+    /// Before the start it is the first set, like `repInSet`.
+    var setNumber: Int? { countedSlot.map { $0.setIndex + 1 } }
     /// STORED, not computed: `RunnerSession.publish()` reads it on EVERY sample, where
     /// recomputing it cost ~96,000 map-and-Set passes a session.
     let setCount: Int
@@ -1080,11 +1081,16 @@ struct SessionRunner: Sendable {
         return PlanMath.repCount(plan.sets[slot.setIndex], mode: plan.handMode)
     }
 
-    /// The rep to show as "REP 3/6", counted the way "per side" is typed. Reads
-    /// `displaySlot`, like the set, hand and grip. Before the start it is the first pull,
-    /// which is what the climber is getting ready for; nil when the session is over.
+    /// The pull the SET and REP counters stand on: `displaySlot`, like the hand and the grip,
+    /// and before the start the first one, which is what the climber is getting ready for.
+    /// nil when the session is over.
+    private var countedSlot: RepSlot? {
+        displaySlot ?? (phase == .idle ? slots.first : nil)
+    }
+
+    /// The rep to show as "REP 3/6", counted the way "per side" is typed.
     var repInSet: RepInSet? {
-        guard let slot = displaySlot ?? (phase == .idle ? slots.first : nil) else { return nil }
+        guard let slot = countedSlot else { return nil }
         let perSide = plan.sets[slot.setIndex].repsPerSide
         return switch plan.handMode {
         case .alternateEachRep, .alternateRounds: RepInSet(number: slot.repIndex / 2 + 1, count: perSide)

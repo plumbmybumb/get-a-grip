@@ -1128,7 +1128,8 @@ class SessionRunner(
 
     /// 1-based set position, for "SET 2 OF 6". Reads `displaySlot`, so a set break names
     /// the set you are about to start, in the same forward tense as the grip line.
-    val setNumber: Int? get() = displaySlot?.let { it.setIndex + 1 }
+    /// Before the start it is the first set, like `repInSet`.
+    val setNumber: Int? get() = countedSlot?.let { it.setIndex + 1 }
 
     /// STORED, not computed: `RunnerSession.publish()` reads it on EVERY sample, where
     /// recomputing it cost ~96,000 map-and-Set passes a session.
@@ -1143,13 +1144,16 @@ class SessionRunner(
             return PlanMath.repCount(plan.sets[slot.setIndex], plan.handMode)
         }
 
-    /// The rep to show as "REP 3/6", counted the way "per side" is typed. Reads
-    /// `displaySlot`, like the set, hand and grip. Before the start it is the first pull,
-    /// which is what the climber is getting ready for; null when the session is over.
+    /// The pull the SET and REP counters stand on: `displaySlot`, like the hand and the grip,
+    /// and before the start the first one, which is what the climber is getting ready for.
+    /// null when the session is over.
+    private val countedSlot: RepSlot?
+        get() = displaySlot ?: if (phase is RunnerPhase.Idle) slots.firstOrNull() else null
+
+    /// The rep to show as "REP 3/6", counted the way "per side" is typed.
     val repInSet: RepInSet?
         get() {
-            val slot = displaySlot
-                ?: (if (phase is RunnerPhase.Idle) slots.firstOrNull() else null) ?: return null
+            val slot = countedSlot ?: return null
             val perSide = plan.sets[slot.setIndex].repsPerSide
             return when (plan.handMode) {
                 HandMode.alternateEachRep, HandMode.alternateRounds -> RepInSet(slot.repIndex / 2 + 1, perSide)

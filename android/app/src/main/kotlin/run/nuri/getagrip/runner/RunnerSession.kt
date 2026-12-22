@@ -586,7 +586,7 @@ class RunnerSession(
             isFinished = runner.isFinished,
             // A gauge-free session always "has signal": the clock is the signal.
             hasSignal = timerOnly || samplesSeen > 0,
-            setNumber = runner.setNumber ?: if (slot != null) 1 else null,
+            setNumber = runner.setNumber,
             setCount = runner.setCount,
             completedRepCount = runner.completedRepCount,
             plannedRepCount = runner.plannedRepCount,
