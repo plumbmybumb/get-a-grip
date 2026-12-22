@@ -77,7 +77,10 @@ final class CustomExerciseUITests: XCTestCase {
         attachScreenshot(app, name: "The session's summary")
         save.tap()
 
-        app.buttons["History"].firstMatch.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+        // An iPad's tabs are ordinary buttons along the top.
+        let tabs = app.tabBars.firstMatch
+        (tabs.exists ? tabs.buttons["History"] : app.buttons["History"]).firstMatch.tap()
         let row = app.descendants(matching: .any).matching(identifier: "history.session").firstMatch
         reveal(row, in: app)
         row.tap()
