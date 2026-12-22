@@ -40,11 +40,17 @@ struct AppBackground: View {
     private var layered: some View {
         ZStack {
             MeshGradient(width: 3, height: 3, points: Self.meshPoints, colors: Self.meshColors(scheme))
-                .overlay(
+                // The BRACES matter. `.overlay(RadialGradient(…))` compiles too, but takes the
+                // gradient as a STYLE, which the CPU paints into a bitmap larger than the
+                // screen (33 MB on an unfolded Duo): once per screen shown, and without end
+                // behind a session at the largest text sizes. In braces it is a VIEW, and the
+                // graphics chip draws it. On a real Duo, tried blind, scrolling was bad with
+                // the bitmap and good without it (2026-12-22).
+                .overlay {
                     // Whisper of top-left light; low opacity so the fade cannot band into rings.
                     RadialGradient(colors: [.white.opacity(0.06), .clear],
                                    center: .init(x: 0.28, y: 0.12), startRadius: 8, endRadius: 520)
-                )
+                }
             // Broad tonal cloud first, then the crisp tooth on top of it.
             Image(uiImage: SlateTexture.mottle)
                 .resizable()
