@@ -134,6 +134,19 @@ final class TrainingCSVTests: XCTestCase {
         XCTAssertEqual(records(pullCSV(input([s])), type: "pull")[0]["started_elapsed_s"], "")
     }
 
+    /// The rest as it was typed: the lead-in runs inside the break and takes nothing off it.
+    func testPlannedRestIsTheTypedOne() {
+        func planned(_ mode: HandMode) -> [String?] {
+            var s = session(today)
+            s.plan = SessionPlan(sets: [SetPlan(repsPerSide: 2), SetPlan(repsPerSide: 2)], handMode: mode,
+                                 holdSeconds: 10, restSeconds: 20, setBreakSeconds: 60, leadInSeconds: 5)
+            s.reps = (0..<8).map { RepSummary(setIndex: $0 / 4, repIndex: $0 % 4, side: $0 % 2 == 0 ? .left : .right) }
+            return records(pullCSV(input([s])), type: "pull").map { $0["planned_rest_s"] }
+        }
+        XCTAssertEqual(planned(.alternateEachRep), ["20", "20", "20", "60", "20", "20", "20", "0"])
+        XCTAssertEqual(planned(.alternateRounds), ["5", "20", "5", "60", "5", "20", "5", "0"])
+    }
+
     func testSummaryDoesNotMergePrescriptionsThatRoundToTheSameDisplayValue() {
         var s = session(today)
         s.reps = [RepSummary(targetLoKg: 8.01, targetHiKg: 12), RepSummary(targetLoKg: 8.04, targetHiKg: 12)]

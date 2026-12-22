@@ -859,7 +859,10 @@ extension AnalysisExport {
                 if start != nil { previousEnd = end }
                 else if end == nil { previousEnd = nil }
                 if let slot = slots.first(where: { $0.setIndex == rep.setIndex && $0.repIndex == rep.repIndex && $0.side == rep.side && $0.grip == rep.grip }) {
-                    fields["planned_rest_s"] = String(slot.restAfter)
+                    // The break as the routine states it: the lead-in inside it has its own column.
+                    fields["planned_rest_s"] = executable.map {
+                        String(PlanMath.gapAfter(rep: rep.repIndex, set: rep.setIndex, plan: $0))
+                    }
                     fields["planned_lead_in_s"] = String(slot.leadInBefore)
                 }
                 pullRows.append(fields)
