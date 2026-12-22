@@ -389,7 +389,7 @@ object RoutineShare {
     ///
     /// Spelled out rather than handed to `Regex`: `$` there also matches before a final
     /// line break, and a position ending in "\n" is not a word.
-    private fun isWireToken(raw: String): Boolean {
+    fun isWireToken(raw: String): Boolean {
         if (raw.length !in 1..maxTokenLength || !isASCIILetter(raw[0])) return false
         return raw.all { isASCIILetter(it) || it in '0'..'9' }
     }
