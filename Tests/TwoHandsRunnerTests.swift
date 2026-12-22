@@ -171,11 +171,11 @@ final class TwoHandsRunnerTests: XCTestCase {
             let ride = ride(mode, perSide: 1, timerOnly: true)
             let session = ride.session
             while !session.snapshot.isSetBreak, !session.isFinished { ride.wait(0.25) }
-            let bar = session.snapshot.countdownSlot
+            let bar = session.snapshot.countdownID
             XCTAssertEqual(session.snapshot.scheduledRestSeconds, 60, "\(mode)")
             var last = session.phaseRemainingFraction ?? 0
             while session.snapshot.phase.isCountingDown {
-                XCTAssertEqual(session.snapshot.countdownSlot, bar, "\(mode)")
+                XCTAssertEqual(session.snapshot.countdownID, bar, "\(mode)")
                 XCTAssertLessThanOrEqual(session.phaseRemainingFraction ?? 0, last, "\(mode): it never refills")
                 last = session.phaseRemainingFraction ?? 0
                 ride.wait(0.25)
@@ -186,13 +186,13 @@ final class TwoHandsRunnerTests: XCTestCase {
 
     func testALeadInOfItsOwnStartsFull() {
         let ride = ride(timerOnly: true)
-        XCTAssertEqual(ride.session.snapshot.countdownSlot, 0)
+        XCTAssertEqual(ride.session.snapshot.countdownID, ~0)
         XCTAssertEqual(ride.session.phaseRemainingFraction ?? 0, 1, accuracy: 0.02)
         ride.wait(12.5)
         ride.session.send(.skipSet)
         XCTAssertEqual(ride.session.snapshot.phase, .leadIn(slot: 4))
         XCTAssertFalse(ride.session.snapshot.isBreakLeadIn)
-        XCTAssertEqual(ride.session.snapshot.countdownSlot, 4)
+        XCTAssertEqual(ride.session.snapshot.countdownID, ~4)
         XCTAssertEqual(ride.session.phaseRemainingFraction ?? 0, 1, accuracy: 0.02)
     }
 

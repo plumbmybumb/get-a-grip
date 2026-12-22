@@ -243,7 +243,7 @@ struct RunnerTimeBar: View {
     var mode: Mode
     /// Changes per pull / per rest, so each gets a fresh layer: the hold that ends
     /// fades out FULL, the rest that ends fades out EMPTY. A set break and the lead-in it
-    /// absorbed are one rest (`RunnerSnapshot.countdownSlot`).
+    /// absorbed are one rest (`RunnerSnapshot.countdownID`).
     var identity: Int
     /// The fill waits on you: the short switch between two hands, or a stopped hold there.
     var needsYou = false

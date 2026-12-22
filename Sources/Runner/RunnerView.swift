@@ -778,7 +778,7 @@ struct RunnerView: View {
         let snapshot = session.snapshot
         return VStack(spacing: Self.timeBarToPills) {
             RunnerTimeBar(session: session, mode: RunnerTimeBar.Mode(snapshot.phase),
-                          identity: snapshot.countdownSlot ?? -1,
+                          identity: snapshot.countdownID ?? -1,
                           needsYou: snapshot.isHandSwitch
                               || (snapshot.showsTwoHands && isWorking(session) && isStalled(session)))
             RoutinePills(model: routineModel(session), currentTint: tint(session))

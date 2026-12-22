@@ -45,19 +45,29 @@ extension RunnerSnapshot {
         return isHandSwitch ? side : nil
     }
 
-    /// The slot the running countdown belongs to. A set break's lead-in is the end of the
-    /// break's own countdown, so it keeps the break's slot.
-    var countdownSlot: Int? {
-        phase.slotIndex.map { isBreakLeadIn ? $0 - 1 : $0 }
+    /// Names the running countdown. A set break's lead-in is the end of the break's own
+    /// countdown, so it keeps the break's slot. A lead-in of its own takes a number no rest
+    /// uses: skip its pull and the rest behind it starts full instead of refilling this one.
+    var countdownID: Int? {
+        phase.slotIndex.map { slot in
+            if isBreakLeadIn { return slot - 1 }
+            return isLeadIn ? ~slot : slot
+        }
     }
 
     /// A pull is due, running or being let go of, also while paused.
     private var isPullDue: Bool {
-        var inner = phase
-        if case .paused(let wrapped) = phase { inner = wrapped }
-        return switch inner {
+        switch unpaused {
         case .armed, .working, .releasing: true
         case .idle, .leadIn, .resting, .paused, .finished: false
         }
+    }
+
+    private var isLeadIn: Bool {
+        if case .leadIn = unpaused { true } else { false }
+    }
+
+    private var unpaused: RunnerPhase {
+        if case .paused(let inner) = phase { inner } else { phase }
     }
 }

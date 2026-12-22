@@ -877,7 +877,7 @@ struct RunnerSnapshot: Equatable {
     /// rest. Describes the rest, not the rep ahead — see `SessionRunner.isSetBreak`.
     var isSetBreak = false
     /// True while a lead-in the set break absorbed is running: one countdown with the break
-    /// before it, so the time bar keeps the break's layer (`countdownSlot`).
+    /// before it, so the time bar keeps the break's layer (`countdownID`).
     var isBreakLeadIn = false
 
     /// The short gap between the two hands of one rep, also while paused.
