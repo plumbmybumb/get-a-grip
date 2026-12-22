@@ -1023,8 +1023,8 @@ object AnalysisExport {
                 "notes" to session.notes))
             val table = tables[session.id] ?: MaxTable()
             val cfTable = cfTables[session.id] ?: CriticalForceTable()
-            val slots = session.plan?.let { PlanMath.sequence(it) }.orEmpty()
             val timerOnly = session.timing == Timing.timerOnly
+            val slots = session.plan?.let { PlanMath.sequence(it, timerOnly = timerOnly) }.orEmpty()
             val executable = session.plan?.executable
             var previousEnd: Double? = null
             val pullRows = mutableListOf<Map<String, String>>()
@@ -1073,12 +1073,12 @@ object AnalysisExport {
                 fields["time_source"] = if (end == null) "not_recorded" else if (start == null) "not_started" else "host_monotonic"
                 previousEnd?.let { previous -> if (start != null && start >= previous) fields["gap_before_s"] = csvNumber(start - previous) }
                 if (start != null) previousEnd = end else if (end == null) previousEnd = null
-                slots.firstOrNull { it.setIndex == rep.setIndex && it.repIndex == rep.repIndex && it.side == rep.side && it.grip == rep.grip }?.let {
+                val index = slots.indexOfFirst { it.setIndex == rep.setIndex && it.repIndex == rep.repIndex && it.side == rep.side && it.grip == rep.grip }
+                if (index >= 0) {
                     // The break as the routine states it: the lead-in inside it has its own column.
-                    fields["planned_rest_s"] = executable?.let { plan ->
-                        PlanMath.gapAfter(rep.repIndex, rep.setIndex, plan, timerOnly).toString()
-                    }.orEmpty()
-                    fields["planned_lead_in_s"] = it.leadInBefore.toString()
+                    fields["planned_rest_s"] =
+                        executable?.let { plan -> PlanMath.gapAfter(index, slots, plan).toString() }.orEmpty()
+                    fields["planned_lead_in_s"] = slots[index].leadInBefore.toString()
                 }
                 pullRows += fields
                 pullCount++

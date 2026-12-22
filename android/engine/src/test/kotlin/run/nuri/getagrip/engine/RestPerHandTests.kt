@@ -234,6 +234,73 @@ class RestPerHandTests {
         assertRest(session, 10 - taking - lettingGo, after = 1)
     }
 
+    /// "Start the rest when I let go" is off and the other hand is nearly rested: whatever
+    /// counts down is shorter than coming off the edge, so its pull waits for that.
+    @Test
+    fun aPullNeverStartsOnTheOtherHandsLoad() {
+        for (rest in listOf(12, 15, 20)) {
+            val session = started(plan(rest = rest).copy(waitForReleaseBeforeRest = false))
+            session.pull(); session.letGo(); session.wait(rest - 11.0)
+            session.pull()
+            assertEquals(RunnerPhase.Resting(1), session.runner.phase, "$rest")
+            repeat(96) { session.sample(20.0); session.send(RunnerEvent.Tick) }
+            assertEquals(RunnerPhase.Releasing(1), session.runner.phase, "$rest")
+            assertEquals(2, session.runner.results.size, "$rest")
+            session.letGo()
+            assertEquals(RunnerPhase.Armed(2), session.runner.phase, "$rest")
+            session.pull(12.0)
+            assertEquals(12.0, session.runner.results[2].peakKg, "$rest")
+        }
+    }
+
+    /// The same with the gauge gone at LET GO: nobody saw the hand come off.
+    @Test
+    fun aPullNeverStartsOnALoadFromBeforeTheLinkWent() {
+        val session = started(plan(rest = 12))
+        session.pull(); session.letGo(); session.wait(1.0)
+        session.pull()
+        assertEquals(RunnerPhase.Releasing(1), session.runner.phase)
+        session.send(RunnerEvent.ConnectionLost)
+        assertEquals(RunnerPhase.Resting(1), session.runner.phase)
+        session.wait(2.0)
+        assertEquals(RunnerPhase.Armed(2), session.runner.phase)
+        session.send(RunnerEvent.ConnectionRestored)
+        session.hold(20.0, 1.0)
+        assertEquals(RunnerPhase.Releasing(1), session.runner.phase)
+        session.letGo()
+        assertEquals(RunnerPhase.Armed(2), session.runner.phase)
+        assertFill(session, left = 1.0, right = 0.0)
+    }
+
+    /// A hand that was only asked to pull has nothing to rest from.
+    @Test
+    fun aLostLinkNeverEmptiesAHandThatHasNotPulled() {
+        val session = started(plan())
+        session.pull(); session.letGo(); session.wait(20.0)
+        assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+        session.send(RunnerEvent.ConnectionLost)
+        session.send(RunnerEvent.SkipRep)
+        session.send(RunnerEvent.ConnectionRestored)
+        session.hold(20.0, 1.0)
+        session.letGo()
+        assertEquals(RunnerPhase.Armed(2), session.runner.phase)
+        assertFill(session, left = 1.0, right = 1.0)
+    }
+
+    /// With no break and no lead-in, the next grip is announced before the pull ends, but only
+    /// if its hand will really be rested by then.
+    @Test
+    fun theNextGripIsAnnouncedEarlyOnlyWhenNothingWillCountDown() {
+        for ((late, announced) in listOf(0.0 to false, 15.0 to true)) {
+            val session = started(plan(perSide = 1, sets = 2, setBreak = 0))
+            session.pull(); session.letGo(); session.wait(late)
+            session.hold(20.0, 6.0)
+            assertEquals(null, session.runner.upcomingGrip)
+            session.hold(20.0, 2.0)
+            assertEquals(if (announced) grips[1] else null, session.runner.upcomingGrip, "$late s late")
+        }
+    }
+
     /// Skipping a pull that never started changes nothing about what a hand has rested.
     @Test
     fun aSkippedPullLeavesEachHandWithItsOwnRest() {
@@ -389,6 +456,12 @@ class RestPerHandTests {
         assertEquals(listOf(0, 10, 0, 10, 0, 0), gaps(two, set = 1, reps = 6))
         // Only what runs takes the lead-in out of the break.
         assertEquals(listOf(0, 10, 0, 10, 0, 55, 0, 10, 0, 10, 0, 0), PlanMath.sequence(two).map { it.restAfter })
+        // A hand's rest runs on into the next set, so it is told by the whole walk.
+        val even = plan(perSide = 2, sets = 2, rest = 60, setBreak = 30)
+        val uneven = even.copy(sets = listOf(even.sets[0], even.sets[1].copy(holdSeconds = 5)))
+        assertEquals(listOf(0, 50, 0, 50), gaps(uneven, set = 0, reps = 4))
+        assertEquals(listOf(5, 50, 5, 0), gaps(uneven, set = 1, reps = 4))
+        assertEquals(listOf(0, 170), gaps(plan(perSide = 1, sets = 2, rest = 180, leadIn = 5), reps = 2), "longer than the break")
         assertEquals(0, PlanMath.gapAfter(rep = 6, set = 0, plan = two), "no such pull")
         assertEquals(0, PlanMath.gapAfter(rep = 0, set = 2, plan = two), "no such set")
         val emptied = plan(perSide = 1, sets = 3)

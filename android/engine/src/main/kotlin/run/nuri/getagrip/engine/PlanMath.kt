@@ -203,11 +203,16 @@ object PlanMath {
     /// set's lead-in is counted inside it (`breakRest`).
     fun gapAfter(rep: Int, set: Int, plan: SessionPlan, timerOnly: Boolean = false): Int {
         val live = plan.executable
-        val setPlan = live.sets.getOrNull(set) ?: return 0
-        val reps = repCount(setPlan, live.handMode)
-        if (rep !in 0 until reps) return 0
-        if (rep != reps - 1) return restWithin(setPlan, afterRep = rep, plan = live, timerOnly = timerOnly)
-        return if (set == live.sets.size - 1) 0 else wholeBreak(setPlan, live, timerOnly)
+        val slots = sequence(live, timerOnly = timerOnly)
+        return gapAfter(slots.indexOfFirst { it.setIndex == set && it.repIndex == rep }, slots, live)
+    }
+
+    fun gapAfter(slot: Int, slots: List<RepSlot>, plan: SessionPlan): Int {
+        if (slot < 0 || slot + 1 >= slots.size) return 0
+        // The break as the routine states it, also where a lead-in is longer than it. Under
+        // `alternateRounds` it can be longer: the hand that starts the next set may still rest.
+        if (slots[slot].isLastOfSet && plan.handMode != HandMode.alternateRounds) return plan.setBreakSeconds
+        return slots[slot].restAfter + slots[slot + 1].leadInBefore
     }
 
     /// The rest between two pulls of one set. Under `alternateRounds` the typed rest belongs
@@ -219,13 +224,6 @@ object PlanMath {
         if (plan.handMode != HandMode.alternateRounds) return full
         val swap = if (timerOnly) minOf(handSwitchSeconds, full) else 0
         return if (afterRep % 2 == 0) swap else maxOf(swap, full - swap - hold(set, plan))
-    }
-
-    /// The time between two sets, the next set's lead-in included. Under `alternateRounds`
-    /// never less than the hand that starts the next set still has to rest.
-    private fun wholeBreak(after: SetPlan, plan: SessionPlan, timerOnly: Boolean): Int {
-        if (plan.handMode != HandMode.alternateRounds) return plan.setBreakSeconds
-        return maxOf(plan.setBreakSeconds, restWithin(after, afterRep = 1, plan = plan, timerOnly = timerOnly))
     }
 
     // MARK: - The sequence

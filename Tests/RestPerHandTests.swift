@@ -207,6 +207,71 @@ final class RestPerHandTests: XCTestCase {
         assertRest(session, 10 - taking - lettingGo, after: 1)
     }
 
+    /// "Start the rest when I let go" is off and the other hand is nearly rested: whatever
+    /// counts down is shorter than coming off the edge, so its pull waits for that.
+    func testAPullNeverStartsOnTheOtherHandsLoad() {
+        for rest in [12, 15, 20] {
+            var fixed = plan(rest: rest)
+            fixed.waitForReleaseBeforeRest = false
+            var session = started(fixed)
+            session.pull(); session.letGo(); session.wait(Double(rest) - 11)
+            session.pull()
+            XCTAssertEqual(session.runner.phase, .resting(slot: 1), "\(rest)")
+            for _ in 0..<96 { session.sample(20); session.send(.tick) }
+            XCTAssertEqual(session.runner.phase, .releasing(slot: 1), "\(rest)")
+            XCTAssertEqual(session.runner.results.count, 2, "\(rest)")
+            session.letGo()
+            XCTAssertEqual(session.runner.phase, .armed(slot: 2), "\(rest)")
+            session.pull(12)
+            XCTAssertEqual(session.runner.results[2].peakKg, 12, "\(rest)")
+        }
+    }
+
+    /// The same with the gauge gone at LET GO: nobody saw the hand come off.
+    func testAPullNeverStartsOnALoadFromBeforeTheLinkWent() {
+        var session = started(plan(rest: 12))
+        session.pull(); session.letGo(); session.wait(1)
+        session.pull()
+        XCTAssertEqual(session.runner.phase, .releasing(slot: 1))
+        session.send(.connectionLost)
+        XCTAssertEqual(session.runner.phase, .resting(slot: 1))
+        session.wait(2)
+        XCTAssertEqual(session.runner.phase, .armed(slot: 2))
+        session.send(.connectionRestored)
+        session.hold(20, for: 1)
+        XCTAssertEqual(session.runner.phase, .releasing(slot: 1))
+        session.letGo()
+        XCTAssertEqual(session.runner.phase, .armed(slot: 2))
+        assertFill(session, left: 1, right: 0)
+    }
+
+    /// A hand that was only asked to pull has nothing to rest from.
+    func testALostLinkNeverEmptiesAHandThatHasNotPulled() {
+        var session = started(plan())
+        session.pull(); session.letGo(); session.wait(20)
+        XCTAssertEqual(session.runner.phase, .armed(slot: 1))
+        session.send(.connectionLost)
+        session.send(.skipRep)
+        session.send(.connectionRestored)
+        session.hold(20, for: 1)
+        session.letGo()
+        XCTAssertEqual(session.runner.phase, .armed(slot: 2))
+        assertFill(session, left: 1, right: 1)
+    }
+
+    /// With no break and no lead-in, the next grip is announced before the pull ends, but only
+    /// if its hand will really be rested by then.
+    func testTheNextGripIsAnnouncedEarlyOnlyWhenNothingWillCountDown() {
+        for (late, announced) in [(0.0, false), (15, true)] {
+            var session = started(plan(perSide: 1, sets: 2, setBreak: 0))
+            session.pull(); session.letGo(); session.wait(late)
+            session.hold(20, for: 6)
+            XCTAssertNil(session.runner.upcomingGrip)
+            session.hold(20, for: 2)
+            XCTAssertEqual(session.runner.upcomingGrip, announced ? grips[1] : nil, "\(late) s late")
+        }
+    }
+
     /// Skipping a pull that never started changes nothing about what a hand has rested.
     func testASkippedPullLeavesEachHandWithItsOwnRest() {
         // Right skipped 3 s after left let go: left still needs its 17.
@@ -347,6 +412,12 @@ final class RestPerHandTests: XCTestCase {
         XCTAssertEqual(gaps(two, set: 1, reps: 6), [0, 10, 0, 10, 0, 0])
         // Only what runs takes the lead-in out of the break.
         XCTAssertEqual(PlanMath.sequence(for: two).map(\.restAfter), [0, 10, 0, 10, 0, 55, 0, 10, 0, 10, 0, 0])
+        // A hand's rest runs on into the next set, so it is told by the whole walk.
+        var uneven = plan(perSide: 2, sets: 2, rest: 60, setBreak: 30)
+        uneven.sets[1].holdSeconds = 5
+        XCTAssertEqual(gaps(uneven, set: 0, reps: 4), [0, 50, 0, 50])
+        XCTAssertEqual(gaps(uneven, set: 1, reps: 4), [5, 50, 5, 0])
+        XCTAssertEqual(gaps(plan(perSide: 1, sets: 2, rest: 180, leadIn: 5), reps: 2), [0, 170], "longer than the break")
         XCTAssertEqual(PlanMath.gapAfter(rep: 6, set: 0, plan: two), 0, "no such pull")
         XCTAssertEqual(PlanMath.gapAfter(rep: 0, set: 2, plan: two), 0, "no such set")
         var emptied = plan(perSide: 1, sets: 3)

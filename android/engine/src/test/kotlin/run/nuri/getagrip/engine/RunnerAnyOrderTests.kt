@@ -55,9 +55,14 @@ class RunnerAnyOrderTests {
         var holder: Side? = null
             private set
 
-        fun follow(event: RunnerEvent, was: Before, now: SessionRunner, started: Boolean, name: String) {
+        /// The last reading came over a live link. One that did not says nothing about now.
+        var isKnown = true
+            private set
+
+        fun follow(event: RunnerEvent, was: Before, now: SessionRunner, started: Boolean, linkUp: Boolean, name: String) {
             when (event) {
                 is RunnerEvent.Sample -> {
+                    isKnown = linkUp
                     val next = now.slots.getOrNull(was.results) ?: return
                     val line = minOf(
                         SessionRunner.releaseLine(now.plan.thresholdKg),
@@ -70,7 +75,8 @@ class RunnerAnyOrderTests {
                 }
                 else -> Unit
             }
-            if (now.countdownTotalSeconds != null) holder = null
+            // A typed rest outlasts the release. What a hand's own rest has left may not.
+            if (now.countdownTotalSeconds != null && now.plan.handMode != HandMode.alternateRounds) holder = null
         }
     }
 
@@ -129,10 +135,10 @@ class RunnerAnyOrderTests {
                     step(move)
                     if (session.runner.results.size > before.results) waived = session.last == RunnerEvent.SkipSet
                     check(session, before, skipped = move == 10 || move == 11, linkUp = linkUp,
-                        holder = edge.holder, waived = waived, name = "seed $seed")
+                        edge = edge, waived = waived, name = "seed $seed")
                     if (!timerOnly) {
                         val started = RunnerCue.RepStarted in session.cues.drop(before.cues)
-                        edge.follow(session.last, before, session.runner, started, "seed $seed")
+                        edge.follow(session.last, before, session.runner, started, linkUp, "seed $seed")
                     }
                 }
             }
@@ -156,7 +162,7 @@ class RunnerAnyOrderTests {
     }
 
     private fun check(
-        session: SessionDriver, was: Before, skipped: Boolean, linkUp: Boolean, holder: Side?, waived: Boolean,
+        session: SessionDriver, was: Before, skipped: Boolean, linkUp: Boolean, edge: Edge, waived: Boolean,
         name: String,
     ) {
         val now = session.runner
@@ -169,7 +175,8 @@ class RunnerAnyOrderTests {
         // set may come back round to the hand on the edge, which is one continuous hold.)
         val slot = now.currentSlot
         if (slot != null && was.slot != null && was.slot.side != slot.side && linkUp &&
-            was.total == null && RunnerCue.Armed(slot.side) in new && holder != slot.side
+            was.total == null && RunnerCue.Armed(slot.side) in new &&
+            edge.isKnown && edge.holder != null && edge.holder != slot.side
         ) {
             assertTrue(
                 now.currentKg < maxOf(0.5, slot.targetBand?.start ?: now.plan.thresholdKg),

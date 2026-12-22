@@ -222,9 +222,14 @@ fun RoutineOverviewSheet(
             itemsIndexed(plan.sets, key = { index, _ -> index }) { index, set ->
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OverviewSet(set, plan, index)
-                    if (index < plan.sets.lastIndex && plan.setBreakSeconds > 0) {
+                    // What really passes: the typed break, or the rest the next hand still has
+                    // when each hand rests on its own.
+                    val rest = remember(plan, index) {
+                        PlanMath.gapAfter(PlanMath.repCount(set, plan.handMode) - 1, index, plan)
+                    }
+                    if (rest > 0) {
                         Text(
-                            tr("%s between sets", PlanMath.durationText(plan.setBreakSeconds)),
+                            tr("%s between sets", PlanMath.durationText(rest)),
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.inkTertiary,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

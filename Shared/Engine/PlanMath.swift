@@ -200,14 +200,17 @@ enum PlanMath {
     /// set's lead-in is counted inside it (`breakRest`).
     static func gapAfter(rep: Int, set: Int, plan: SessionPlan, timerOnly: Bool = false) -> Int {
         let live = plan.executable
-        guard live.sets.indices.contains(set) else { return 0 }
-        let reps = repCount(live.sets[set], mode: live.handMode)
-        guard rep >= 0, rep < reps else { return 0 }
-        guard rep == reps - 1 else {
-            return restWithin(live.sets[set], afterRep: rep, in: live, timerOnly: timerOnly)
-        }
-        return set == live.sets.count - 1 ? 0
-            : wholeBreak(after: live.sets[set], in: live, timerOnly: timerOnly)
+        let slots = sequence(for: live, timerOnly: timerOnly)
+        return slots.firstIndex { $0.setIndex == set && $0.repIndex == rep }
+            .map { gapAfter(slot: $0, of: slots, plan: live) } ?? 0
+    }
+
+    static func gapAfter(slot index: Int, of slots: [RepSlot], plan: SessionPlan) -> Int {
+        guard index + 1 < slots.count else { return 0 }
+        // The break as the routine states it, also where a lead-in is longer than it. Under
+        // `.alternateRounds` it can be longer: the hand that starts the next set may still rest.
+        if slots[index].isLastOfSet, plan.handMode != .alternateRounds { return plan.setBreakSeconds }
+        return slots[index].restAfter + slots[index + 1].leadInBefore
     }
 
     /// The rest between two pulls of one set. Under `.alternateRounds` the typed rest belongs
@@ -220,13 +223,6 @@ enum PlanMath {
         guard plan.handMode == .alternateRounds else { return full }
         let swap = timerOnly ? Swift.min(handSwitchSeconds, full) : 0
         return rep.isMultiple(of: 2) ? swap : Swift.max(swap, full - swap - hold(set, in: plan))
-    }
-
-    /// The time between two sets, the next set's lead-in included. Under `.alternateRounds`
-    /// never less than the hand that starts the next set still has to rest.
-    private static func wholeBreak(after set: SetPlan, in plan: SessionPlan, timerOnly: Bool) -> Int {
-        guard plan.handMode == .alternateRounds else { return plan.setBreakSeconds }
-        return Swift.max(plan.setBreakSeconds, restWithin(set, afterRep: 1, in: plan, timerOnly: timerOnly))
     }
 
     // MARK: - The sequence

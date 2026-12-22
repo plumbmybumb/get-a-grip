@@ -23,6 +23,11 @@ struct RoutineOverviewSheet: View {
 
     private var plan: SessionPlan { request.plan }
     private var sets: [SetPlan] { plan.executable.sets }
+    /// What really passes: the typed break, or the rest the next hand still has when each hand
+    /// rests on its own.
+    private func breakAfter(_ index: Int) -> Int {
+        PlanMath.gapAfter(rep: PlanMath.repCount(sets[index], mode: plan.handMode) - 1, set: index, plan: plan)
+    }
 
     var body: some View {
         NavigationStack {
@@ -136,7 +141,7 @@ struct RoutineOverviewSheet: View {
                             .fill(Ink.tertiary.opacity(0.25))
                             .frame(width: 1, height: 28)
                             .padding(.leading, 27)
-                        Text("\(PlanMath.durationText(plan.setBreakSeconds)) between sets")
+                        Text("\(PlanMath.durationText(breakAfter(index))) between sets")
                             .font(.footnote)
                             .foregroundStyle(Ink.secondary)
                             .fixedSize(horizontal: false, vertical: true)

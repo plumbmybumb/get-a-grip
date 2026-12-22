@@ -38,11 +38,14 @@ final class RunnerAnyOrderTests: XCTestCase {
     /// hand's, not even one from before the link went.
     private struct Edge {
         private(set) var holder: Side?
+        /// The last reading came over a live link. One that did not says nothing about now.
+        private(set) var isKnown = true
 
         mutating func follow(_ event: RunnerEvent, from was: SessionRunner, to now: SessionRunner, started: Bool,
-                             _ name: String) {
+                             linkUp: Bool, _ name: String) {
             switch event {
             case .sample(let sample):
+                isKnown = linkUp
                 guard was.results.count < was.slots.count else { return }
                 let next = was.slots[was.results.count]
                 let line = min(SessionRunner.releaseLine(under: was.plan.thresholdKg),
@@ -55,7 +58,8 @@ final class RunnerAnyOrderTests: XCTestCase {
                 }
             default: break
             }
-            if now.countdownTotalSeconds != nil { holder = nil }
+            // A typed rest outlasts the release. What a hand's own rest has left may not.
+            if now.countdownTotalSeconds != nil, now.plan.handMode != .alternateRounds { holder = nil }
         }
     }
 
@@ -92,11 +96,11 @@ final class RunnerAnyOrderTests: XCTestCase {
                     if session.runner.results.count > before.runner.results.count { waived = false }
                     if case .skipSet = session.last, before.runner.results.count < session.runner.results.count { waived = true }
                     check(session, after: before, skipped: move == 10 || move == 11, linkUp: linkUp,
-                          holder: edge.holder, waived: waived, "seed \(seed)")
+                          edge: edge, waived: waived, "seed \(seed)")
                     if !timerOnly {
                         edge.follow(session.last, from: before.runner, to: session.runner,
                                     started: session.cues.dropFirst(before.cues.count).contains(.repStarted),
-                                    "seed \(seed)")
+                                    linkUp: linkUp, "seed \(seed)")
                     }
                 }
             }
@@ -118,7 +122,7 @@ final class RunnerAnyOrderTests: XCTestCase {
     }
 
     private func check(_ session: SessionDriver, after before: SessionDriver, skipped: Bool, linkUp: Bool,
-                       holder: Side?, waived: Bool, _ name: String) {
+                       edge: Edge, waived: Bool, _ name: String) {
         let now = session.runner, was = before.runner
         let new = session.cues.dropFirst(before.cues.count)
 
@@ -129,7 +133,7 @@ final class RunnerAnyOrderTests: XCTestCase {
         // A pull handed straight over to the other hand never finds this one still loaded. (Skip
         // set may come back round to the hand on the edge, which is one continuous hold.)
         if let slot = now.currentSlot, let last = was.currentSlot, last.side != slot.side, linkUp,
-           holder != slot.side,
+           edge.isKnown, let holder = edge.holder, holder != slot.side,
            was.countdownTotalSeconds == nil, new.contains(.armed(slot.side)) {
             XCTAssertLessThan(now.currentKg, max(0.5, slot.targetBand?.lowerBound ?? now.plan.thresholdKg),
                               "\(name): \(slot.side) armed on the other hand's load")
