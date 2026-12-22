@@ -19,7 +19,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -37,6 +36,7 @@ import kotlinx.coroutines.launch
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.MaxMeasurementResult
 import run.nuri.getagrip.engine.Side
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.components.ValueRow
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.LocalGripPalette

@@ -2,6 +2,7 @@
 // Original contributions Copyright 2026 Nuri Bruner.
 package run.nuri.getagrip.ui.runner
 
+import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Matrix
@@ -137,4 +138,19 @@ internal fun releaseScreenOutline(
     }
     if (display != null) outline.op(display, Path.Op.INTERSECT)
     return outline
+}
+
+/**
+ * The inner half of a stroke along [outline], as one finished shape. A curved clip is drawn as a
+ * full-screen mask on the CPU again in every frame; a filled path is not. Null when the platform
+ * cannot work it out, and the caller clips.
+ */
+internal fun releaseScreenRing(outline: Path, strokeWidth: Float): Path? {
+    val stroke = Paint().apply {
+        style = Paint.Style.STROKE
+        this.strokeWidth = strokeWidth
+    }
+    val ring = Path()
+    if (!stroke.getFillPath(outline, ring) || !ring.op(outline, Path.Op.INTERSECT)) return null
+    return ring.takeUnless { it.isEmpty }
 }
