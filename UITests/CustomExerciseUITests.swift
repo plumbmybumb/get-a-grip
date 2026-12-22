@@ -109,27 +109,31 @@ final class CustomExerciseUITests: XCTestCase {
         XCTAssertTrue(chip("Biceps curl", in: app).exists, "A name typed here stays on offer")
     }
 
-    /// "Other exercise…" stands right above the first row of chips. Its reach ends where they
-    /// begin, and the six grips fill two rows.
-    func testTheTopEdgeOfAChipUnderTheHeadingPicksTheChip() {
+    /// The choice is the last chip. Under two full rows it is as wide as they are; beside a name
+    /// it takes what is left of that row, so no chip ever stands alone beside a hole.
+    func testTheChoiceIsTheLastChipAndFillsItsRow() {
         let app = launchApp(arguments: ["-mockDevice", "-seedTwoRoutines", "-seedHistory", "-previewBuilderNew",
                                         "-builderSeedSets", "1", "-builderPage", "2", "-builderExpandSet", "1",
                                         "-previewGripPanel"])
         defer { app.terminate() }
         let other = app.buttons["grip.other"]
         XCTAssertTrue(other.waitForExistence(timeout: 8))
-        let grips = ["Half crimp", "Open", "Full crimp", "Drag", "Pinch", "Finger curl"].map { chip($0, in: app) }
-        XCTAssertEqual(Set(grips.map { Int($0.frame.minY.rounded()) }).count, 2)
+        let grips = ["Half crimp", "Open", "Full crimp", "Drag", "Pinch", "Finger curl"].map { chip($0, in: app).frame }
+        let left = grips.map(\.minX).min()!, right = grips.map(\.maxX).max()!
+        XCTAssertEqual(Set(grips.map { Int($0.minY.rounded()) }).count, 2)
+        XCTAssertGreaterThan(other.frame.minY, grips.map(\.maxY).max()!)
+        XCTAssertEqual(other.frame.minX, left, accuracy: 1)
+        XCTAssertEqual(other.frame.maxX, right, accuracy: 1)
         XCTAssertGreaterThanOrEqual(other.frame.height, 44)
-        // Every chip that starts under the choice, at the first point that is its own.
-        let under = grips.filter { $0.frame.minY < grips[3].frame.minY && $0.frame.maxX > other.frame.minX }
-        XCTAssertFalse(under.isEmpty)
-        for chip in under {
-            chip.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: chip.frame.width / 2, dy: 1)).tap()
-            waitFor(chip, NSPredicate(format: "isSelected == true"), timeout: 3)
-            XCTAssertFalse(app.alerts.firstMatch.exists)
-        }
+        attachScreenshot(app, name: "The choice under the six grips")
+
+        name("Wrist curl", then: "Save", in: app)
+        let named = chip("Wrist curl", in: app)
+        XCTAssertTrue(named.waitForExistence(timeout: 3))
+        XCTAssertEqual(other.frame.minY, named.frame.minY, accuracy: 1)
+        XCTAssertGreaterThan(other.frame.minX, named.frame.maxX)
+        XCTAssertEqual(other.frame.maxX, right, accuracy: 1)
+        attachScreenshot(app, name: "The choice beside a name")
     }
 
     /// A long list of names in the largest text is taller than the screen: the panel scrolls,

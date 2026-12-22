@@ -60,12 +60,18 @@ private struct ChipSurface: ViewModifier {
 /// THIS row's labels.
 struct ChipGrid<Content: View>: View {
     var base: Int
+    /// The last chip takes what is left of the last row: see `FilledChipRows`.
+    var lastFillsRow = false
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
-            content
+        if lastFillsRow {
+            FilledChipRows(minimum: minimumChipWidth) { content }
+        } else {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
+                content
+            }
         }
     }
 
@@ -90,6 +96,47 @@ struct ChipGrid<Content: View>: View {
         if typeSize >= .accessibility3 { return standard * 2.2 }
         if typeSize >= .accessibility1 { return standard * 1.6 }
         return standard
+    }
+}
+
+/// `ChipGrid`'s own columns, whose last chip fills what is left of the last row, or a row of
+/// its own when the words would not fit there: one more chip never stands alone beside a hole.
+struct FilledChipRows: Layout {
+    var minimum: CGFloat
+    private let spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: minimum, height: 0)).width
+        return CGSize(width: width, height: frames(width: width, subviews: subviews).last?.maxY ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, frames(width: bounds.width, subviews: subviews)) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                          proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(width: CGFloat, subviews: Subviews) -> [CGRect] {
+        guard let last = subviews.last else { return [] }
+        let count = subviews.count - 1
+        let columns = max(1, Int((width + spacing) / (minimum + spacing)))
+        let cell = (width - spacing * CGFloat(columns - 1)) / CGFloat(columns)
+        let used = CGFloat(count % columns) * (cell + spacing)
+        let sharesRow = used > 0 && last.sizeThatFits(.unspecified).width <= width - used
+
+        var items = (0..<count).map { (x: CGFloat($0 % columns) * (cell + spacing), width: cell, row: $0 / columns) }
+        items.append((x: sharesRow ? used : 0, width: sharesRow ? width - used : width,
+                      row: sharesRow ? count / columns : (count + columns - 1) / columns))
+        let heights = zip(subviews, items).map { $0.sizeThatFits(ProposedViewSize(width: $1.width, height: nil)).height }
+        var result: [CGRect] = [], y: CGFloat = 0
+        for row in 0...items[count].row {
+            let members = items.indices.filter { items[$0].row == row }
+            let height = members.map { heights[$0] }.max() ?? 0
+            result += members.map { CGRect(x: items[$0].x, y: y, width: items[$0].width, height: height) }
+            y += height + spacing
+        }
+        return result
     }
 }
 

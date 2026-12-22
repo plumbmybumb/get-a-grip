@@ -49,7 +49,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowDialog
 import run.nuri.getagrip.engine.FingerSet
 import run.nuri.getagrip.engine.GripPosition
 import run.nuri.getagrip.engine.GripSpec
@@ -180,30 +179,27 @@ class CustomExercisePickerTests {
         chip("Wrist flexion").assertExists()
     }
 
-    /// The six grips fill two rows, and only a name somebody gave adds a third.
-    @Test fun theChoiceStandsInTheHeadingAndTheGripsFillTwoRows() {
+    /// The choice is the last chip. Under two full rows it is as wide as they are; beside a name
+    /// it takes what is left of that row, so no chip ever stands alone beside a hole.
+    @Test fun theChoiceIsTheLastChipAndFillsItsRow() {
         showPanel()
-        fun top(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().boundsInRoot
-        fun rows() = (GripPosition.known.map { it.name } + "Wrist flexion").flatMap { name ->
-            compose.onAllNodes(hasText(name) and hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot.top }
-        }.toSet().size
-        val other = top(compose.onNodeWithTag("grip.other"))
-        val heading = top(compose.onNodeWithText(tr("GRIP")))
-        assertTrue(heading.center.y in other.top..other.bottom && other.left >= heading.right, "$heading, $other")
-        assertEquals(2, rows())
-
-        // The first row begins where the choice ends, so its top edge is still its own.
-        val chips = GripPosition.known.take(3).map { chip(it.name) }
-        for (chip in chips) {
-            assertTrue(top(chip).top >= other.bottom, "${top(chip)} under $other")
-            chip.performTouchInput { click(Offset(width - 12f, 1f)) }
-            chip.assertIsSelected()
-        }
-        assertEquals(GripPosition.known[2], grip.position)
-        assertEquals(null, ShadowDialog.getLatestDialog())
+        fun bounds(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().boundsInRoot
+        fun choice() = bounds(compose.onNodeWithTag("grip.other"))
+        val grips = GripPosition.known.map { bounds(chip(it.name)) }
+        val left = grips.minOf { it.left }
+        val right = grips.maxOf { it.right }
+        assertEquals(2, grips.map { it.top }.toSet().size)
+        assertTrue(choice().top > grips.maxOf { it.bottom }, "${choice()}")
+        assertEquals(left, choice().left, 1f)
+        assertEquals(right, choice().right, 1f)
+        assertEquals(grips.first().height, choice().height, 1f)
 
         name("Wrist flexion")
-        assertEquals(3, rows())
+        val named = bounds(chip("Wrist flexion"))
+        assertEquals(named.top, choice().top, 1f)
+        assertTrue(choice().left > named.right, "$named, ${choice()}")
+        assertEquals(right, choice().right, 1f)
+        capture("panel-choice-beside-a-name")
     }
 
     /// Turning the phone over keeps the fingers to go back to and the name just given.

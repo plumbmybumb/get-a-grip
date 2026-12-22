@@ -125,6 +125,9 @@ fun ChipGrid(
     base: Int,
     modifier: Modifier = Modifier,
     spacing: Dp = 8.dp,
+    /// The last chip takes what is left of the last row, or a row of its own when its words would
+    /// not fit there: one more chip never stands alone beside a hole.
+    lastFillsRow: Boolean = false,
     content: List<@Composable (Modifier) -> Unit>,
 ) {
     val minimum = minimumChipWidth(base)
@@ -135,12 +138,25 @@ fun ChipGrid(
         // somebody typed does not get to undo the grid: two columns stay.
         val word = chips.maxOfOrNull { it.minIntrinsicWidth(Constraints.Infinity) } ?: 0
         val needed = maxOf(minimum, minOf(word, (width - gap) / 2).toDp())
-        val columns = balancedColumns(chips.size, chipColumns(width.toDp(), needed, spacing))
+        val grid = if (lastFillsRow) chips.dropLast(1) else chips
+        val columns = balancedColumns(grid.size, chipColumns(width.toDp(), needed, spacing))
         // The last row keeps the column WIDTH: chips changing size between lines read as two controls.
         val cell = ((width - gap * (columns - 1)) / columns).coerceAtLeast(0)
-        val rows = chips.chunked(columns).map { row ->
-            val height = row.maxOf { it.minIntrinsicHeight(cell) }
-            row.map { it.measure(Constraints.fixed(cell, height)) }
+        val lines = grid.chunked(columns).map { row -> row.map { it to cell } }.toMutableList()
+        if (lastFillsRow) {
+            val last = chips.last()
+            // The columns' own right edge: dividing the width can leave a pixel or two after it.
+            val full = columns * (cell + gap) - gap
+            val left = full - (grid.size % columns) * (cell + gap)
+            if (left < full && last.maxIntrinsicWidth(Constraints.Infinity) <= left) {
+                lines[lines.lastIndex] += last to left
+            } else {
+                lines += listOf(last to full)
+            }
+        }
+        val rows = lines.map { row ->
+            val height = row.maxOf { (chip, wide) -> chip.minIntrinsicHeight(wide) }
+            row.map { (chip, wide) -> chip.measure(Constraints.fixed(wide, height)) }
         }
         layout(width, rows.sumOf { it.first().height } + gap * (rows.size - 1).coerceAtLeast(0)) {
             var y = 0

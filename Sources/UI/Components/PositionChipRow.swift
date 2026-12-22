@@ -4,8 +4,8 @@
 import SwiftData
 import SwiftUI
 
-/// How the hand is set, then the exercises this person has named. The heading carries
-/// "Other exercise…", which names one.
+/// How the hand is set, then the exercises this person has named. "Other exercise…", the last
+/// chip, names one.
 ///
 /// Every place that builds a grip uses this row, and hides its edge and finger controls while
 /// the grip is an exercise. It writes the whole grip rather than its position, because an
@@ -23,7 +23,6 @@ struct PositionChipRow: View {
     @Environment(\.modelContext) private var context
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var typeSize
     /// Read once as the row appears: nothing here moves under a finger, and a name typed here
     /// stays on offer after another chip is tried.
     @State private var exercises: [GripPosition] = []
@@ -33,9 +32,9 @@ struct PositionChipRow: View {
     @State private var typed = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Self.headingGap) {
-            header
-            ChipGrid(base: 3) { chips }
+        VStack(alignment: .leading, spacing: 8) {
+            CapsLabel(heading)
+            ChipGrid(base: 3, lastFillsRow: true) { chips }
             if grip.position == .fingerCurl {
                 Text("Start in half crimp and curl your fingers into the edge.")
                     .font(.system(.caption))
@@ -50,49 +49,6 @@ struct PositionChipRow: View {
         }
         .onAppear { exercises = UsedExercises.positions(in: context, alsoUsed: alsoUsed) }
         .background { alertHost }
-    }
-
-    /// Large text gives the choice a line of its own, where both words keep their size.
-    @ViewBuilder
-    private var header: some View {
-        if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 4) {
-                CapsLabel(heading)
-                otherExercise
-            }
-        } else {
-            HStack(alignment: .firstTextBaseline) {
-                CapsLabel(heading)
-                Spacer(minLength: 8)
-                otherExercise
-            }
-        }
-    }
-
-    private static let headingGap: CGFloat = 8
-    private static let reachAbove: CGFloat = 16
-
-    /// Drawn like the hands header's own choice. Its 44 pt reach up into the space above and
-    /// end where the first row of chips begins, so a chip's top edge is still the chip's.
-    private var otherExercise: some View {
-        Button {
-            typed = ""
-            isNaming = true
-        } label: {
-            Text("Other exercise…")
-                .font(.system(.subheadline, weight: .semibold))
-                .foregroundStyle(Accent.graphite)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, Self.reachAbove)
-                .padding(.bottom, Self.headingGap)
-                .frame(minHeight: 44, alignment: .bottom)
-                .contentShape(.rect)
-        }
-        .buttonStyle(PressFeedbackButtonStyle())
-        .padding(.top, -Self.reachAbove)
-        .padding(.bottom, -Self.headingGap)
-        .accessibilityIdentifier("grip.other")
     }
 
     private var alertHost: some View {
@@ -112,6 +68,11 @@ struct PositionChipRow: View {
         ForEach(options, id: \.rawValue) { position in
             Chip(title: position.name, isSelected: position == grip.position) { choose(position) }
         }
+        Chip(title: String(localized: "Other exercise…"), isSelected: false) {
+            typed = ""
+            isNaming = true
+        }
+        .accessibilityIdentifier("grip.other")
     }
 
     /// A position written by a newer build is in neither list and still gets a chip — the
