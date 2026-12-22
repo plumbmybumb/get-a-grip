@@ -6,7 +6,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.*
@@ -106,14 +108,17 @@ class SessionDetailFlowTests {
     /// rows are walked by scrolling and told apart by their spoken description (unique for
     /// every row this file builds) rather than by a position among the composed ones.
     private fun openRow(index: Int) {
-        val list = compose.onNode(hasScrollToIndexAction())
+        // The VERTICAL list: once the workouts are more than five weeks old, the month
+        // calendar becomes a second, sideways one.
+        val list = compose.onNode(hasScrollToIndexAction() and
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
         list.performScrollToNode(hasTestTag("history.session"))
         val seen = mutableListOf<String>()
         for (attempt in 0 until 20) {
             compose.onAllNodesWithTag("history.session").fetchSemanticsNodes()
                 .sortedBy { it.boundsInRoot.top }
                 .mapNotNull { node ->
-                    node.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription) { null }
+                    node.config.getOrElseNullable(SemanticsProperties.ContentDescription) { null }
                         ?.firstOrNull()
                 }
                 .forEach { if (it !in seen) seen.add(it) }
