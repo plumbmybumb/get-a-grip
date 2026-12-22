@@ -308,11 +308,11 @@ final class ProfileSwitchUITests: XCTestCase {
         let add = app.buttons["Add to my routines"]
         XCTAssertTrue(add.waitForExistence(timeout: 20))
         add.tap()
-        XCTAssertTrue(routineCard("Max pulls", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(routineCard("Max day", in: app).waitForExistence(timeout: 10))
         XCTAssertTrue(line(beginning: "Alex · ", in: app).exists)
         show("Me", in: app)
         XCTAssertTrue(routineCard(yours, in: app).waitForExistence(timeout: 10))
-        XCTAssertFalse(routineCard("Max pulls", in: app).exists)
+        XCTAssertFalse(routineCard("Max day", in: app).exists)
     }
 
     /// A real notification, tapped from outside the app with a cover open inside it: the
