@@ -185,6 +185,35 @@ enum PlanMath {
         }
     }
 
+    // MARK: - Rests
+
+    /// The switch between the two hands of one rep under `.alternateRounds`: long enough to
+    /// change hands, never longer than the rest itself.
+    static let handSwitchSeconds = 5
+
+    /// The rest after one pull, exactly as the routine states it. `rep` and `set` count the
+    /// sets that run (`SessionPlan.executable`), like `RepSlot` and `RepSummary`.
+    ///
+    /// The last pull of a set is followed by the WHOLE set break, and the last pull of the
+    /// session by nothing. `RepSlot.restAfter` is what is left of a break once the next
+    /// set's lead-in is counted inside it (`breakRest`).
+    static func gapAfter(rep: Int, set: Int, plan: SessionPlan) -> Int {
+        let live = plan.executable
+        guard live.sets.indices.contains(set) else { return 0 }
+        let reps = repCount(live.sets[set], mode: live.handMode)
+        guard rep >= 0, rep < reps else { return 0 }
+        guard rep == reps - 1 else { return restWithin(live.sets[set], afterRep: rep, in: live) }
+        return set == live.sets.count - 1 ? 0 : live.setBreakSeconds
+    }
+
+    /// The rest between two pulls of one set. Under `.alternateRounds` a rep is one pull on
+    /// each hand and its rest comes after the second, so the first is followed by the switch.
+    private static func restWithin(_ set: SetPlan, afterRep rep: Int, in plan: SessionPlan) -> Int {
+        let full = rest(set, in: plan)
+        guard plan.handMode == .alternateRounds, rep.isMultiple(of: 2) else { return full }
+        return Swift.min(handSwitchSeconds, full)
+    }
+
     // MARK: - The sequence
 
     /// The whole session, rep by rep. Zero-rep sets are dropped ENTIRELY (no lead-in, no
@@ -201,7 +230,6 @@ enum PlanMath {
             let reps = repCount(set, mode: live.handMode)
             guard reps > 0 else { continue }
             let holdSeconds = hold(set, in: live)
-            let restSeconds = rest(set, in: live)
             let isLastSet = setIndex == live.sets.count - 1
             for repIndex in 0..<reps {
                 let isFirst = repIndex == 0
@@ -222,7 +250,8 @@ enum PlanMath {
                     targetBand: set.targetBand
                         ?? targetBand(set, in: live, side: repSide, maxes: maxes,
                                       criticalForces: criticalForces),
-                    restAfter: isLast ? (isLastSet ? 0 : breakRest(live)) : restSeconds,
+                    restAfter: isLast ? (isLastSet ? 0 : breakRest(live))
+                        : restWithin(set, afterRep: repIndex, in: live),
                     isFirstOfSet: isFirst,
                     isLastOfSet: isLast))
             }
@@ -239,13 +268,15 @@ enum PlanMath {
         Swift.max(0, plan.setBreakSeconds - plan.leadInSeconds)
     }
 
-    /// One set, EXCLUDING its trailing break: `leadIn + reps·hold + (reps−1)·rest`.
+    /// One set, EXCLUDING its trailing break: `leadIn + reps·hold + the rests between them`.
     /// The break belongs to the gap between two sets, not to either of them, which is
     /// what makes the last set's row clock honest.
     static func setSeconds(_ set: SetPlan, in plan: SessionPlan) -> Int {
         let reps = repCount(set, mode: plan.handMode)
         guard reps > 0 else { return 0 }
-        return plan.leadInSeconds + reps * hold(set, in: plan) + (reps - 1) * rest(set, in: plan)
+        return (0..<reps - 1).reduce(plan.leadInSeconds + reps * hold(set, in: plan)) {
+            $0 + restWithin(set, afterRep: $1, in: plan)
+        }
     }
 
     /// Fold the same resolved set timing used by `sequence`, without allocating every

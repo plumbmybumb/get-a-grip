@@ -1,0 +1,321 @@
+// SPDX-License-Identifier: MPL-2.0
+// Original contributions Copyright 2026 Nuri Bruner.
+
+package run.nuri.getagrip.engine
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/// When the session holds LET GO between two pulls, and what follows it.
+///
+/// Something counts down: the routine's own choice. Nothing does and the other hand is
+/// next: always. Nothing does and the same hand is next: never. No gauge or no link: never.
+/// Translated from Tests/LetGoRuleTests.swift.
+class LetGoRuleTests {
+
+    private fun plan(
+        perSide: Int = 2,
+        sets: Int = 1,
+        rest: Int = 0,
+        setBreak: Int = 0,
+        leadIn: Int = 0,
+        mode: HandMode = HandMode.alternateEachRep,
+        waits: Boolean = true,
+        band: ClosedFloatingPointRange<Double>? = null,
+        threshold: Double = 2.0,
+    ) = SessionPlan(
+        sets = List(sets) {
+            SetPlan(repsPerSide = perSide, targetLoKg = band?.start, targetHiKg = band?.endInclusive)
+        },
+        handMode = mode,
+        holdSeconds = 3,
+        restSeconds = rest,
+        setBreakSeconds = setBreak,
+        leadInSeconds = leadIn,
+        thresholdKg = threshold,
+        waitForReleaseBeforeRest = waits,
+    )
+
+    /// Started, first pull held to its end, and still on the edge.
+    private fun afterFirstPull(plan: SessionPlan, kg: Double = 20.0) = SessionDriver(plan).apply {
+        send(RunnerEvent.Start)
+        wait(plan.leadInSeconds.toDouble())
+        pull(kg)
+    }
+
+    // MARK: - Nothing counts down
+
+    /// The 0 s bug: the right hand's pull was armed, and started, on the left hand's load.
+    @Test
+    fun noRestBeforeTheOtherHandAlwaysWaitsForLetGo() {
+        for (mode in listOf(HandMode.alternateEachRep, HandMode.alternateRounds)) {
+            for (waits in listOf(true, false)) {
+                val session = afterFirstPull(plan(mode = mode, waits = waits))
+                assertEquals(RunnerPhase.Releasing(0), session.runner.phase, "$mode $waits")
+                session.hold(20.0, 5.0)
+                assertEquals(RunnerPhase.Releasing(0), session.runner.phase, "for as long as it takes")
+                assertFalse(RunnerCue.Armed(Side.right) in session.cues)
+                assertNull(session.runner.countdownTotalSeconds)
+                session.letGo()
+                assertEquals(RunnerPhase.Armed(1), session.runner.phase, "no countdown of 0 s in between")
+                assertEquals<RunnerCue>(RunnerCue.Armed(Side.right), session.cues.last())
+            }
+        }
+    }
+
+    @Test
+    fun noRestBeforeTheSameHandIsOneContinuousHold() {
+        assertEquals(RunnerPhase.Armed(1), afterFirstPull(plan(mode = HandMode.bothHands)).runner.phase)
+        val session = afterFirstPull(plan(mode = HandMode.alternateEachSet))
+        assertEquals(RunnerPhase.Armed(1), session.runner.phase, "left again")
+        session.pull()
+        assertEquals(RunnerPhase.Releasing(1), session.runner.phase, "but the right hand is next now")
+        session.letGo()
+        assertEquals(RunnerPhase.Armed(2), session.runner.phase)
+    }
+
+    @Test
+    fun withNothingCountingDownTheLineIsTheLoadThatWouldStartTheNextPull() {
+        // Release is 1.5 kg here, so a 1.2 kg hold used to arm the other hand and start it.
+        val session = afterFirstPull(plan(band = 1.0..1.5), kg = 1.2)
+        assertEquals(RunnerPhase.Releasing(0), session.runner.phase)
+        session.sample(1.0)
+        assertEquals(RunnerPhase.Releasing(0), session.runner.phase, "1.0 kg would still start it")
+        session.sample(0.95)
+        assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+    }
+
+    @Test
+    fun aHeavyBandKeepsTheSessionsReleaseLine() {
+        val session = afterFirstPull(plan(band = 15.0..25.0))
+        session.sample(1.6)
+        assertEquals(RunnerPhase.Releasing(0), session.runner.phase)
+        session.sample(1.4)
+        assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+    }
+
+    @Test
+    fun aVeryLightBandNeverPutsTheLineBelowHalfAKilo() {
+        val session = afterFirstPull(plan(band = 0.1..0.8), kg = 0.6)
+        assertEquals(RunnerPhase.Releasing(0), session.runner.phase)
+        session.sample(0.45)
+        assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+    }
+
+    /// A 0.5 kg threshold leaves a release line of zero, which a gauge at rest never falls
+    /// below: waiting for it would hold LET GO forever.
+    @Test
+    fun aThresholdOfHalfAKiloCanStillLetGo() {
+        val session = afterFirstPull(plan(threshold = 0.5))
+        assertEquals(RunnerPhase.Releasing(0), session.runner.phase)
+        session.sample(0.0)
+        assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+    }
+
+    @Test
+    fun onlyALightHoldBeforeARestKeepsTheOldLine() {
+        val session = afterFirstPull(plan(rest = 20, band = 1.0..1.5), kg = 1.2)
+        assertEquals(RunnerPhase.Resting(0), session.runner.phase, "below the 1.5 kg release line, as before")
+    }
+
+    // MARK: - Something counts down
+
+    @Test
+    fun aRestWaitsForLetGoOnlyWhenTheRoutineAsks() {
+        assertEquals(RunnerPhase.Releasing(0), afterFirstPull(plan(rest = 20)).runner.phase)
+        val session = afterFirstPull(plan(rest = 20, waits = false))
+        assertEquals(RunnerPhase.Resting(0), session.runner.phase, "still gripping, and the rest runs")
+        assertEquals(20, session.runner.secondsRemaining(session.now))
+        session.hold(20.0, 1.0)
+        assertEquals(19, session.runner.secondsRemaining(session.now))
+    }
+
+    @Test
+    fun aBreakTheLeadInSwallowsStillWaitsAndThenCountsIn() {
+        for (waits in listOf(true, false)) {
+            val session = afterFirstPull(plan(perSide = 1, sets = 2, setBreak = 3, leadIn = 5, waits = waits))
+            session.letGo()
+            session.pull()
+            if (waits) {
+                assertEquals(RunnerPhase.Releasing(1), session.runner.phase)
+                session.letGo()
+            }
+            assertEquals(RunnerPhase.LeadIn(2), session.runner.phase, "straight to the lead-in, no 0 s break")
+            assertEquals(5, session.runner.secondsRemaining(session.now))
+            assertTrue(session.runner.isBreakLeadIn)
+            session.wait(5.0)
+            assertEquals(RunnerPhase.Armed(2), session.runner.phase)
+        }
+    }
+
+    // MARK: - No gauge, no link
+
+    @Test
+    fun withoutAGaugeThereIsNoLetGoAndNoZeroCountdown() {
+        for (mode in HandMode.entries) {
+            val session = SessionDriver(plan(sets = 2, mode = mode), timerOnly = true)
+            session.send(RunnerEvent.Start)
+            session.wait(3.0 * session.runner.slots.size)
+            assertTrue(session.runner.isFinished, "$mode: hold after hold, nothing to wait for")
+            assertFalse(RunnerCue.RestTick(0) in session.cues)
+            assertFalse(RunnerCue.LeadInTick(0) in session.cues)
+        }
+    }
+
+    @Test
+    fun aDeadLinkNeverHoldsLetGo() {
+        val session = SessionDriver(plan())
+        session.send(RunnerEvent.Start)
+        session.hold(20.0, 1.0)
+        session.send(RunnerEvent.ConnectionLost)
+        session.send(RunnerEvent.SkipRep)
+        assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+    }
+
+    private class Gap(val name: String, val plan: SessionPlan, val after: RunnerPhase, val seconds: Int?)
+
+    private val gaps = listOf(
+        Gap("0 s to the other hand", plan(), RunnerPhase.Armed(1), null),
+        Gap("a rest", plan(rest = 20), RunnerPhase.Resting(0), 20),
+        Gap(
+            "a swallowed break", plan(perSide = 1, sets = 2, setBreak = 3, leadIn = 5, mode = HandMode.bothHands),
+            RunnerPhase.LeadIn(1), 5,
+        ),
+    )
+
+    @Test
+    fun losingTheLinkAtLetGoMovesOn() {
+        for (gap in gaps) {
+            val session = afterFirstPull(gap.plan)
+            assertEquals(RunnerPhase.Releasing(0), session.runner.phase, gap.name)
+            assertEquals(RunnerCue.ConnectionLost, session.send(RunnerEvent.ConnectionLost).first())
+            assertEquals(gap.after, session.runner.phase, gap.name)
+            assertEquals(gap.seconds, session.runner.secondsRemaining(session.now), gap.name)
+        }
+    }
+
+    @Test
+    fun losingTheLinkWhileLetGoIsPausedMovesOnBehindThePause() {
+        for (gap in gaps) {
+            val session = afterFirstPull(gap.plan)
+            session.send(RunnerEvent.Pause)
+            session.wait(4.0)
+            session.send(RunnerEvent.ConnectionLost)
+            assertEquals<RunnerPhase>(RunnerPhase.Paused(gap.after), session.runner.phase, gap.name)
+            session.wait(4.0)
+            assertEquals(gap.seconds, session.runner.secondsRemaining(session.now), "${gap.name}: paused")
+            session.send(RunnerEvent.Resume)
+            assertEquals(gap.after, session.runner.phase, gap.name)
+            assertEquals(gap.seconds, session.runner.secondsRemaining(session.now), "${gap.name}: whole")
+            val seconds = gap.seconds ?: continue
+            session.wait(seconds.toDouble())
+            assertEquals(RunnerPhase.Armed(1), session.runner.phase, gap.name)
+        }
+    }
+
+    // MARK: - Skip set
+
+    @Test
+    fun skipSetWithTheOtherHandLoadedWaitsAndThenArms() {
+        for (waits in listOf(true, false)) {
+            val session = afterFirstPull(plan(sets = 2, rest = 20, setBreak = 60, waits = waits))
+            session.letGo(); session.wait(20.0)
+            session.hold(20.0, 1.0)
+            assertEquals(RunnerPhase.Working(1), session.runner.phase, "the right hand is on it")
+            session.send(RunnerEvent.SkipSet)
+            assertEquals(RunnerPhase.Releasing(3), session.runner.phase, "the next set starts with the left")
+            session.hold(20.0, 1.0)
+            assertFalse(session.runner.isBreakLeadIn)
+            session.letGo()
+            assertEquals(RunnerPhase.Armed(4), session.runner.phase, "no break is owed")
+        }
+    }
+
+    @Test
+    fun skipSetWithTheNextSetsHandLoadedArmsAtOnce() {
+        val session = SessionDriver(plan(sets = 2, rest = 20, setBreak = 60))
+        session.send(RunnerEvent.Start)
+        session.hold(20.0, 1.0)
+        session.send(RunnerEvent.SkipSet)
+        assertEquals(RunnerPhase.Armed(4), session.runner.phase)
+    }
+
+    @Test
+    fun skipSetGoesStraightToALeadInWhateverIsLoaded() {
+        for (waits in listOf(true, false)) {
+            val session = afterFirstPull(plan(sets = 2, rest = 20, setBreak = 60, leadIn = 5, waits = waits))
+            session.letGo(); session.wait(20.0)
+            session.hold(20.0, 1.0)
+            session.send(RunnerEvent.SkipSet)
+            assertEquals(RunnerPhase.LeadIn(4), session.runner.phase)
+            assertEquals(5, session.runner.countdownTotalSeconds, "its own countdown")
+        }
+    }
+
+    @Test
+    fun skipSetFromLetGoOwesNothingEither() {
+        // The left hand is at LET GO before a rest; skipping the set makes it the next hand.
+        val session = afterFirstPull(plan(sets = 2, rest = 20, setBreak = 60))
+        assertEquals(RunnerPhase.Releasing(0), session.runner.phase)
+        session.send(RunnerEvent.SkipSet)
+        assertEquals(RunnerPhase.Armed(4), session.runner.phase)
+    }
+
+    /// The set after a skipped one pays its rests and its break as usual.
+    @Test
+    fun theRestsComeBackAfterSkipSet() {
+        val session = SessionDriver(plan(perSide = 1, sets = 3, rest = 20, setBreak = 60))
+        session.send(RunnerEvent.Start)
+        session.send(RunnerEvent.SkipSet)
+        assertEquals(RunnerPhase.Armed(2), session.runner.phase)
+        session.pull(); session.letGo()
+        assertEquals(RunnerPhase.Resting(2), session.runner.phase)
+        assertEquals(20, session.runner.countdownTotalSeconds)
+    }
+
+    // MARK: - The hand on the edge
+
+    /// The skipped right-hand pull was never armed, so the left hand is still the one on the
+    /// edge and its next pull is the same hand: one continuous hold.
+    @Test
+    fun aPullSkippedAtLetGoDoesNotChangeTheHandOnTheEdge() {
+        val session = afterFirstPull(plan())
+        session.send(RunnerEvent.SkipRep)
+        assertEquals(RunnerPhase.Armed(2), session.runner.phase)
+    }
+
+    @Test
+    fun aPullSkippedFromARestDoesNotChangeTheHandOnTheEdge() {
+        val session = afterFirstPull(plan(perSide = 1, sets = 2, rest = 20, waits = false))
+        assertEquals(RunnerPhase.Resting(0), session.runner.phase)
+        session.sample(20.0)
+        session.send(RunnerEvent.SkipRep)
+        assertEquals(RunnerPhase.Armed(2), session.runner.phase, "left again, still gripping")
+    }
+
+    @Test
+    fun aPullSkippedWhileArmedDoesChangeIt() {
+        val session = SessionDriver(plan(band = 15.0..25.0))
+        session.send(RunnerEvent.Start)
+        session.hold(8.0, 1.0)
+        assertEquals(RunnerPhase.Armed(0), session.runner.phase, "loaded, but under the band")
+        session.send(RunnerEvent.SkipRep)
+        assertEquals(RunnerPhase.Releasing(0), session.runner.phase)
+        session.letGo()
+        assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+    }
+
+    @Test
+    fun aPauseAtLetGoComesBackToLetGo() {
+        val session = afterFirstPull(plan())
+        session.send(RunnerEvent.Pause)
+        session.letGo()
+        session.send(RunnerEvent.Resume)
+        assertEquals(RunnerPhase.Releasing(0), session.runner.phase)
+        session.letGo()
+        assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+    }
+}

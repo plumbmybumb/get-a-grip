@@ -1054,7 +1054,10 @@ object AnalysisExport {
                 previousEnd?.let { previous -> if (start != null && start >= previous) fields["gap_before_s"] = csvNumber(start - previous) }
                 if (start != null) previousEnd = end else if (end == null) previousEnd = null
                 slots.firstOrNull { it.setIndex == rep.setIndex && it.repIndex == rep.repIndex && it.side == rep.side && it.grip == rep.grip }?.let {
-                    fields["planned_rest_s"] = it.restAfter.toString()
+                    // The break as the routine states it: the lead-in inside it has its own column.
+                    fields["planned_rest_s"] = executable?.let { plan ->
+                        PlanMath.gapAfter(rep.repIndex, rep.setIndex, plan).toString()
+                    }.orEmpty()
                     fields["planned_lead_in_s"] = it.leadInBefore.toString()
                 }
                 pullRows += fields

@@ -116,6 +116,18 @@ private func replay(_ file: URL) throws -> Int {
               swift:    \(produced.map(compact).joined(separator: " "))
             """)
         }
+        // Only where the scenario stopped to look at the screen.
+        if let shown = step["shows"] as? [String: Any] {
+            let actual = shows(runner, at: t)
+            for key in Set(shown.keys).union(actual.keys).sorted()
+            where !sameReadout(shown[key], actual[key]) {
+                fail("""
+                \(name): step \(index) — `\(key)` differs
+                  fixture: \(compact(shown))
+                  swift:   \(compact(actual))
+                """)
+            }
+        }
     }
 
     guard let final = scenario["final"] as? [String: Any] else {
@@ -191,6 +203,30 @@ private func encode(_ cue: RunnerCue) -> [String: Any] {
     case .dropoutWarning: return ["type": "dropoutWarning"]
     case .connectionLost: return ["type": "connectionLost"]
     }
+}
+
+/// What the runner screen reads after a step, for the steps that pin it. The four hand
+/// fields are null outside `alternateRounds`, the countdown ones while nothing counts down.
+private func shows(_ runner: SessionRunner, at t: TimeInterval) -> [String: Any] {
+    let readouts: [String: Any?] = [
+        "phase": phaseText(runner.phase),
+        "left": runner.handRecovery(.left, at: t), "right": runner.handRecovery(.right, at: t),
+        "leftGrip": runner.handGrip(.left)?.key, "rightGrip": runner.handGrip(.right)?.key,
+        "handSwitch": runner.isHandSwitch, "breakLeadIn": runner.isBreakLeadIn,
+        "rep": runner.repInSet.map { "\($0.number)/\($0.count)" },
+        "seconds": runner.secondsRemaining(at: t), "total": runner.countdownTotalSeconds,
+        "fraction": runner.phaseRemainingFraction(at: t),
+    ]
+    return readouts.mapValues { $0 ?? NSNull() }
+}
+
+/// Fractions are compared as numbers, everything else exactly.
+private func sameReadout(_ expected: Any?, _ actual: Any?) -> Bool {
+    if let a = expected as? NSNumber, let b = actual as? NSNumber {
+        return abs(a.doubleValue - b.doubleValue) < 1e-9
+    }
+    if let a = expected as? String, let b = actual as? String { return a == b }
+    return expected is NSNull && actual is NSNull
 }
 
 /// `idle | leadIn:<slot> | armed:<slot> | working:<slot> | releasing:<slot> |
