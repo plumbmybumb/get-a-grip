@@ -77,6 +77,32 @@ final class MaxesFlowUITests: XCTestCase {
         attachScreenshot(app, name: "Cancelled capture leaves existing maxes intact")
     }
 
+    /// The way out of the review that keeps nothing: it leaves the visit, not just the sheet.
+    func testNotSavingFromTheReviewLeavesTheVisitAndWritesNoMax() {
+        let app = launch()
+        defer { app.terminate() }
+        openMeasurement(for: splitGrip, in: app)
+        _ = capture("left", in: app)
+        openReview(in: app)
+        let discard = app.buttons["max.review.discard"]
+        XCTAssertEqual(discard.label, "Don't save")
+        XCTAssertLessThan(discard.frame.maxX, app.buttons["max.review.save"].frame.minX,
+                          "Beside Save and before it, as on the critical force result")
+        attachScreenshot(app, name: "Review offers Don't save beside Save")
+        tap(discard, in: app)
+
+        XCTAssertTrue(app.buttons["maxes.edit.\(splitGrip)"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["max.measure.save"].exists, "The visit is gone too")
+        XCTAssertFalse(app.buttons["max.receipt.done"].exists)
+        XCTAssertEqual(current(splitGrip, side: "left", in: app).value as? String, "20.5 kg")
+        XCTAssertEqual(current(splitGrip, side: "right", in: app).value as? String, "21.8 kg")
+        openEdit(for: splitGrip, in: app)
+        tap(app.buttons["maxEdit.history"], in: app)
+        let history = historyRow("left", in: app)
+        XCTAssertTrue(history.waitForExistence(timeout: 3))
+        XCTAssertTrue(history.label.contains("1 earlier max"), "No new record: \(history.label)")
+    }
+
     func testEditPrefillsExactHandsCancelsDraftAndCommitsFocusedFieldOnSave() {
         let app = launch()
         defer { app.terminate() }

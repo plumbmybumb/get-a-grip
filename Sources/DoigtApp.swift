@@ -8,14 +8,13 @@ import UIKit
 @main
 struct DoigtApp: App {
     @Environment(\.scenePhase) private var scenePhase
-    /// Only for the runtime orientation mask: iPhone is portrait except while the live
-    /// runner holds landscape — see `RunnerOrientation`.
+    /// Only for the runtime orientation mask and the reminder taps — see its file.
     @UIApplicationDelegateAdaptor(DoigtAppDelegate.self) private var appDelegate
 
-    private let container: ModelContainer
     @State private var clock: DayClock
     @State private var settings: SettingsStore
-    @State private var templates: TemplateStore
+    /// Holds the databases open: yours for the whole run, whoever is on screen.
+    @State private var profiles: Profiles
     @State private var device = DeviceStore()
     #if DEBUG
     @State private var showSummaryPreview = ProcessInfo.processInfo.arguments.contains("-previewSummary")
@@ -23,13 +22,12 @@ struct DoigtApp: App {
 
     init() {
         SessionActivityController.clearOrphanedActivities()
-        let (container, mode) = Self.makeContainer()
+        let (container, mode) = ProfileStorage.openOwn()
         let clock = DayClock()
         // An iPad is the second device, not the one in the pocket at 19:30 — it stays
         // quiet until Settings says otherwise. The one idiom read in the app, and it only
         // seeds a preference the person can flip.
         let settings = SettingsStore(remindersDefault: UIDevice.current.userInterfaceIdiom != .pad)
-        self.container = container
 
         #if DEBUG
         // Seeded BEFORE the store is built, so `TemplateStore.init`'s first
@@ -40,14 +38,18 @@ struct DoigtApp: App {
 
         _clock = State(initialValue: clock)
         _settings = State(initialValue: settings)
-        _templates = State(initialValue: TemplateStore(context: container.mainContext,
-                                                       clock: clock, settings: settings,
-                                                       storageMode: mode))
+        _profiles = State(initialValue: Profiles(own: .own(
+            container: container, storageMode: mode, clock: clock, settings: settings,
+            personal: PersonalSettings(), reminders: ReminderPlanner(),
+            unsavedSessions: .standard)))
     }
 
     var body: some Scene {
         WindowGroup {
             Group {
+                // Everything a screen reads that belongs to ONE person is attached by
+                // `world(of:)`, inside this group. What is below the group belongs to the
+                // device, and to the whole run of the app.
                 #if DEBUG
                 if let phase = RunnerCuePreviewPhase.requested {
                     DebugRunnerPreview(
@@ -56,33 +58,38 @@ struct DoigtApp: App {
                         paused: ProcessInfo.processInfo.arguments.contains("-previewRunnerPaused"))
                 } else if showSummaryPreview {
                     DebugSummaryPreview { showSummaryPreview = false }
+                        .world(of: profiles.own)
                 } else if ProcessInfo.processInfo.arguments.contains("-previewGauge") {
                     // The live gauge (Today's gauge button), opened directly and already
                     // reading — screenshots (simctl can't tap, and a gauge at 0.0 kg says
                     // nothing). Connecting is enough: the screen starts reading itself.
                     NavigationStack { GaugeView() }
                         .task { device.connect() }
+                        .world(of: profiles.own)
                 } else if ProcessInfo.processInfo.arguments.contains("-previewMaxMeasure") {
                     // The max visit, opened bare. It connects and reads on its own — which
                     // is the thing being shown.
                     MaxMeasureView(grip: GripSpec(),
                                    initialSide: ProcessInfo.processInfo.arguments.contains("-previewMaxBoth") ? .both : .left) { _ in nil }
+                        .world(of: profiles.own)
                 } else {
-                    RootTabView()
+                    AppRootView()
                 }
                 #else
-                RootTabView()
+                AppRootView()
                 #endif
             }
                 .environment(clock)
                 .environment(settings)
                 .environment(\.weightUnit, settings.weightUnit)
-                .environment(templates)
+                .environment(profiles)
                 .environment(device)
+                .environment(appDelegate.reminderTaps)
                 // History-scaling work waits for the first frame — see
                 // `TemplateStore.runLaunchMaintenance`. Nothing in `init` above may
                 // grow with the number of sessions ever logged.
-                .task { templates.runLaunchMaintenance() }
+                // Yours only: every other store was written by a build that needs none.
+                .task { profiles.own.templates.runLaunchMaintenance() }
                 #if DEBUG
                 .onAppear { DebugInteractionDump.scheduleIfRequested() }
                 .task {
@@ -129,7 +136,7 @@ struct DoigtApp: App {
                         // asleep across midnight may not deliver significantTimeChange
                         // until active, and the store only reacts to the clock.
                         clock.refresh()
-                        templates.refreshIfDayChanged()
+                        profiles.refreshIfDayChanged()
                         // Re-read the battery on every return, or the chip shows the
                         // level from whenever the gauge first connected.
                         if device.state.isConnected { device.readBattery() }
@@ -153,7 +160,6 @@ struct DoigtApp: App {
                     }
                 }
         }
-        .modelContainer(container)
     }
 
     #if DEBUG
@@ -167,46 +173,4 @@ struct DoigtApp: App {
             .first?.screen.maximumFramesPerSecond ?? 0
     }
     #endif
-
-    /// CloudKit-backed store in the App Group, with a deliberate local-only fallback:
-    /// ad-hoc-signed simulator builds strip the iCloud entitlements, so the CloudKit
-    /// configuration throws there — the app must still work fully offline (sync is a
-    /// bonus, never a requirement). The store name "Doigt" is frozen: changing it points
-    /// the app at a different file and every routine appears to have vanished.
-    private static func makeContainer() -> (ModelContainer, StorageMode) {
-        let schema = Schema([SessionTemplate.self, WorkoutLog.self, MaxRecord.self, CriticalForceRecord.self])
-
-        let cloud = ModelConfiguration(
-            "Doigt",
-            schema: schema,
-            groupContainer: .identifier(AppGroup.id),
-            cloudKitDatabase: .private(AppGroup.cloudContainer)
-        )
-        if let container = try? ModelContainer(for: schema, configurations: [cloud]) {
-            return (container, .cloud)
-        }
-
-        let local = ModelConfiguration(
-            "Doigt",
-            schema: schema,
-            groupContainer: .identifier(AppGroup.id),
-            cloudKitDatabase: .none
-        )
-        if let container = try? ModelContainer(for: schema, configurations: [local]) {
-            return (container, .localOnly)
-        }
-
-        // Last resort: default location, no App Group (a build with BOTH entitlements
-        // stripped). This is a DIFFERENT store file — routines saved to the group
-        // container are not in it, so an existing user would open the app to no
-        // routines at all. It must never pass silently: `.isolated` drives a warning
-        // row in Settings › About.
-        let fallback = ModelConfiguration("Doigt", schema: schema, cloudKitDatabase: .none)
-        do {
-            return (try ModelContainer(for: schema, configurations: [fallback]), .isolated)
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
-        }
-    }
-
 }

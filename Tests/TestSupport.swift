@@ -75,10 +75,9 @@ final class RecordingProgressorClient: ProgressorClient {
 
 enum TestFixtures {
 
-    /// The app's CloudKit-shaped schema. Four files built this list by hand, so a model
-    /// added to the app reached some of them and not others.
+    /// The app's CloudKit-shaped schema, from the one place the app builds it.
     static var schema: Schema {
-        Schema([SessionTemplate.self, WorkoutLog.self, MaxRecord.self, CriticalForceRecord.self])
+        ProfileStorage.schema
     }
 
     /// A four-finger half crimp on a 20 mm edge: the routine's own default grip, and what
@@ -92,13 +91,42 @@ enum TestFixtures {
     }
 }
 
+// MARK: - Your store, for the tests that are about something else
+
+extension TemplateStore {
+    /// YOUR store, with reminders that go nowhere and no unsaved session ever written.
+    ///
+    /// The app's own initialiser has no default for either on purpose; this one is for the
+    /// many tests whose subject is neither. A test about reminders passes a
+    /// `ReminderRecorder`; one about unsaved sessions passes a folder of its own.
+    convenience init(context: ModelContext, clock: DayClock, settings: SettingsStore,
+                     storageMode: StorageMode = .localOnly) {
+        self.init(context: context, clock: clock, settings: settings,
+                  personal: PersonalSettings(), storageMode: storageMode,
+                  reminders: ReminderPlanner { _ in },
+                  unsavedSessions: UnsavedSessionDraftStore(
+                    directory: .temporaryDirectory.appending(path: "unsaved-\(UUID().uuidString)")))
+    }
+}
+
+/// A reminder planner that installs nothing and remembers every plan it was handed.
+@MainActor
+final class ReminderRecorder {
+    private(set) var plans: [[ReminderPlanner.RoutinePlanInput]] = []
+    private(set) lazy var planner = ReminderPlanner { [weak self] plan in
+        await self?.record(plan)
+    }
+    private func record(_ plan: [ReminderPlanner.RoutinePlanInput]) { plans.append(plan) }
+}
+
 // MARK: - Shared test-case helpers
 
 extension XCTestCase {
 
-    /// Put every `SettingsStore` value the suite touches back to a known state.
+    /// Put every `SettingsStore` value the suite touches back to a known state, and every
+    /// `PersonalSettings` value of YOURS, which lives in the same place.
     ///
-    /// `SettingsStore` is backed by the App Group's `UserDefaults`, so it is ONE mutable
+    /// Both are backed by the App Group's `UserDefaults`, so it is ONE mutable
     /// world shared by the whole bundle and by every previous run on this simulator:
     /// what a test writes is what the next test's `SettingsStore()` reads. Resetting only
     /// the fields one file knew about is exactly how `TemplateStoreTests`' stashed draft
@@ -111,15 +139,17 @@ extension XCTestCase {
     @discardableResult
     func resetSettings(_ settings: SettingsStore) -> SettingsStore {
         settings.didAskNotificationPermission = true
-        settings.lastStartedRoutineID = nil
-        settings.lastStartedDayRaw = 0
-        settings.draftStash = nil
         settings.weightUnit = .kg
         settings.remindsOnThisDevice = true
         settings.frezIntroSeen = false
         settings.reviewRequested = false
         settings.cueSoundEnabled = true
         settings.cueVolume = 1
+        let personal = PersonalSettings()
+        personal.lastStartedRoutineID = nil
+        personal.lastStartedDayRaw = 0
+        personal.draftStash = nil
+        personal.bodyWeightKg = nil
         return settings
     }
 

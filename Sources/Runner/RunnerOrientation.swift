@@ -142,12 +142,3 @@ struct RunnerOrientationLock: Equatable {
         return before != allowsLandscape
     }
 }
-
-/// The app delegate exists for ONE answer: the runtime orientation mask. Everything
-/// else the app does still lives in the SwiftUI `App`.
-final class DoigtAppDelegate: NSObject, UIApplicationDelegate {
-    func application(_ application: UIApplication,
-                     supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        RunnerOrientation.supportedOrientations(isPad: UIDevice.current.userInterfaceIdiom == .pad)
-    }
-}

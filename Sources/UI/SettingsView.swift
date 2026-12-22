@@ -35,7 +35,9 @@ enum DiagnosticReport {
 struct SettingsView: View {
     @Environment(DeviceStore.self) private var device
     @Environment(TemplateStore.self) private var templates
+    @Environment(Profiles.self) private var profiles
     @Environment(SettingsStore.self) private var settings
+    @Environment(PersonalSettings.self) private var personal
     @Environment(\.weightUnit) private var weightUnit
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The Sound card's one-tick preview player — see `previewCueLevel`.
@@ -75,19 +77,20 @@ struct SettingsView: View {
                     .font(.system(.caption)).foregroundStyle(Ink.secondary)
             }
         }
+        // Yours, whoever is on screen: only your store schedules reminders.
         .onChange(of: settings.remindsOnThisDevice) { _, _ in
-            templates.reminderDeviceSettingChanged()
+            profiles.own.templates.reminderDeviceSettingChanged()
         }
     }
 
     /// Asked once by the first critical force test; this is the only place it changes
     /// afterwards. Each test froze its own copy, so a change here never rewrites a result.
     private var bodyWeightCard: some View {
-        @Bindable var settings = settings
+        @Bindable var personal = personal
         return MaterialCard(surface: .flat) {
             VStack(alignment: .leading, spacing: 8) {
                 // Typed, never a slider — see `BodyWeightField`.
-                BodyWeightField(kilograms: $settings.bodyWeightKg,
+                BodyWeightField(kilograms: $personal.bodyWeightKg,
                                 titleFont: .system(.headline, weight: .semibold))
                 Text("Shows critical force as a share of body weight. Past tests keep their weight.")
                     .font(.system(.caption)).foregroundStyle(Ink.secondary)
@@ -434,7 +437,7 @@ struct SettingsView: View {
     @ViewBuilder
     private var storageLine: some View {
         switch templates.storageMode {
-        case .cloud, .localOnly:
+        case .cloud, .localOnly, .deviceOnly:
             Text(templates.storageMode.aboutLine)
                 .font(.system(.footnote))
                 .foregroundStyle(Ink.secondary)

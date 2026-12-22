@@ -832,7 +832,9 @@ class GattGaugeClient(
             onMain {
                 if (!isCurrent(device)) return@onMain
                 invalidateAttempt()
-                state = ProgressorConnectionState.Disconnected(reasonText(reason))
+                state = ProgressorConnectionState.Disconnected(
+                    reasonText(reason, wasUp = remembered.isAwaitingReturn),
+                )
                 if (!wantsConnection || attemptsRemaining <= 0) {
                     wantsConnection = false
                     return@onMain
@@ -982,7 +984,9 @@ class GattGaugeClient(
         // disconnect must not overwrite it or rescan.
         if (adapter?.isEnabled != true) return
 
-        state = ProgressorConnectionState.Disconnected(reasonText(reason))
+        state = ProgressorConnectionState.Disconnected(
+            reasonText(reason, wasUp = wasEstablished || remembered.isAwaitingReturn),
+        )
         if (!wantsConnection) return
 
         if (wasEstablished) {
@@ -998,13 +1002,8 @@ class GattGaugeClient(
         }
     }
 
-    private fun reasonText(reason: Int): String = when (reason) {
-        ConnectionObserver.REASON_TIMEOUT -> L10n.tr("Connection timed out")
-        ConnectionObserver.REASON_NOT_SUPPORTED ->
-            L10n.tr("Not a %s", kind.displayName)
-        ConnectionObserver.REASON_SUCCESS -> L10n.tr("Disconnected")
-        else -> L10n.tr("Couldn't connect")
-    }
+    private fun reasonText(reason: Int, wasUp: Boolean): String =
+        linkDownText(reason, wasUp, notSupported = L10n.tr("Not a %s", kind.displayName))
 
     // MARK: - Sample ingestion
 

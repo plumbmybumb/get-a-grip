@@ -44,7 +44,7 @@ struct WatchRootView: View {
         // A session that finished on the wrist but was never saved or discarded — the
         // watch came off, the battery went — is offered back once, at launch. Save
         // writes through `SessionLedger`, the watch summary's own path.
-        .unsavedSessionRecovery { draft in
+        .unsavedSessionRecovery(store: .standard) { draft in
             ledger.recordSession(plan: draft.plan, template: routine(draft.templateID),
                                  reps: draft.reps,
                                  startedAt: draft.startedAt,
