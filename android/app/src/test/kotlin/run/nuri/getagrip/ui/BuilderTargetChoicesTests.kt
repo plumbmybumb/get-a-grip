@@ -28,8 +28,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import run.nuri.getagrip.FakeClock
+import run.nuri.getagrip.RecordingProgressorClient
 import run.nuri.getagrip.data.GetAGripDatabase
 import run.nuri.getagrip.engine.*
+import run.nuri.getagrip.inertScope
 import run.nuri.getagrip.store.*
 import run.nuri.getagrip.ui.builder.BuilderMode
 import run.nuri.getagrip.ui.builder.RoutineBuilderHost
@@ -37,6 +40,8 @@ import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.LocalGripPalette
 import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /// What the builder asks about a target, and when it has nothing to ask.
 @OptIn(ExperimentalTestApi::class)
@@ -51,6 +56,9 @@ class BuilderTargetChoicesTests {
     private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val settings = SettingsStore(RuntimeEnvironment.getApplication(), settingsScope)
     private val store = TemplateStore(RoomStoreGateway(db), DayClock(), settings, RecordingAlarmScheduler(), scope)
+
+    /// The Schedule page's threshold check reads the gauge; a disconnected one.
+    private val device = DeviceStore(client = RecordingProgressorClient(), scope = inertScope(), clock = FakeClock())
 
     @After fun close() { L10n.lookup = null; scope.cancel(); settingsScope.cancel(); db.close() }
 
@@ -68,7 +76,8 @@ class BuilderTargetChoicesTests {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale),
-                LocalTemplateStore provides store, LocalSettingsStore provides settings) {
+                LocalTemplateStore provides store, LocalSettingsStore provides settings,
+                LocalDeviceStore provides device) {
                 GetAGripTheme(darkTheme = dark) {
                     Box(Modifier.fillMaxSize().background(LocalGripPalette.current.field)) {
                         RoutineBuilderHost(mode = BuilderMode.AddAnother, onDone = {})
@@ -266,5 +275,52 @@ class BuilderTargetChoicesTests {
         chip(tr("Custom")).performScrollTo().performClick()
         chip(percentOfMax).performScrollTo()
         capture("no-critical-force-custom-french-largest")
+    }
+
+    // MARK: - When to pause the clock, only with a range to leave
+
+    private fun openSchedule() {
+        repeat(2) { compose.onNodeWithText(tr("Next")).performClick() }
+        compose.waitForIdle()
+    }
+
+    @Test fun pauseTheClockIsAskedOnlyWithATarget() {
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip)), targetLoPercent = 0.2, targetHiPercent = 0.3))
+        openSchedule()
+        compose.onNodeWithText("Pause the clock").performScrollTo()
+        chip("Below range").performScrollTo().performClick()
+        compose.onNodeWithText("Lead-in before each set").performScrollTo()
+        capture("pause-the-clock")
+
+        // Without the target the question goes, and its answer stays for the next one.
+        repeat(2) { compose.onNodeWithText("Back").performClick() }
+        openRoutineTarget()
+        chip("None").performScrollTo().performClick()
+        openSchedule()
+        compose.onNodeWithText("A pull counts above").assertExists()
+        compose.onNodeWithText("Pause the clock").assertDoesNotExist()
+        compose.onNodeWithText("Lead-in before each set").performScrollTo()
+        capture("no-pause-the-clock")
+
+        compose.onNodeWithText("Save routine").performClick()
+        compose.waitUntil(5_000) { store.routines.isNotEmpty() }
+        val saved = store.routines.single().draft.plan
+        assertNull(saved.targetPercentBand)
+        assertEquals(TargetBandGate.below, saved.targetBandGate)
+    }
+
+    @Test fun oneSetsOwnTargetIsEnoughToAskWhenToPause() {
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip), SetPlan(grip = grip, targetLoKg = 8.0, targetHiKg = 9.5))))
+        openSchedule()
+        compose.onNodeWithText("Pause the clock").performScrollTo().assertExists()
+    }
+
+    @Config(sdk = [35], qualifiers = "fr-w411dp-h891dp-xhdpi")
+    @Test fun fineTuningWithoutATargetInFrenchInTheDark() {
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip))), dark = true)
+        openSchedule()
+        compose.onNodeWithText(tr("Pause the clock")).assertDoesNotExist()
+        compose.onNodeWithText(tr("Lead-in before each set")).performScrollTo()
+        capture("no-pause-the-clock-french-dark")
     }
 }

@@ -100,7 +100,7 @@ fun FineTuningSection(
                     // Between threshold and lead-in: all three answer "what counts as a pull", and this is the
                     // RANGE's half where the threshold is the floor's. Three choices, not a switch (GitHub
                     // issue, 2026-10-01): "below" lets an overshoot count without giving up the floor.
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (values.hasTarget) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             tr("Pause the clock"),
                             style = MaterialTheme.typography.bodyMedium,

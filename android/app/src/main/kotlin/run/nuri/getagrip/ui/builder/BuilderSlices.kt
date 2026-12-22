@@ -120,10 +120,14 @@ data class FineTuningValues(
     val thresholdKg: Double,
     val targetBandGate: TargetBandGate,
     val leadInSeconds: Int,
+    /// The routine or one of its sets has a target. Without one there is no range to leave, and
+    /// "Pause the clock" would ask about nothing. The stored choice stays as it is.
+    val hasTarget: Boolean,
 ) {
     companion object {
         fun of(plan: SessionPlan): FineTuningValues =
-            FineTuningValues(plan.thresholdKg, plan.targetBandGate, plan.leadInSeconds)
+            FineTuningValues(plan.thresholdKg, plan.targetBandGate, plan.leadInSeconds,
+                hasTarget = plan.targetPercentBand != null || plan.sets.any { it.hasTarget || it.hasPercentTarget })
     }
 }
 
