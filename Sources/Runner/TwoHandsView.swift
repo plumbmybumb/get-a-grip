@@ -26,6 +26,9 @@ struct HandDigits: Equatable {
     private(set) var used: [CGRect] = []
     private(set) var unused: [CGRect] = []
     let size: CGSize
+    /// Half a finger's width: a finger is a full capsule, and the block an exercise is drawn
+    /// as keeps the same corners.
+    let radius: CGFloat
 
     /// `reservesThumb` keeps the height of a session that pinches in any set, so nothing
     /// under the hands moves when the grip changes.
@@ -33,7 +36,12 @@ struct HandDigits: Equatable {
         let mirrored = side != .right
         let knuckles = dot * HandGeometry.barAspect
         let width = dot * 4 + gap * 3
-        for slot in 0..<4 {
+        radius = dot / 2
+        // An exercise has no fingers: each side is one plain mark, and it fills the same way.
+        if fingers.isEmpty {
+            used.append(CGRect(origin: .zero, size: HandGeometry.plainMark(finger: dot, gap: gap)))
+        }
+        for slot in 0..<4 where !fingers.isEmpty {
             let finger = mirrored ? 3 - slot : slot
             let height = knuckles * HandGeometry.lengthFactor[finger]
             let bar = CGRect(x: CGFloat(slot) * (dot + gap), y: knuckles - height,
@@ -55,14 +63,15 @@ struct HandDigits: Equatable {
 /// The digits as full capsules, the island hand's own rule.
 private struct DigitsShape: Shape {
     var digits: [CGRect]
+    var radius: CGFloat
     var inset: CGFloat = 0
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
         for digit in digits {
             let box = digit.insetBy(dx: inset, dy: inset)
-            let radius = min(box.width, box.height) / 2
-            path.addRoundedRect(in: box, cornerSize: CGSize(width: radius, height: radius), style: .continuous)
+            let corner = min(radius, box.width / 2, box.height / 2)
+            path.addRoundedRect(in: box, cornerSize: CGSize(width: corner, height: corner), style: .continuous)
         }
         return path
     }
@@ -119,13 +128,13 @@ struct RecoveringHand: View {
                               gap: size.gap * scale, reservesThumb: reservesThumb)
         ZStack {
             // Outlined, as in `FingerGlyph`: which fingers stay off is half the grip.
-            DigitsShape(digits: hand.unused, inset: 0.5).stroke(Ink.tertiary, lineWidth: 1)
+            DigitsShape(digits: hand.unused, radius: hand.radius, inset: 0.5).stroke(Ink.tertiary, lineWidth: 1)
             // The time bar's own track.
-            DigitsShape(digits: hand.used).fill(Color(uiColor: .systemFill))
+            DigitsShape(digits: hand.used, radius: hand.radius).fill(Color(uiColor: .systemFill))
             DigitsLevel(digits: hand.used, fraction: fraction)
                 .fill(tint)
                 .animation(reduceMotion ? nil : Motion.measuredProgress, value: fraction)
-                .clipShape(DigitsShape(digits: hand.used))
+                .clipShape(DigitsShape(digits: hand.used, radius: hand.radius))
         }
         .frame(width: hand.size.width, height: hand.size.height)
         .accessibilityHidden(true)

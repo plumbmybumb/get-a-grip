@@ -267,7 +267,8 @@ private struct BuilderDocument: View {
         if let id = editingGrip, let index = draft.plan.sets.firstIndex(where: { $0.id == id }) {
             // No palette (Nuri, 2026-08-11). That also drops a `templates.recentGrips`
             // read, which re-ran the whole document whenever the store resynced.
-            GripIslandPanel(grip: $draft.plan.sets[index].grip) {
+            GripIslandPanel(grip: $draft.plan.sets[index].grip,
+                            alsoUsed: draft.plan.sets.map(\.grip.position)) {
                 editingGrip = nil
             }
         }

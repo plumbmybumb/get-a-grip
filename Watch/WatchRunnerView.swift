@@ -198,7 +198,8 @@ struct WatchRunnerView: View {
                         Text(grip.shortName)
                             .font(.footnote)
                             .foregroundStyle(quiet)
-                            .lineLimit(1)
+                            // A typed name can be long, and it is the only instruction here.
+                            .lineLimit(grip.position.isExercise ? 2 : 1)
                             .minimumScaleFactor(0.7)
                     }
                 }

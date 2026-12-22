@@ -26,6 +26,7 @@ extension PlanMath.IntensityBand {
 /// rung is the one place bleu appears at rest: the icon's one accent, the edge the force
 /// passes through.
 struct EdgeMark: View {
+    /// Empty for an exercise somebody named, which is drawn as one plain block.
     var fingers: FingerSet = .four
     /// The rung doubles as the INTENSITY signal (Nuri, 2026-08-17) — see
     /// `RoutineCard.rungTint`. The caller maps the band; the mark wears it.
@@ -46,8 +47,15 @@ struct EdgeMark: View {
         VStack(alignment: .leading, spacing: barWidth * 0.32) {
             // Bottom-aligned at a common fingertip line: the tips are what is ON the edge.
             HStack(alignment: .bottom, spacing: gap) {
-                ForEach(Array(fingers.occupied.indices), id: \.self) { index in
-                    bar(on: fingers.occupied[index], index: index)
+                if fingers.isEmpty {
+                    let mark = HandGeometry.plainMark(finger: barWidth, gap: gap, aspect: Self.smallMarkAspect)
+                    RoundedRectangle(cornerRadius: barWidth / 2, style: .continuous)
+                        .fill(Accent.graphite)
+                        .frame(width: mark.width, height: mark.height)
+                } else {
+                    ForEach(Array(fingers.occupied.indices), id: \.self) { index in
+                        bar(on: fingers.occupied[index], index: index)
+                    }
                 }
             }
             if fingers.hasThumb {
@@ -81,7 +89,7 @@ struct EdgeMark: View {
 
 #Preview {
     VStack(alignment: .leading, spacing: 20) {
-        ForEach([FingerSet.four, .frontThree, .frontTwo, .backTwo], id: \.rawValue) { set in
+        ForEach([FingerSet.four, .frontThree, .frontTwo, .backTwo, []], id: \.rawValue) { set in
             HStack(spacing: 16) {
                 EdgeMark(fingers: set)
                 Text("Daily no-hangs")

@@ -1097,19 +1097,22 @@ struct RunnerView: View {
                     // moves the graph a few points when REST becomes PULL.
                     restBadge(session).hidden().accessibilityHidden(true)
                     // Beside its target at accessibility sizes, the grip lost its last word. The
-                    // two-hands panel scrolls there, so each takes a line of its own.
-                    let stacks = session.snapshot.showsTwoHands && typeSize.isAccessibilitySize
+                    // two-hands panel scrolls there, so each takes a line of its own; so does an
+                    // exercise, whose name is all there is to say which one it is.
+                    let twoHands = session.snapshot.showsTwoHands
+                    let stacks = typeSize.isAccessibilitySize && (twoHands || grip.position.isExercise)
                     let row = stacks ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
                     row {
                         // Both hands have a rest card of their own over this row, which stays the
                         // pulling one: a badge nobody sees would wrap the target at larger text.
-                        if isResting(session), !session.snapshot.showsTwoHands {
+                        if isResting(session), !twoHands, !stacks {
                             restBadge(session)
                         }
                         Text(gripDisplayName(session, grip: grip))
                             .font(.system(size: nameSize * scale, weight: .medium))
                             .foregroundStyle(Ink.secondary)
-                            .lineLimit(1)
+                            .lineLimit(stacks ? 2 : 1)
+                            .multilineTextAlignment(.center)
                             .minimumScaleFactor(0.8)
                         if let band = session.snapshot.targetBand {
                             LiveTargetChip(band: band, isWorking: isWorking(session))

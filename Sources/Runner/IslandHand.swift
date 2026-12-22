@@ -182,8 +182,12 @@ struct IslandHand: View {
         let originX = (width - total) / 2
 
         return ZStack(alignment: .topLeading) {
-            ForEach(0..<4, id: \.self) { slot in
-                finger(slot: slot, originX: originX)
+            if grip.fingers.isEmpty {
+                plainMark(originX: originX)
+            } else {
+                ForEach(0..<4, id: \.self) { slot in
+                    finger(slot: slot, originX: originX)
+                }
             }
             if grip.fingers.hasThumb {
                 thumb(width: width)
@@ -211,6 +215,14 @@ struct IslandHand: View {
             .animation(reduceMotion ? Motion.reduced
                                     : Motion.state(false).delay(Double(slot) * 0.045),
                        value: grip)
+    }
+
+    /// An exercise has no fingers: one black block where the hand would hang.
+    private func plainMark(originX: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+            .fill(gripInk.opacity(isActive || emphasized || restFocused ? 1 : 0.4))
+            .frame(width: Self.barWidth * 4 + Self.barGap * 3, height: Self.baseLength)
+            .offset(x: originX, y: Self.islandBottom + Self.gap)
     }
 
     /// The island is a capsule — radius = half its height — and the fingers borrow that
