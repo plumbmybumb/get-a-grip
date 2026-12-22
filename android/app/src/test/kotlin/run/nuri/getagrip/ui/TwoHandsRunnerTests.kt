@@ -501,7 +501,8 @@ class TwoHandsRunnerTests {
 internal fun ComposeTestRule.assertWordsFit(within: String) {
     // On its side a phone has no room for the counters under the panel, in any hand mode.
     val nodes = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and
-        hasAnyAncestor(hasTestTag(within)) and SemanticsMatcher("is laid out") { it.size.height > 0 }, useUnmergedTree = true)
+        hasAnyAncestor(hasTestTag(within)) and SemanticsMatcher("is laid out") { node ->
+            node.size.height > 0 && generateSequence(node) { it.parent }.all { it.layoutInfo.isPlaced } }, useUnmergedTree = true)
     val count = nodes.fetchSemanticsNodes().size
     assertTrue(count > 0, within)
     repeat(count) { index ->
