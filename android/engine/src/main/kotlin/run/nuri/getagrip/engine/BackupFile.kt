@@ -43,6 +43,7 @@ class BackupWriter(
 
     private val check = BackupCheck(header.exportedAt)
     private val ids = BackupRow.Kind.entries.associateWith { HashSet<UUID>() }
+    private val totals = BackupTotals()
     private var bytes: Int
 
     init {
@@ -63,9 +64,12 @@ class BackupWriter(
     fun line(row: BackupRow): ByteArray? {
         val kind = row.kind
         val extraBefore = check.extraFields
-        val line = if (counts[kind] >= kind.maxRows || row.id in ids.getValue(kind)) null
-            else row.json()?.let { check.obj(it, BackupFields.of(kind)) }?.let { line(it) }
-        if (line == null || line.size - 1 > BackupFormat.maxLineBytes || bytes + line.size + LAST_LINE_ROOM > maxBytes) {
+        val clean = if (counts[kind] >= kind.maxRows || row.id in ids.getValue(kind)) null
+            else row.json()?.let { check.obj(it, BackupFields.of(kind)) }
+        val line = clean?.let { line(it) }
+        if (clean == null || line == null || line.size - 1 > BackupFormat.maxLineBytes ||
+            bytes + line.size + LAST_LINE_ROOM > maxBytes || !totals.add(Fields(clean))
+        ) {
             leftOut += 1
             return null
         }
@@ -122,6 +126,7 @@ class BackupReader(stream: InputStream, private val now: Instant) {
     private val lines = BackupLines(stream)
     private val ids = BackupRow.Kind.entries.associateWith { HashSet<UUID>() }
     private var seen = BackupCounts()
+    private val totals = BackupTotals()
     private var rowLines = 0
     private var isDone = false
 
@@ -158,8 +163,10 @@ class BackupReader(stream: InputStream, private val now: Instant) {
             seen = seen.plusOne(kind)
             if (seen[kind] > kind.maxRows) throw BackupRefusal.tooManyRows
             val check = BackupCheck(now)
-            val row = check.obj(json, BackupFields.of(kind))?.let { Fields(it).row(kind) }
-            if (row == null || !ids.getValue(kind).add(row.id)) { skip(); continue }
+            val fields = check.obj(json, BackupFields.of(kind))?.let { Fields(it) }
+            val row = fields?.row(kind)
+            if (fields == null || row == null || !ids.getValue(kind).add(row.id)) { skip(); continue }
+            if (!totals.add(fields)) throw BackupRefusal.tooManyRows
             rowLines += 1
             counts = counts.plusOne(kind)
             skippedFields += check.extraFields
@@ -189,6 +196,47 @@ class BackupReader(stream: InputStream, private val now: Instant) {
 
     companion object {
         internal const val end = "end"
+    }
+}
+
+/// What the rows of a file hold together, counted alike on the way out and on the way in.
+private class BackupTotals {
+    private var sets = 0
+    private var pulls = 0
+    private var plannedSets = 0
+
+    /// As written, because iPhone calls two spellings of one accent the same name.
+    private val grips = HashSet<String>()
+    private val names = HashSet<String>()
+
+    /// Adds a checked row, or adds nothing and is false when the file would hold too much.
+    fun add(row: Fields): Boolean {
+        val rowSets = row.objects("setsData")
+        val rowPulls = row.objects("resultsData")
+        val sets = sets + rowSets.size
+        val pulls = pulls + rowPulls.size
+        val plannedSets = plannedSets + row.obj("planData").objects("sets").size
+        val newGrips = (rowSets + rowPulls).mapNotNullTo(HashSet()) { it["grip"]?.text }
+        val edge = row["edgeMM"]
+        val fingers = row["fingersRaw"]
+        val position = row["positionRaw"]
+        if (edge != null && fingers != null && position != null) {
+            newGrips.add(BackupJson.Object(mapOf("edgeMM" to edge, "fingers" to fingers, "position" to position)).text)
+        }
+        newGrips.removeAll(grips)
+        val name = if (row["templateID"] == null) row["templateName"]?.text else null
+        val newNames = setOfNotNull(name) - names
+        if (sets > BackupFormat.maxFileSets || pulls > BackupFormat.maxFilePulls ||
+            plannedSets > BackupFormat.maxFilePlannedSets ||
+            grips.size + newGrips.size > BackupFormat.maxFileGrips ||
+            names.size + newNames.size > BackupFormat.maxFileNames
+        ) return false
+        this.sets = sets
+        this.pulls = pulls
+        this.plannedSets = plannedSets
+        grips.addAll(newGrips)
+        names.addAll(newNames)
+        return true
     }
 }
 
@@ -279,6 +327,7 @@ private fun blob(text: String): BackupJson? = if (text.isEmpty()) null else Back
 
 /// Checked fields only: the fallbacks are for the compiler.
 private class Fields(private val members: Map<String, BackupJson>) {
+    operator fun get(key: String): BackupJson? = members[key]
     fun string(key: String): String = (members[key] as? BackupJson.Text)?.value ?: ""
     fun optionalDouble(key: String): Double? = (members[key] as? BackupJson.Number)?.value
     fun double(key: String): Double = optionalDouble(key) ?: 0.0
@@ -289,6 +338,19 @@ private class Fields(private val members: Map<String, BackupJson>) {
     fun optionalID(key: String): UUID? = (members[key] as? BackupJson.Text)?.let { UUID.fromString(it.value) }
     fun id(key: String): UUID = optionalID(key) ?: UUID.randomUUID()
     fun blob(key: String): String = members[key]?.text ?: ""
+    fun obj(key: String): Fields = Fields((members[key] as? BackupJson.Object)?.members ?: emptyMap())
+    fun objects(key: String): List<Fields> = (members[key] as? BackupJson.Items)?.elements.orEmpty()
+        .mapNotNull { (it as? BackupJson.Object)?.let { found -> Fields(found.members) } }
+
+    /// The builder finds a set by its id, so one that already came gets a new one.
+    fun sets(key: String): String {
+        if (key !in members) return ""
+        val ids = HashSet<UUID>()
+        return BackupJson.Items(objects(key).map { set ->
+            val given = set.optionalID("id")
+            BackupJson.Object(if (given == null || ids.add(given)) set.members else set.members + ("id" to id(UUID.randomUUID())))
+        }).text
+    }
 
     fun row(kind: BackupRow.Kind): BackupRow = when (kind) {
         BackupRow.Kind.routine -> BackupRoutine(
@@ -306,7 +368,7 @@ private class Fields(private val members: Map<String, BackupJson>) {
             pausesAboveTargetBand = bool("pausesAboveTargetBand"),
             targetLoPercent = optionalDouble("targetLoPercent"),
             targetHiPercent = optionalDouble("targetHiPercent"),
-            setsData = blob("setsData"),
+            setsData = sets("setsData"),
             sessionsPerDay = int("sessionsPerDay"),
             remindersData = blob("remindersData"),
             parkedRemindersData = blob("parkedRemindersData"),

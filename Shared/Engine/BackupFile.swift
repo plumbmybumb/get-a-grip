@@ -26,6 +26,7 @@ struct BackupWriter {
 
     private var check: BackupCheck
     private var ids: [BackupRow.Kind: Set<UUID>] = [:]
+    private var totals = BackupTotals()
     private var bytes: Int
     private let maxBytes: Int
 
@@ -55,7 +56,7 @@ struct BackupWriter {
         else { leftOut += 1; return nil }
         let line = BackupJSON.object(clean).line
         guard line.count - 1 <= BackupFormat.maxLineBytes,
-              bytes + line.count + Self.lastLineRoom <= maxBytes
+              bytes + line.count + Self.lastLineRoom <= maxBytes, totals.add(clean)
         else { leftOut += 1; return nil }
         bytes += line.count
         ids[kind, default: []].insert(row.id)
@@ -99,6 +100,7 @@ final class BackupReader {
     private let now: Date
     private var ids: [BackupRow.Kind: Set<UUID>] = [:]
     private var seen = BackupCounts()
+    private var totals = BackupTotals()
     private var rowLines = 0
     private var isDone = false
 
@@ -139,6 +141,7 @@ final class BackupReader {
             guard let fields = check.object(json, kind.fields) else { skip(); continue }
             let row = BackupRow(kind, fields)
             guard ids[kind, default: []].insert(row.id).inserted else { skip(); continue }
+            guard totals.add(fields) else { throw BackupRefusal.tooManyRows }
             rowLines += 1
             counts[kind] += 1
             skippedFields += check.extraFields
@@ -161,6 +164,39 @@ final class BackupReader {
               counts.values.reduce(0, +) == Double(rowLines), try lines.next() == nil
         else { throw BackupRefusal.incomplete }
         isDone = true
+    }
+}
+
+/// What the rows of a file hold together, counted alike on the way out and on the way in.
+private struct BackupTotals {
+    private var sets = 0
+    private var pulls = 0
+    private var plannedSets = 0
+    /// As written, because `==` calls two spellings of one accent the same name.
+    private var grips: Set<Data> = []
+    private var names: Set<Data> = []
+
+    /// Adds a checked row, or adds nothing and is false when the file would hold too much.
+    mutating func add(_ row: [String: BackupJSON]) -> Bool {
+        let rowSets = row.objects("setsData"), rowPulls = row.objects("resultsData")
+        let sets = sets + rowSets.count, pulls = pulls + rowPulls.count
+        let plannedSets = plannedSets + row.object("planData").objects("sets").count
+        var newGrips = Set((rowSets + rowPulls).compactMap { $0["grip"]?.data })
+        if let edge = row["edgeMM"], let fingers = row["fingersRaw"], let position = row["positionRaw"] {
+            newGrips.insert(BackupJSON.object(["edgeMM": edge, "fingers": fingers, "position": position]).data)
+        }
+        newGrips.subtract(grips)
+        let name = row["templateID"] == nil ? row["templateName"]?.data : nil
+        let newNames = Set([name].compactMap { $0 }).subtracting(names)
+        guard sets <= BackupFormat.maxFileSets, pulls <= BackupFormat.maxFilePulls,
+              plannedSets <= BackupFormat.maxFilePlannedSets,
+              grips.count + newGrips.count <= BackupFormat.maxFileGrips,
+              names.count + newNames.count <= BackupFormat.maxFileNames
+        else { return false }
+        (self.sets, self.pulls, self.plannedSets) = (sets, pulls, plannedSets)
+        grips.formUnion(newGrips)
+        names.formUnion(newNames)
+        return true
     }
 }
 
@@ -272,6 +308,26 @@ private extension [String: BackupJSON] {
     func optionalID(_ key: String) -> UUID? { UUID(uuidString: string(key)) }
     func id(_ key: String) -> UUID { optionalID(key) ?? UUID() }
     func blob(_ key: String) -> Data { self[key]?.data ?? Data() }
+
+    func object(_ key: String) -> [String: BackupJSON] {
+        if case .object(let members)? = self[key] { members } else { [:] }
+    }
+
+    func objects(_ key: String) -> [[String: BackupJSON]] {
+        guard case .list(let elements)? = self[key] else { return [] }
+        return elements.compactMap { if case .object(let members) = $0 { members } else { nil } }
+    }
+
+    /// The builder finds a set by its id, so one that already came gets a new one.
+    func sets(_ key: String) -> Data {
+        guard self[key] != nil else { return Data() }
+        var ids: Set<UUID> = []
+        return BackupJSON.list(objects(key).map { set in
+            var set = set
+            if let id = set.optionalID("id"), !ids.insert(id).inserted { set["id"] = .id(UUID()) }
+            return .object(set)
+        }).data
+    }
 }
 
 private extension BackupRow {
@@ -316,7 +372,7 @@ private extension BackupRoutine {
                   pausesAboveTargetBand: fields.bool("pausesAboveTargetBand"),
                   targetLoPercent: fields.optionalDouble("targetLoPercent"),
                   targetHiPercent: fields.optionalDouble("targetHiPercent"),
-                  setsData: fields.blob("setsData"),
+                  setsData: fields.sets("setsData"),
                   sessionsPerDay: fields.int("sessionsPerDay"),
                   remindersData: fields.blob("remindersData"),
                   parkedRemindersData: fields.blob("parkedRemindersData"),

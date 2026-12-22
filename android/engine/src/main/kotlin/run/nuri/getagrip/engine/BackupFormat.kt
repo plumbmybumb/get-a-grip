@@ -34,6 +34,17 @@ object BackupFormat {
     /// As many as a `protocolKey` can ask for.
     const val maxCriticalForcePulls = 999
 
+    /// The same for a whole file. The routine list works out every set, History keeps every
+    /// pull, an export every planned set, and a grip or an old routine's name is a card.
+    const val maxFileSets = 5_000
+    const val maxFilePulls = 500_000
+    const val maxFilePlannedSets = 500_000
+    const val maxFileGrips = 1_000
+    const val maxFileNames = 200
+
+    /// Less is nothing a gauge measured, and no chart can be drawn to it.
+    const val minKg = 0.01
+
     val firstDate: Instant = Instant.parse("2015-01-01T00:00:00Z")
     const val maxAheadSeconds = 2 * 86_400L
 
@@ -51,7 +62,7 @@ sealed class BackupRefusal : Exception() {
     object newerVersion : BackupRefusal()
     object fileTooLarge : BackupRefusal()
 
-    /// More rows of one kind than the format allows.
+    /// More rows of one kind, or more in all rows together, than the format allows.
     object tooManyRows : BackupRefusal()
 
     /// The last line is missing, does not add up, or is not the last: the file was cut short
@@ -103,7 +114,7 @@ sealed interface BackupRow {
     val kind: Kind
 
     enum class Kind(val rawValue: String, val maxRows: Int) {
-        routine("routine", 500),
+        routine("routine", 200),
         workout("workout", 20_000),
         max("max", 20_000),
         criticalForce("criticalForce", 2_000);
@@ -221,6 +232,9 @@ sealed interface BackupRule {
     data class Whole(val range: IntRange = 0..100_000) : BackupRule
     data class Decimal(val range: ClosedFloatingPointRange<Double> = 0.0..1_000_000.0) : BackupRule
 
+    /// Up to 1,000. Below `minKg` it reads as 0.
+    data object Kg : BackupRule
+
     /// Whole milliseconds, from 2015 to two days ahead.
     data object Time : BackupRule
 
@@ -234,11 +248,14 @@ sealed interface BackupRule {
     data object Name : BackupRule
     data object Note : BackupRule
     data object Trace : BackupRule
-    data class Items(val element: BackupRule, val max: Int) : BackupRule
+
+    /// `isCut` drops what is past `max` instead of refusing the list.
+    data class Items(val element: BackupRule, val max: Int, val isCut: Boolean = false) : BackupRule
     data class Object(val fields: List<BackupField>) : BackupRule
 
     companion object {
-        val kg = Decimal(0.0..1000.0)
+        /// The load a row is about. Without one there is no row.
+        val measuredKg = Decimal(BackupFormat.minKg..1000.0)
     }
 }
 
@@ -287,6 +304,7 @@ class BackupCheck(now: Instant) {
     private fun cleaned(value: BackupJson, rule: BackupRule): BackupJson? = when (value) {
         is BackupJson.Flag -> value.takeIf { rule == BackupRule.Flag }
         is BackupJson.Number -> value.takeIf { isAccepted(it.value, rule) }
+            ?.let { if (rule == BackupRule.Kg && it.value < BackupFormat.minKg) BackupJson.Number(0.0) else it }
         is BackupJson.Text -> cleaned(value.value, rule)?.let { BackupJson.Text(it) }
         is BackupJson.Items -> (rule as? BackupRule.Items)?.let { cleaned(value.elements, it) }
         is BackupJson.Object -> (rule as? BackupRule.Object)
@@ -296,6 +314,7 @@ class BackupCheck(now: Instant) {
     private fun isAccepted(number: Double, rule: BackupRule): Boolean = when (rule) {
         is BackupRule.Whole -> isWhole(number) && number >= rule.range.first && number <= rule.range.last
         is BackupRule.Decimal -> number in rule.range
+        BackupRule.Kg -> number in 0.0..1000.0
         BackupRule.Time -> isWhole(number) && number in times
         BackupRule.Day -> isWhole(number) && number in days
         else -> false
@@ -316,9 +335,9 @@ class BackupCheck(now: Instant) {
     }
 
     private fun cleaned(elements: List<BackupJson>, rule: BackupRule.Items): BackupJson? {
-        if (elements.size > rule.max) return null
-        val kept = ArrayList<BackupJson>(elements.size)
-        for (given in elements) kept.add(cleaned(given, rule.element) ?: return null)
+        if (elements.size > rule.max && !rule.isCut) return null
+        val kept = ArrayList<BackupJson>(minOf(elements.size, rule.max))
+        for (given in elements.take(rule.max)) kept.add(cleaned(given, rule.element) ?: return null)
         return BackupJson.Items(kept)
     }
 
@@ -381,7 +400,7 @@ object BackupFields {
     val set = listOf(
         optional("id", BackupRule.Id), optional("grip", BackupRule.Object(grip)), optional("repsPerSide", whole),
         optional("holdSeconds", whole), optional("restSeconds", whole),
-        optional("targetLoKg", BackupRule.kg), optional("targetHiKg", BackupRule.kg),
+        optional("targetLoKg", BackupRule.Kg), optional("targetHiKg", BackupRule.Kg),
         optional("targetLoPercent", decimal), optional("targetHiPercent", decimal),
         optional("targetMaxSeconds", whole), optional("targetBasis", BackupRule.Word),
     )
@@ -393,7 +412,7 @@ object BackupFields {
         optional("handMode", BackupRule.Word), optional("startingHand", BackupRule.Word),
         optional("holdSeconds", whole), optional("restSeconds", whole),
         optional("setBreakSeconds", whole), optional("leadInSeconds", whole),
-        optional("thresholdKg", BackupRule.kg), optional("waitForReleaseBeforeRest", BackupRule.Flag),
+        optional("thresholdKg", BackupRule.Kg), optional("waitForReleaseBeforeRest", BackupRule.Flag),
         optional("pausesOutsideTargetBand", BackupRule.Flag), optional("pausesAboveTargetBand", BackupRule.Flag),
         optional("targetLoPercent", decimal), optional("targetHiPercent", decimal),
         optional("targetMaxSeconds", whole), optional("targetBasis", BackupRule.Word),
@@ -402,24 +421,26 @@ object BackupFields {
     val pull = listOf(
         optional("setIndex", whole), optional("repIndex", whole), optional("side", BackupRule.Word),
         optional("grip", BackupRule.Object(grip)), optional("targetSeconds", whole),
-        optional("heldSeconds", decimal), optional("peakKg", BackupRule.kg), optional("avgKg", BackupRule.kg),
-        optional("targetLoKg", BackupRule.kg), optional("targetHiKg", BackupRule.kg),
+        optional("heldSeconds", decimal), optional("peakKg", BackupRule.Kg), optional("avgKg", BackupRule.Kg),
+        optional("targetLoKg", BackupRule.Kg), optional("targetHiKg", BackupRule.Kg),
         optional("outcome", BackupRule.Word),
         optional("startedElapsedSeconds", decimal), optional("endedElapsedSeconds", decimal),
     )
 
     val criticalForcePull = listOf(
-        BackupField("index", whole), optional("meanKg", BackupRule.kg), BackupField("peakKg", BackupRule.kg),
-        optional("endKg", BackupRule.kg), BackupField("impulseKgS", decimal),
+        BackupField("index", whole), optional("meanKg", BackupRule.Kg), BackupField("peakKg", BackupRule.Kg),
+        optional("endKg", BackupRule.Kg), BackupField("impulseKgS", decimal),
         BackupField("coverage", BackupRule.Decimal(0.0..1.0)), optional("restLoadSeconds", decimal),
     )
 
-    private val reminders = BackupRule.Items(BackupRule.Whole(ReminderTime.range), max = 1440)
+    private val reminders = BackupRule.Items(
+        BackupRule.Whole(ReminderTime.range), max = RoutineDraft.sessionsRange.last, isCut = true,
+    )
 
     val header = listOf(
         BackupField("type", BackupRule.Word), BackupField("version", whole),
         BackupField("exportedAt", BackupRule.Time),
-        optional("profileName", BackupRule.Name), optional("bodyMassKg", BackupRule.kg),
+        optional("profileName", BackupRule.Name), optional("bodyMassKg", BackupRule.Kg),
     )
 
     private val gripColumns = listOf(
@@ -457,25 +478,27 @@ object BackupFields {
         optional("resultsData", BackupRule.Items(BackupRule.Object(pull), max = BackupFormat.maxPulls)),
         BackupField("sessionsPerDayTarget", BackupRule.Whole(RoutineDraft.sessionsRange)),
         BackupField("totalHeldSeconds", decimal),
-        BackupField("peakKg", BackupRule.kg), BackupField("avgKg", BackupRule.kg),
+        BackupField("peakKg", BackupRule.Kg), BackupField("avgKg", BackupRule.Kg),
         BackupField("completedReps", whole), BackupField("plannedReps", whole),
         optional("rpe", whole), optional("fingerStrainRaw", whole), optional("durationMinutes", whole),
         BackupField("notes", BackupRule.Note), BackupField("kindRaw", BackupRule.Word),
     )
 
     private val max = gripColumns + listOf(
-        BackupField("type", BackupRule.Word), BackupField("id", BackupRule.Id), BackupField("kg", BackupRule.kg),
+        BackupField("type", BackupRule.Word), BackupField("id", BackupRule.Id), BackupField("kg", BackupRule.measuredKg),
         BackupField("recordedAt", BackupRule.Time), BackupField("sourceRaw", BackupRule.Word),
-        BackupField("note", BackupRule.Note), BackupField("durationSeconds", whole),
+        BackupField("note", BackupRule.Note),
+        // Each length has a line of its own on the grip's card.
+        BackupField("durationSeconds", BackupRule.Whole(0..SetPlan.holdRange.last)),
     )
 
     private val criticalForce = gripColumns + listOf(
         BackupField("type", BackupRule.Word), BackupField("id", BackupRule.Id),
         BackupField("recordedAt", BackupRule.Time), BackupField("protocolKey", BackupRule.ProtocolKey),
-        BackupField("criticalForceKg", BackupRule.kg), BackupField("wPrimeKgS", decimal),
-        BackupField("peakKg", BackupRule.kg), optional("endForceKg", BackupRule.kg),
+        BackupField("criticalForceKg", BackupRule.measuredKg), BackupField("wPrimeKgS", decimal),
+        BackupField("peakKg", BackupRule.Kg), optional("endForceKg", BackupRule.Kg),
         BackupField("repsRun", whole), BackupField("restsKept", whole), BackupField("restsTotal", whole),
-        optional("bodyMassKg", BackupRule.kg), optional("maxAtTestKg", BackupRule.kg),
+        optional("bodyMassKg", BackupRule.Kg), optional("maxAtTestKg", BackupRule.Kg),
         optional("repsData", BackupRule.Items(BackupRule.Object(criticalForcePull), max = BackupFormat.maxCriticalForcePulls)),
         optional("traceData", BackupRule.Trace),
         BackupField("note", BackupRule.Note),
