@@ -1,0 +1,66 @@
+{
+  "type": "GripSpec",
+  "description": "An exercise somebody named is a position behind a tilde, with a 20 mm edge and no fingers whatever arrived. Same shape as GripSpec.json: decode `input` leniently, re-encode, expect `canonical`; `key` pins GripSpec.key of the decoded value.",
+  "cases": [
+    {
+      "name": "an exercise as this build writes it",
+      "input": "{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Wrist flexion\"}",
+      "canonical": "{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Wrist flexion\"}",
+      "key": "20||~Wrist flexion"
+    },
+    {
+      "name": "an older build read no fingers as four and wrote them back",
+      "input": "{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"~Wrist flexion\"}",
+      "canonical": "{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Wrist flexion\"}",
+      "key": "20||~Wrist flexion"
+    },
+    {
+      "name": "an older build where somebody then moved the edge and the fingers",
+      "input": "{\"edgeMM\":35,\"fingers\":\"IMT\",\"position\":\"~Wrist flexion\"}",
+      "canonical": "{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Wrist flexion\"}",
+      "key": "20||~Wrist flexion"
+    },
+    {
+      "name": "only the position survived",
+      "input": "{\"position\":\"~Wrist flexion\"}",
+      "canonical": "{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Wrist flexion\"}",
+      "key": "20||~Wrist flexion"
+    },
+    {
+      "name": "a slash in the name",
+      "input": "{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Front/back\"}",
+      "canonical": "{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Front\\/back\"}",
+      "key": "20||~Front/back"
+    },
+    {
+      "name": "a name is read as it was written, never cleaned again",
+      "input": "{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Fle\\u0301chisseurs  \"}",
+      "canonical": "{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Fle\u0301chisseurs  \"}",
+      "key": "20||~Fle\u0301chisseurs  "
+    },
+    {
+      "name": "a name whose tilde sits under a mark",
+      "input": "{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"~\\u0301abc\"}",
+      "canonical": "{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~\u0301abc\"}",
+      "key": "20||~\u0301abc"
+    },
+    {
+      "name": "a tilde with no name",
+      "input": "{\"edgeMM\":15,\"fingers\":\"IM\",\"position\":\"~\"}",
+      "canonical": "{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~\"}",
+      "key": "20||~"
+    },
+    {
+      "name": "a tilde further in is no exercise",
+      "input": "{\"edgeMM\":15,\"fingers\":\"IM\",\"position\":\"half~crimp\"}",
+      "canonical": "{\"edgeMM\":15,\"fingers\":\"IM\",\"position\":\"half~crimp\"}",
+      "key": "15|IM|half~crimp"
+    },
+    {
+      "name": "an ordinary grip keeps four fingers when none arrived",
+      "input": "{\"edgeMM\":15,\"fingers\":\"\",\"position\":\"halfCrimp\"}",
+      "canonical": "{\"edgeMM\":15,\"fingers\":\"IMRL\",\"position\":\"halfCrimp\"}",
+      "key": "15|IMRL|halfCrimp"
+    }
+  ]
+}

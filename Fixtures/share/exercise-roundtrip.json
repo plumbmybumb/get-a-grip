@@ -1,0 +1,18 @@
+[
+  {
+    "draft" : {
+      "isOnDemand" : false,
+      "plan" : "{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":0,\"name\":\"Forearms\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000001\",\"repsPerSide\":6},{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Wrist flexion\"},\"id\":\"00000000-0000-0000-0000-000000000002\",\"repsPerSide\":5,\"targetHiPercent\":0.5,\"targetLoPercent\":0.4},{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Front\\\/back\"},\"id\":\"00000000-0000-0000-0000-000000000003\",\"repsPerSide\":2}],\"startingHand\":\"left\",\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true}",
+      "sessionsPerDay" : 1
+    },
+    "name" : "exercise"
+  },
+  {
+    "draft" : {
+      "isOnDemand" : false,
+      "plan" : "{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":0,\"name\":\"Names\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Fléchisseurs du poignet\"},\"id\":\"00000000-0000-0000-0000-000000000001\",\"repsPerSide\":3},{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~éééééééééééééééééééééééééééééééé\"},\"id\":\"00000000-0000-0000-0000-000000000002\",\"repsPerSide\":3},{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~💪🏽 🇫🇷 👨‍👩‍👧\"},\"id\":\"00000000-0000-0000-0000-000000000003\",\"repsPerSide\":3},{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~כפיפת שורש\"},\"id\":\"00000000-0000-0000-0000-000000000004\",\"repsPerSide\":3},{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~~=SUM(\\\"A1\\\") \\\\ 4\\\/5\"},\"id\":\"00000000-0000-0000-0000-000000000005\",\"repsPerSide\":3}],\"startingHand\":\"left\",\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true}",
+      "sessionsPerDay" : 2
+    },
+    "name" : "exerciseNames"
+  }
+]

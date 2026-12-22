@@ -369,6 +369,7 @@ object RunnerScenarios {
         breakTheLeadInSwallows(),
         restAfterBothHands(),
         restAfterBothHandsRightFirstWithSkips(),
+        customExercise(),
     )
 
     /// A rep held cleanly to its target, banked and closed.
@@ -852,6 +853,33 @@ object RunnerScenarios {
         letGo()
         wait(1.2)
         hold(10.0, 3.5)
+    }
+
+    /// An exercise somebody named runs like any grip: its own max sets its target, and a
+    /// max of the same hand on an ordinary grip never does.
+    private fun customExercise(): RunnerTrace {
+        val wrist = GripSpec(position = GripPosition.exercise("Wrist flexion")!!)
+        return RunnerTrace(
+            "custom-exercise",
+            plan(sets = 2, hold = 2, rest = 1, setBreak = 2, mode = HandMode.alternateEachRep).let { p ->
+                p.copy(
+                    sets = listOf(p.sets[0].copy(grip = wrist), p.sets[1]),
+                    targetLoPercent = 0.4,
+                    targetHiPercent = 0.6,
+                )
+            },
+            maxes = listOf(Triple(wrist.key, Side.both, 20.0), Triple(fourFinger.key, Side.left, 40.0)),
+        ).apply {
+            start()
+            show()
+            repeat(4) {
+                hold(if (it < 2) 10.0 else pulling, 2.4)
+                show()
+                letGo()
+                wait(2.2)
+                show()
+            }
+        }
     }
 
     // MARK: - LET GO, the break and the rest after both hands
