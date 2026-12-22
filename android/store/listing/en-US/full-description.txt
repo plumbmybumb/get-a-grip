@@ -6,16 +6,19 @@ TRAIN WITH LIVE FORCE FEEDBACK
 Connect a compatible Bluetooth force gauge and see your load on a live graph. Hold timing follows your measured effort, with clear cues for pulling, releasing and resting. Set target loads in kilograms, as a percentage of a saved maximum or as a percentage of your critical force. Choose whether rest begins when you let go.
 
 MAKE EVERY SET CLEAR
-Build grips directly into your routine: edge depth, selected fingers and position, including finger curl. Alternate hands, train one side at a time or use both hands. An amber cue marks a new grip before you pull, without covering your numbers.
+Build grips directly into your routine: edge depth, selected fingers and position, including finger curl. Alternate hands, train one side at a time or use both hands, and rest after every pull or after both hands. Train something else? Name your own exercise, such as wrists or biceps, and it gets its own max and targets. An amber cue marks a new grip before you pull, without covering your numbers.
 
 MEASURE YOUR STRENGTH
 Benchmarks keeps each grip's max and critical force together. Measuring a max is simple: pull your hardest, every pull counts, keep the best. The critical force test is 24 all-out pulls in four minutes and finds the load each hand can sustain.
 
 KEEP YOUR DAILY RITUAL
-Create multiple named routines, set a daily session goal and use optional reminders. Open any past workout, follow your load per grip over time (average and your hardest 5 % of time) and your time under tension. Export training records as CSV files when you want to review them elsewhere. Exports are shared only when you choose; nothing is automatically sent to an AI service.
+Create multiple named routines, set a daily session goal and use optional reminders. Open any past workout, follow your load per grip over time (average and your hardest 5 % of time) and your time under tension. See left and right side by side after a session. Export training records as CSV files when you want to review them elsewhere. Exports are shared only when you choose; nothing is automatically sent to an AI service.
 
 SHARE A ROUTINE
 Share a routine by QR code or link, and scan a friend's routine inside the app. Routine sharing works between Get a Grip on Android and iPhone.
+
+TRAIN MORE THAN ONE PERSON
+Add a profile for a friend, a partner or your kids. Everyone has their own routines, history and maxes on the same device. Move a profile to another Android device or to an iPhone with a backup file.
 
 BUILT FOR ANDROID
 An ongoing notification keeps a supported Bluetooth session within reach while the app is in the background. English and French are included. Training data is stored on your device; Android system backup may be available according to your device and backup settings. There is no account to create, no subscription and no advertising.

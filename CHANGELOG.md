@@ -8,6 +8,8 @@ Version numbers are per platform and deliberately not kept in step.
 
 | Version | Date | Status | Record |
 | --- | --- | --- | --- |
+| iOS 1.6.0 (33) | 22 Dec 2026 | Built, not submitted. Rest after both hands, profiles, own exercises, a backup file, left and right side by side, the lead-in inside the set break, reps counted per set, a vibration switch, a What's new sheet after the update | [Record](docs/releases/notes/RELEASE_2026-12-22_1.6.0.md) |
+| Android 1.6.0 (21) | 22 Dec 2026 | Built, not submitted. The same features | [Record](docs/releases/notes/RELEASE_2026-12-22_1.6.0.md) |
 | iOS 1.5.2 (32) | 14 Nov 2026 | Released on the App Store. The hardening pass: a shared routine with an out-of-range target can no longer crash the app at launch; routine codes, AI replies and gauge readings are bounded before they reach history | [Record](docs/releases/notes/RELEASE_2026-11-13_1.5.2.md) |
 | Android 1.5.1 (20) | 13 Nov 2026 | Released on Google Play. The same hardening pass; a routine link is read once and old export copies are purged | [Record](docs/releases/notes/RELEASE_2026-11-13_1.5.2.md) |
 | iOS 1.5.1 (31) | 4 Nov 2026 | Submitted for App Store review (automatic release). iPhone Duo: content uses the side column beside the glass on the front screen | [Record](docs/releases/notes/RELEASE_2026-11-04_1.5.1.md) |
