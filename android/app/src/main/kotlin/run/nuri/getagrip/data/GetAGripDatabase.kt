@@ -186,11 +186,12 @@ abstract class GetAGripDatabase : RoomDatabase() {
     abstract fun criticalForce(): CriticalForceRecordDao
 
     companion object {
-        /// FROZEN — see the type's note.
+        /// FROZEN — see the type's note. Yours; anybody else's is built from it
+        /// (`ProfileID.databaseName`).
         const val NAME = "getagrip"
 
-        fun open(context: Context): GetAGripDatabase =
-            Room.databaseBuilder(context.applicationContext, GetAGripDatabase::class.java, NAME)
+        fun open(context: Context, name: String): GetAGripDatabase =
+            Room.databaseBuilder(context.applicationContext, GetAGripDatabase::class.java, name)
                 .build()
 
         /// Tests and the seeders' scratch worlds.

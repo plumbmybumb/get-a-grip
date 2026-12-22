@@ -16,10 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import run.nuri.getagrip.GetAGripApplication
 import run.nuri.getagrip.runner.FinishedSessionDraft
 import run.nuri.getagrip.runner.UnsavedSessionRecovery
 import run.nuri.getagrip.store.LocalHistoryFeed
@@ -37,9 +35,9 @@ import java.time.format.FormatStyle
 /// `UnsavedSessionRecovery`; this only asks.
 @Composable
 fun UnsavedSessionPrompt() {
-    val app = LocalContext.current.applicationContext as? GetAGripApplication ?: return
+    val drafts = LocalSessionDrafts.current ?: return
     val templates = LocalTemplateStore.current
-    val recovery = remember(app, templates) { UnsavedSessionRecovery(app.finishedSessionDrafts, templates) }
+    val recovery = remember(drafts, templates) { UnsavedSessionRecovery(drafts, templates) }
     UnsavedSessionPrompt(recovery)
 }
 

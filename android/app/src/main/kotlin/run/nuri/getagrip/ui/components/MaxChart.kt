@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -58,7 +59,9 @@ data class MaxPoint(val x: Double, val kg: Double)
 data class MaxSeries(val side: Side, val points: List<MaxPoint>)
 
 /// The max curves for one grip — **all in bleu, because measured kilograms get the
-/// measurement colour everywhere in this app.**
+/// measurement colour everywhere in this app.** A grip with only a shared max: once a hand has
+/// a max of its own, `HandMaxChart` takes over, and what is left to tell apart here is a
+/// critical force measured one hand at a time.
 ///
 /// **Hands differ by DASH, not hue**, so the distinction survives greyscale and every kind
 /// of colour vision: solid for both hands, `[6, 4]` dashed for the left, `[1.5, 3.5]`
@@ -94,27 +97,8 @@ fun MaxChart(
     val tests = criticalForce.filter { it.points.isNotEmpty() }
     if (drawable.isEmpty() && tests.isEmpty()) return
 
-    val unit = WeightUnits.current
-    val fontScale = LocalDensity.current.fontScale
-    val locale = LocalConfiguration.current.locales[0]
     val measurer = rememberTextMeasurer(cacheSize = 16)
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(
-        fontWeight = FontWeight.Normal,
-        letterSpacing = 0.sp,
-        color = palette.inkSecondary,
-        fontFeatureSettings = "tnum",
-    )
-    val dates = remember(locale) {
-        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale)
-    }
-    val axes = ChartAxisStyle(
-        grid = palette.inkTertiary.copy(alpha = 0.2f),
-        label = labelStyle,
-        unit = unit,
-        dates = dates,
-        // Two date labels at accessibility sizes, as iOS asks for: three wide labels collide.
-        dateCount = if (fontScale >= 1.5f) 2 else 3,
-    )
+    val axes = chartAxisStyle()
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Canvas(
@@ -122,7 +106,7 @@ fun MaxChart(
                 .fillMaxWidth()
                 // iOS scales the chart with the body text (`@ScaledMetric`), so the labels keep
                 // their share of it.
-                .height(CHART_HEIGHT * fontScale.coerceIn(1f, 2f))
+                .height(CHART_HEIGHT * chartScale())
                 .clearAndSetSemantics {},
         ) {
             drawMaxChart(drawable, tint, tests, criticalForceTint, axes, measurer)
@@ -177,15 +161,40 @@ private fun LegendItem(title: String, colour: Color, side: Side) {
     }
 }
 
-private val CHART_HEIGHT = 130.dp
+internal val CHART_HEIGHT = 130.dp
 
-private class ChartAxisStyle(
+@Composable
+internal fun chartScale(): Float = LocalDensity.current.fontScale.coerceIn(1f, 2f)
+
+internal class ChartAxisStyle(
     val grid: Color,
     val label: TextStyle,
     val unit: WeightUnit,
     val dates: DateTimeFormatter,
     val dateCount: Int,
 )
+
+/// Both max charts wear the same axes.
+@Composable
+internal fun chartAxisStyle(): ChartAxisStyle {
+    val palette = LocalGripPalette.current
+    val locale = LocalConfiguration.current.locales[0]
+    return ChartAxisStyle(
+        grid = palette.inkTertiary.copy(alpha = 0.2f),
+        label = MaterialTheme.typography.labelSmall.copy(
+            fontWeight = FontWeight.Normal,
+            letterSpacing = 0.sp,
+            color = palette.inkSecondary,
+            fontFeatureSettings = "tnum",
+        ),
+        unit = WeightUnits.current,
+        dates = remember(locale) {
+            DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale)
+        },
+        // Two date labels at accessibility sizes, as iOS asks for: three wide labels collide.
+        dateCount = if (LocalDensity.current.fontScale >= 1.5f) 2 else 3,
+    )
+}
 
 private fun DrawScope.drawMaxChart(
     series: List<MaxSeries>,
@@ -205,10 +214,8 @@ private fun DrawScope.drawMaxChart(
     )
     val top = valueTicks.last()
 
-    val gap = 4.dp.toPx()
-    val grid = 1.dp.toPx() / 2
-    val decimals = if (valueTicks[1] - valueTicks[0] < 1.0) 1 else 0
-    val valueLabels = valueTicks.map { measurer.measure(WeightUnits.formatDisplayed(it, decimals), axes.label) }
+    val gap = AXIS_GAP.toPx()
+    val valueLabels = axes.valueLabels(valueTicks, measurer)
     val unitLabel = measurer.measure(axes.unit.symbol, axes.label)
     val labelHeight = valueLabels.first().size.height.toFloat()
     val labelColumn = maxOf(valueLabels.maxOf { it.size.width }, unitLabel.size.width).toFloat()
@@ -231,28 +238,13 @@ private fun DrawScope.drawMaxChart(
         return plotBottom - fraction.toFloat() * plotHeight
     }
 
-    // The value axis: a grid line at every tick, its number beside it.
-    valueTicks.forEachIndexed { index, value ->
-        val lineY = plotBottom - (value / top).toFloat() * plotHeight
-        drawRect(axes.grid, topLeft = Offset(0f, lineY - grid / 2), size = Size(plotRight, grid))
-        val label = valueLabels[index]
-        drawText(label, topLeft = Offset(plotRight + gap, lineY - label.size.height / 2f))
-    }
+    drawValueAxis(valueLabels, axes.grid, plotRight) { plotBottom - (valueTicks[it] / top).toFloat() * plotHeight }
     drawText(unitLabel, topLeft = Offset(plotRight + gap, 0f))
 
-    // The date axis: calendar-aligned ticks, a grid line and a date under each.
     val zone = ZoneId.systemDefault()
     val dateTicks = MaxChartAxes.dateTicks(minX.toLong(), maxX.toLong(), axes.dateCount, zone)
-    for (tick in dateTicks) {
-        val tickX = x(tick.toDouble())
-        drawRect(axes.grid, topLeft = Offset(tickX - grid / 2, plotTop), size = Size(grid, plotBottom - plotTop))
-        val label = measurer.measure(
-            axes.dates.format(Instant.ofEpochMilli(tick).atZone(zone)),
-            axes.label,
-        )
-        val labelX = (tickX - label.size.width / 2f).coerceIn(0f, maxOf(0f, plotRight - label.size.width))
-        drawText(label, topLeft = Offset(labelX, plotBottom + gap))
-    }
+    drawDateAxis(dateTicks.map { x(it.toDouble()) to axes.dateLabel(it, zone, measurer) }, axes.grid,
+        plotTop, plotBottom, plotRight)
 
     val single = series.size == 1 && criticalForce.isEmpty()
 
@@ -315,11 +307,46 @@ private fun DrawScope.drawMaxChart(
     for (max in series) line(max, tint, square = false)
 }
 
+internal fun ChartAxisStyle.valueLabels(ticks: List<Double>, measurer: TextMeasurer): List<TextLayoutResult> {
+    val decimals = if (ticks[1] - ticks[0] < 1.0) 1 else 0
+    return ticks.map { measurer.measure(WeightUnits.formatDisplayed(it, decimals), label) }
+}
+
+internal fun ChartAxisStyle.dateLabel(tick: Long, zone: ZoneId, measurer: TextMeasurer): TextLayoutResult =
+    measurer.measure(dates.format(Instant.ofEpochMilli(tick).atZone(zone)), label)
+
+/// The value axis: a grid line at every tick, its number beside it.
+internal fun DrawScope.drawValueAxis(labels: List<TextLayoutResult>, grid: Color, plotRight: Float, y: (Int) -> Float) {
+    val hairline = 1.dp.toPx() / 2
+    labels.forEachIndexed { index, label ->
+        val lineY = y(index)
+        drawRect(grid, topLeft = Offset(0f, lineY - hairline / 2), size = Size(plotRight, hairline))
+        drawText(label, topLeft = Offset(plotRight + AXIS_GAP.toPx(), lineY - label.size.height / 2f))
+    }
+}
+
+/// The date axis: calendar-aligned ticks, a grid line and a date under each.
+internal fun DrawScope.drawDateAxis(
+    ticks: List<Pair<Float, TextLayoutResult>>,
+    grid: Color,
+    plotTop: Float,
+    plotBottom: Float,
+    plotRight: Float,
+) {
+    val hairline = 1.dp.toPx() / 2
+    for ((x, label) in ticks) {
+        drawRect(grid, topLeft = Offset(x - hairline / 2, plotTop), size = Size(hairline, plotBottom - plotTop))
+        val labelX = (x - label.size.width / 2f).coerceIn(0f, maxOf(0f, plotRight - label.size.width))
+        drawText(label, topLeft = Offset(labelX, plotBottom + AXIS_GAP.toPx()))
+    }
+}
+
 private val POINT_RADIUS = 2.5.dp
 /// A square of roughly the circle's area, so neither mark reads as the heavier fact.
 private val SQUARE_HALF = 2.2.dp
 /// Keeps the first and last points whole inside the plot.
-private val POINT_CLEARANCE = 4.dp
+internal val POINT_CLEARANCE = 4.dp
+internal val AXIS_GAP = 4.dp
 
 private fun strokeWidth(side: Side) = if (side == Side.both) 2.5.dp else 2.dp
 
@@ -406,6 +433,17 @@ internal object MaxChartAxes {
             value += step
         }
         return ticks
+    }
+
+    /// The round values inside an axis that fits its data, in the finest step of 1, 2 or
+    /// 5 × 10ⁿ that needs no more than `most` of them.
+    fun ticksInside(range: ClosedFloatingPointRange<Double>, most: Int): List<Double> {
+        val magnitude = Math.pow(10.0, kotlin.math.floor(kotlin.math.log10((range.endInclusive - range.start) / most)))
+        return listOf(1.0, 2.0, 5.0, 10.0, 20.0).map { it * magnitude }.map { step ->
+            val first = kotlin.math.ceil(range.start / step - 1e-9).toInt()
+            val last = kotlin.math.floor(range.endInclusive / step + 1e-9).toInt()
+            (first..last).map { it * step }
+        }.first { it.size <= most }
     }
 
     /// Up to `count` calendar-aligned instants (epoch millis) inside `[from, to]`: days,

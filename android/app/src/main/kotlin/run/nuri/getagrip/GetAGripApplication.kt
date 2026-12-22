@@ -19,23 +19,17 @@ import run.nuri.getagrip.debug.Seeds
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.l10n.AppResources
 import run.nuri.getagrip.l10n.STRING_KEYS
-import run.nuri.getagrip.runner.FinishedSessionDraftStore
 import run.nuri.getagrip.runner.LiveUpdateNotification
 import run.nuri.getagrip.runner.SessionForegroundService
 import run.nuri.getagrip.store.AlarmGraceBackstop
-import run.nuri.getagrip.store.AlarmScheduler
 import run.nuri.getagrip.store.AndroidAlarmScheduler
 import run.nuri.getagrip.store.AndroidGaugeClientFactory
 import run.nuri.getagrip.store.DayClock
 import run.nuri.getagrip.store.DayClockReceiver
 import run.nuri.getagrip.store.DeviceStore
+import run.nuri.getagrip.store.Profiles
 import run.nuri.getagrip.store.ReminderAlarms
-import run.nuri.getagrip.store.RoomStoreGateway
-import run.nuri.getagrip.store.HistoryFeed
-import run.nuri.getagrip.store.StoreGateway
-import run.nuri.getagrip.store.asHistorySource
 import run.nuri.getagrip.store.SettingsStore
-import run.nuri.getagrip.store.StorageMode
 import run.nuri.getagrip.store.TemplateStore
 import run.nuri.getagrip.ui.history.ShareCache
 
@@ -57,36 +51,17 @@ class GetAGripApplication : Application() {
 
     val settings: SettingsStore by lazy { SettingsStore(this) }
 
-    val database: GetAGripDatabase by lazy { GetAGripDatabase.open(this) }
-
     val clock: DayClock by lazy { DayClock() }
 
-    /// The one finished-but-unsaved session, if any — see `FinishedSessionDraft`.
-    val finishedSessionDrafts: FinishedSessionDraftStore by lazy {
-        FinishedSessionDraftStore(java.io.File(filesDir, FinishedSessionDraftStore.FILE_NAME))
+    /// Every person's database, store and feed, held for the PROCESS's life.
+    val profiles: Profiles by lazy {
+        Profiles(this, clock, settings, reminders = AndroidAlarmScheduler(this, settings), scope = storeScope)
     }
 
-    private val scheduler: AlarmScheduler by lazy { AndroidAlarmScheduler(this, settings) }
-
-    /// The ONE door to Room. Store writes and feed reads share its serial lane, so a read
-    /// can never overtake a write.
-    private val gateway: StoreGateway by lazy { RoomStoreGateway(database) }
-
-    /// The read side for whole tables (History, Maxes) — the `@Query` twin.
-    val historyFeed: HistoryFeed by lazy { HistoryFeed(gateway.asHistorySource(), storeScope, revision = { templates.writeRevision }) }
-
-    /// The hub, held for the PROCESS's life so a rotation neither rebuilds the world nor
-    /// drops the undo offer.
-    val templates: TemplateStore by lazy {
-        TemplateStore(
-            gateway = gateway,
-            clock = clock,
-            settings = settings,
-            scheduler = scheduler,
-            scope = storeScope,
-            storageMode = StorageMode.localOnly,
-        )
-    }
+    /// **YOURS, whoever is on screen**: what reminders, the boot receiver, the permission
+    /// ask and the launch repair act on. A screen reads `LocalTemplateStore` instead.
+    val templates: TemplateStore get() = profiles.own.templates
+    val database: GetAGripDatabase get() = profiles.own.database
 
     /// **Seed, THEN publish.** Debug seeders run before the first `syncDerived()` so the
     /// first frame (and a headless screenshot) shows the seeded world. `intent` comes from
@@ -100,7 +75,7 @@ class GetAGripApplication : Application() {
         LiveUpdateNotification.ensureChannel(this)
         dayClockReceiver.register(this)
         clock.scheduleRolloverRefresh(storeScope) {
-            storeScope.launch { templates.refreshIfDayChanged() }
+            storeScope.launch { profiles.refreshIfDayChanged() }
         }
         observeProcessLifecycle()
         // Export copies left behind by an earlier run. Off the main thread, and only what
@@ -109,15 +84,16 @@ class GetAGripApplication : Application() {
             ShareCache.purge(ShareCache.directory(this@GetAGripApplication), ShareCache.staleAfterMillis)
         }
         storeScope.launch {
-            Seeds.apply(database, intent)
-            templates.syncDerived()
-            historyFeed.refresh()
+            val own = profiles.own
+            Seeds.apply(own.database, intent)
+            own.templates.syncDerived()
+            own.historyFeed.refresh()
             // AFTER the first derived world: the repair reads every row's day column, and
             // the first frame must not wait on a read that grows each week. Once per device
             // (`repairTrainingDaysOnce`), republishing only if a row moved.
-            if (templates.repairTrainingDaysOnce() > 0) {
-                templates.syncDerived()
-                historyFeed.refresh()
+            if (own.templates.repairTrainingDaysOnce() > 0) {
+                own.templates.syncDerived()
+                own.historyFeed.refresh()
             }
         }
     }
@@ -191,7 +167,7 @@ class GetAGripApplication : Application() {
     /// backgrounded is correct on return.
     private val dayClockReceiver: DayClockReceiver by lazy {
         DayClockReceiver(clock) {
-            storeScope.launch { templates.refreshIfDayChanged() }
+            storeScope.launch { profiles.refreshIfDayChanged() }
         }
     }
 
