@@ -346,4 +346,10 @@ final class TrendCache {
         self.model = model
         built = key
     }
+
+    /// The last session is gone, and the deck with it: the next one starts from nothing.
+    func forget() {
+        model = nil
+        built = nil
+    }
 }

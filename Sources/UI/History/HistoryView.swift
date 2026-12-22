@@ -102,7 +102,11 @@ struct HistoryView: View {
     }
     @State private var derived = DerivedCache()
     /// Here rather than in `TrendDeck`, whose view is made again by a fold or a rotation.
-    @State private var trend = TrendCache()
+    @State private var trend: TrendCache
+
+    init(trend: TrendCache = TrendCache()) {
+        _trend = State(initialValue: trend)
+    }
 
     var body: some View {
         NavigationStack {
@@ -175,6 +179,7 @@ struct HistoryView: View {
                 emptyCard.houseListRow(top: 12, bottom: 10)
             }
             .historyList()
+            .onAppear { trend.forget() }
             // ALWAYS via `.background {}`, never a ZStack sibling: as a sibling it disturbs
             // the safe-area layout and the title creeps under the status bar.
             .background { AppBackground() }

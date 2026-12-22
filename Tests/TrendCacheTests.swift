@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // Original contributions Copyright 2026 Nuri Bruner.
 
+import SwiftData
+import SwiftUI
 import XCTest
 @testable import Doigt
 
@@ -69,5 +71,32 @@ final class TrendCacheTests: XCTestCase {
         XCTAssertEqual(loads(cache), [12])
         await cache.refresh(key(2), logs: [new, old])
         XCTAssertEqual(loads(cache), [12, 14])
+    }
+
+    /// The deck goes with the last session. What it drew must go too, or the next session
+    /// opens on the trend of the deleted ones.
+    func testTheTrendOfDeletedSessionsIsNotKeptForTheNextOne() async throws {
+        let container = try ModelContainer(for: TestFixtures.schema, configurations: [
+            ModelConfiguration(schema: TestFixtures.schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)])
+        let only = session(kg: 12, daysAgo: 0)
+        container.mainContext.insert(SessionTemplate(draft: RoutineDraft(templateID: routine), sortIndex: 0))
+        container.mainContext.insert(only)
+        try container.mainContext.save()
+        let settings = resetSettings(SettingsStore()), clock = DayClock(), cache = TrendCache()
+        let store = TemplateStore(context: container.mainContext, clock: clock, settings: settings)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: HistoryView(trend: cache)
+            .environment(store).environment(clock).environment(settings).modelContainer(container))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        try await waitUntil(timeout: .seconds(20)) { self.loads(cache) == [12] }
+        XCTAssertTrue(store.deleteSession(only))
+        try await waitUntil(timeout: .seconds(20)) { cache.model == nil }
+
+        // Undo is the same sessions again, under a key that may not have changed.
+        await cache.refresh(key(1), logs: [session(kg: 12, daysAgo: 0)])
+        XCTAssertEqual(loads(cache), [12])
     }
 }
