@@ -122,7 +122,9 @@ struct AppBackground: View {
 /// a missing image just omits one layer.
 private enum SlateTexture {
     static let images: (mottle: CGImage?, grain: CGImage?) = {
-        let context = CIContext()
+        // Drawn by the CPU. A push from iCloud launches the app in the background, where the
+        // graphics chip refuses work, and what is missing here stays missing for the whole run.
+        let context = CIContext(options: [.useSoftwareRenderer: true])
         return (mottle(context), grain(context))
     }()
 
