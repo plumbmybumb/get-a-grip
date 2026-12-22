@@ -57,6 +57,7 @@ import java.io.RandomAccessFile
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -471,6 +472,79 @@ class BackupTransferTests {
         until { backup.step is BackupImport.Step.Done }
         until { own.templates.climbToday != null }
         assertEquals(sample.size + 1, assertNotNull(own.gateway.everything()).forBackup().size)
+    }
+
+    // MARK: - Any file into any history
+
+    private fun BackupRow.shown(): String = if (this is BackupCriticalForce) "$id $criticalForceKg" else toString()
+
+    /// Both sides at random, some of it on both, in any order and cut short at any row: always
+    /// the rules, or nothing.
+    @Test fun anyFileIntoAnyHistoryKeepsTheRules() = runBlocking<Unit> {
+        val random = Random(20261222)
+        val maxRow = sample.filterIsInstance<BackupMax>().first()
+        val test = sample.filterIsInstance<BackupCriticalForce>().first()
+        val everybody = listOf(profiles.own, somebody())
+        repeat(24) { round ->
+            val world = everybody[round % 2]
+            val database = world.database.openHelper.writableDatabase
+            listOf("SessionTemplate", "WorkoutLog", "MaxRecord", "CriticalForceRecord").forEach { database.execSQL("DELETE FROM $it") }
+            fun rows(marked: String, isFile: Boolean): List<BackupRow> = (0L until 9L).flatMap { n ->
+                fun id(kind: Long) = UUID(kind, n * 0x7777777777777777L)
+                listOf(
+                    routine.copy(id = id(1), name = "$marked $n", sortIndex = random.nextInt(4),
+                        createdAt = routine.createdAt.plusMillis(random.nextLong(2)),
+                        updatedAt = routine.updatedAt.plusMillis(random.nextLong(3)),
+                        remindersEnabled = if (isFile || !world.id.isOwn) isFile else random.nextBoolean()),
+                    workout.copy(id = id(2), notes = marked), maxRow.copy(id = id(3), note = marked),
+                    test.copy(id = id(4), criticalForceKg = if (isFile) 1.0 else 2.0),
+                )
+            }.filter { random.nextInt(3) > 0 }
+            val ours = rows("ours", isFile = false)
+            val theirs = rows("theirs", isFile = true).shuffled(random)
+            fill(world, ours)
+
+            val here = ours.associateBy { it.id }
+            val taken = theirs.filter { row ->
+                val local = here[row.id]
+                local == null || (row is BackupRoutine && row.updatedAt > (local as BackupRoutine).updatedAt)
+            }
+            val last = ours.filterIsInstance<BackupRoutine>().maxOfOrNull { it.sortIndex } ?: -1
+            val newRoutines = taken.filterIsInstance<BackupRoutine>().filter { it.id !in here }
+                .sortedWith(compareBy({ it.sortIndex }, { it.createdAt }, { it.id.toString() }))
+            val expected = here + taken.associate { row ->
+                val local = here[row.id]
+                row.id to when {
+                    row !is BackupRoutine -> row
+                    local is BackupRoutine -> row.copy(sortIndex = local.sortIndex, remindersEnabled = local.remindersEnabled)
+                    else -> row.copy(sortIndex = last + 1 + newRoutines.indexOf(row), remindersEnabled = false)
+                }
+            }
+            suspend fun stored() = assertNotNull(world.gateway.everything()).forBackup().map { it.shown() }.toSet()
+            val before = stored()
+
+            // First with a database that gives up at one of the rows it is asked to take.
+            val stop = taken.filterNot { it is BackupRoutine }.randomOrNull(random)
+            if (stop != null) {
+                listOf("WorkoutLog", "MaxRecord", "CriticalForceRecord").forEach { table ->
+                    database.execSQL("CREATE TRIGGER stop$table BEFORE INSERT ON $table WHEN NEW.id = '${stop.id.toString().uppercase()}' " +
+                        "BEGIN SELECT RAISE(ABORT, 'full'); END")
+                }
+                val failed = read(Uri.fromFile(file(theirs)), world)
+                failed.confirm()
+                until { failed.step != BackupImport.Step.Writing }
+                assertEquals(BackupProblem.couldNotSave, failed.problem, "round $round")
+                assertEquals(before, stored(), "round $round")
+                failed.close()
+                listOf("WorkoutLog", "MaxRecord", "CriticalForceRecord").forEach { database.execSQL("DROP TRIGGER stop$it") }
+            }
+
+            val outcome = bring(file(theirs), world)
+            assertEquals(expected.values.map { it.shown() }.toSet(), stored(), "round $round")
+            assertEquals(taken.size to theirs.size - taken.size, outcome.added.total to outcome.alreadyHere, "round $round")
+            assertEquals(BackupTransfer.Outcome(BackupCounts(), theirs.size), bring(file(theirs), world), "round $round")
+            assertEquals(expected.values.map { it.shown() }.toSet(), stored(), "round $round, twice")
+        }
     }
 
     // MARK: - A long history
