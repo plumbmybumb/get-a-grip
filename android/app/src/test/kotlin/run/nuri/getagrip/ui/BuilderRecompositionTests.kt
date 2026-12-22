@@ -134,9 +134,9 @@ class BuilderRecompositionTests {
         showSixSetRoutine()
         val counted = measure {
             compose.onNode(hasContentDescription("Rest between pulls") and hasStateDescription("20 seconds"))
-                .performCustomAccessibilityActionWithLabel("Rest after both hands")
+                .performCustomAccessibilityActionWithLabel("Rest per hand")
         }
-        compose.onNodeWithContentDescription("Rest after both hands").assertExists()
+        compose.onNodeWithContentDescription("Rest per hand").assertExists()
         assertEquals(1, counted["TimingStepper"], "one row's name changed, so one redraws: $counted")
         assertEquals(0, counted["NameSection"], counted.toString())
         assertEquals(0, counted["RoutineTargetRow"], counted.toString())

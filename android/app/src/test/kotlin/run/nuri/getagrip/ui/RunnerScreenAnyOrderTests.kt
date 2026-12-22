@@ -12,6 +12,7 @@ import run.nuri.getagrip.engine.GripPosition
 import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.HandMode
 import run.nuri.getagrip.engine.ProgressorEvent
+import run.nuri.getagrip.engine.PlanMath
 import run.nuri.getagrip.engine.RepOutcome
 import run.nuri.getagrip.engine.RunnerEvent
 import run.nuri.getagrip.engine.RunnerPhase
@@ -32,7 +33,6 @@ import run.nuri.getagrip.ui.runner.nextHandText
 import run.nuri.getagrip.ui.runner.promptText
 import run.nuri.getagrip.ui.runner.timeBarMode
 import run.nuri.getagrip.ui.theme.LightPalette
-import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -76,7 +76,7 @@ class RunnerScreenAnyOrderTests {
         waitForReleaseBeforeRest = nextBoolean(),
     )
 
-    /// Every word said while resting after both hands: proof that the walks go everywhere.
+    /// Every word said while resting per hand: proof that the walks go everywhere.
     private val said = mutableSetOf<String>()
 
     @Test fun theScreenAndTheCardFollowTheEngineInAnyOrderOfEvents() {
@@ -148,8 +148,9 @@ class RunnerScreenAnyOrderTests {
                 is RunnerPhase.Idle -> runner.slots.first()
                 else -> runner.slots[running.slotIndex!!]
             }
-            val switching = running is RunnerPhase.Resting && rounds && running.slot % 2 == 0 &&
-                runner.slots[running.slot].repIndex % 2 == 0 && runner.results[running.slot].outcome != RepOutcome.skipped
+            val switching = running is RunnerPhase.Resting && rounds && session.timerOnly && runner.slots[running.slot].let {
+                !it.isLastOfSet && runner.countdownTotalSeconds!! <= minOf(5, PlanMath.rest(runner.plan.sets[it.setIndex], runner.plan))
+            }
             val setBreak = running is RunnerPhase.Resting && slot.setIndex != runner.slots[running.slot].setIndex
 
             // One countdown, one identity: it only runs down. A new one starts full.
@@ -226,9 +227,12 @@ class RunnerScreenAnyOrderTests {
                 assertTrue(fill in 0f..1f, at)
                 if (runner.handOnEdge == side) assertEquals(1f, fill, at)
                 if (!skipped && before < 1f) assertTrue(fill >= before - 1e-6f, "$at: $side fell from $before to $fill")
-                // The hand asked to pull is ready, unless a skip cut its rest short.
-                if (running is RunnerPhase.Armed && slot.side == side && runner.results.none { it.outcome == RepOutcome.skipped }) {
-                    assertTrue(abs(fill - 1f) < 0.02f, "$at: $side asked to pull at $fill")
+                // The hand asked to pull has half a second of its own rest left at most. Skip set,
+                // before a set's first pull, owes none.
+                val skippedInto = slot.isFirstOfSet && runner.results.lastOrNull()?.outcome == RepOutcome.skipped
+                if (running is RunnerPhase.Armed && slot.side == side && !skippedInto) {
+                    val left = (1 - fill) * runner.plan.restSeconds
+                    assertTrue(left < 0.51f, "$at: $side asked to pull with $left s of rest to go")
                 }
             }
             fills = session.leftRecovery to session.rightRecovery

@@ -133,7 +133,7 @@ final class RunnerSession {
     /// The rest's countdown and the timer-only ring. Keep this 10 Hz fraction off the
     /// screen snapshot too.
     private(set) var phaseRemainingFraction: Double?
-    /// How recovered each hand is, 0…1, in a routine that rests after both hands. Kept off
+    /// How recovered each hand is, 0…1, in a routine that rests per hand. Kept off
     /// the snapshot like `repProgress`: only `TwoHandsView`'s hands observe them.
     private(set) var leftRecovery: Double = 1
     private(set) var rightRecovery: Double = 1
@@ -887,8 +887,8 @@ struct RunnerSnapshot: Equatable {
 
     /// The short gap between the two hands of one rep, also while paused.
     var isHandSwitch = false
-    /// The grip each hand holds or takes next. Both nil unless the routine rests after both
-    /// hands, which is what turns the two-hands screen on — see `showsTwoHands`.
+    /// The grip each hand holds or takes next. Both nil unless the routine rests per
+    /// hand, which is what turns the two-hands screen on — see `showsTwoHands`.
     var leftGrip: GripSpec?
     var rightGrip: GripSpec?
     /// The hand that has not let go yet. Not `side` after a skip at LET GO, which has already

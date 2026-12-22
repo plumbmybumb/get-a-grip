@@ -190,14 +190,13 @@ object PlanMath {
 
     // MARK: - Rests
 
-    /// The switch between the two hands of one rep under `alternateRounds` when there is no gauge:
-    /// the next pull starts by itself, so the hands need a moment, never longer than the rest.
-    /// With a gauge there is no switch. The other hand's clock waits for its load, so it may
-    /// pull as soon as the first one has let go.
+    /// The least time between two pulls under `alternateRounds` when there is no gauge: the
+    /// next pull starts by itself, so the hands need a moment to swap, never longer than the
+    /// rest. With a gauge a rested hand may pull as soon as the other has let go.
     const val handSwitchSeconds = 5
 
-    /// The rest after one pull, exactly as the routine states it. `rep` and `set` count the
-    /// sets that run (`SessionPlan.executable`), like `RepSlot` and `RepSummary`.
+    /// The rest after one pull as the routine plans it. `rep` and `set` count the sets that
+    /// run (`SessionPlan.executable`), like `RepSlot` and `RepSummary`.
     ///
     /// The last pull of a set is followed by the WHOLE set break, and the last pull of the
     /// session by nothing. `RepSlot.restAfter` is what is left of a break once the next
@@ -208,15 +207,25 @@ object PlanMath {
         val reps = repCount(setPlan, live.handMode)
         if (rep !in 0 until reps) return 0
         if (rep != reps - 1) return restWithin(setPlan, afterRep = rep, plan = live, timerOnly = timerOnly)
-        return if (set == live.sets.size - 1) 0 else live.setBreakSeconds
+        return if (set == live.sets.size - 1) 0 else wholeBreak(setPlan, live, timerOnly)
     }
 
-    /// The rest between two pulls of one set. Under `alternateRounds` a rep is one pull on
-    /// each hand and its rest comes after the second, so the first is followed by the switch.
+    /// The rest between two pulls of one set. Under `alternateRounds` the typed rest belongs
+    /// to a HAND and runs through the other hand's pull. The second hand comes in rested, so
+    /// it follows at once; the first is then owed what its rest has left. A plan can only
+    /// assume every pull takes exactly its hold: the runner goes by when each hand let go.
     private fun restWithin(set: SetPlan, afterRep: Int, plan: SessionPlan, timerOnly: Boolean): Int {
         val full = rest(set, plan)
-        if (plan.handMode != HandMode.alternateRounds || afterRep % 2 != 0) return full
-        return if (timerOnly) minOf(handSwitchSeconds, full) else 0
+        if (plan.handMode != HandMode.alternateRounds) return full
+        val swap = if (timerOnly) minOf(handSwitchSeconds, full) else 0
+        return if (afterRep % 2 == 0) swap else maxOf(swap, full - swap - hold(set, plan))
+    }
+
+    /// The time between two sets, the next set's lead-in included. Under `alternateRounds`
+    /// never less than the hand that starts the next set still has to rest.
+    private fun wholeBreak(after: SetPlan, plan: SessionPlan, timerOnly: Boolean): Int {
+        if (plan.handMode != HandMode.alternateRounds) return plan.setBreakSeconds
+        return maxOf(plan.setBreakSeconds, restWithin(after, afterRep = 1, plan = plan, timerOnly = timerOnly))
     }
 
     // MARK: - The sequence
@@ -270,7 +279,28 @@ object PlanMath {
                 )
             }
         }
+        if (live.handMode == HandMode.alternateRounds) planHandRests(slots, live, timerOnly)
         return slots
+    }
+
+    /// Each hand's rest walked through the whole session, across the set breaks too, by the rule
+    /// the runner goes by: a hand is owed what its own rest has left.
+    private fun planHandRests(slots: MutableList<RepSlot>, plan: SessionPlan, timerOnly: Boolean) {
+        var now = 0
+        var leftRested = 0
+        var rightRested = 0
+        for (index in 0 until slots.size - 1) {
+            val slot = slots[index]
+            val next = slots[index + 1]
+            val full = rest(plan.sets[slot.setIndex], plan)
+            now += slot.leadInBefore + slot.holdSeconds
+            if (slot.side == Side.left) leftRested = now + full else rightRested = now + full
+            var gap = maxOf((if (next.side == Side.left) leftRested else rightRested) - now,
+                if (timerOnly) minOf(handSwitchSeconds, full) else 0)
+            if (slot.isLastOfSet) gap = maxOf(gap, plan.setBreakSeconds) - next.leadInBefore
+            slots[index] = slot.copy(restAfter = maxOf(0, gap))
+            now += slots[index].restAfter
+        }
     }
 
     // MARK: - Totals
@@ -294,6 +324,10 @@ object PlanMath {
     /// pull just to show a builder total. Zero-pull sets contribute no lead-in or break.
     fun totalSeconds(plan: SessionPlan, timerOnly: Boolean = false): Int {
         val live = plan.executable
+        // A hand's rest runs on from one set into the next, so only the whole walk knows it.
+        if (live.handMode == HandMode.alternateRounds) {
+            return sequence(live, timerOnly = timerOnly).sumOf { it.totalSeconds }
+        }
         return live.sets.sumOf { setSeconds(it, live, timerOnly) } + maxOf(0, live.sets.size - 1) * breakRest(live)
     }
 

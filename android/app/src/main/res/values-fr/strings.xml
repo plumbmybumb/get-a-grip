@@ -56,6 +56,7 @@
     <string name="s_of_each_hand_s_max">%1$s du max de chaque main · %2$s %3$s</string>
     <string name="s_of_each_hand_s_max_kg">%1$s du max de chaque main · %2$s kg</string>
     <string name="s_rest_1bd51a">%s de repos</string>
+    <string name="s_rest_per_hand_2fef6d">%s de repos par main</string>
     <string name="s_t">%s t</string>
     <string name="s_under_tension_cf82bb">%s sous tension</string>
     <string name="s_under_tension_per_side">%s sous tension par côté</string>
@@ -292,7 +293,7 @@
     <string name="s_already_the_last_set">Déjà la dernière série</string>
     <string name="s_alternate">Alterner</string>
     <string name="s_alternate_each_pull">Alterner à chaque tirage</string>
-    <string name="s_alternate_rest_after_both_hands">Alterner, repos après les deux mains</string>
+    <string name="s_alternate_rest_per_hand">Alterner, repos par main</string>
     <string name="s_apply">Appliquer</string>
     <string name="s_at_the_climbing_gym_d41f29">À la salle d\'escalade</string>
     <string name="s_average">Moyenne</string>
@@ -478,6 +479,8 @@
     <string name="s_every_day">CHAQUE JOUR</string>
     <string name="s_each_bar_is_one_pull_s_average_critical_force_is_the_mea">Chaque barre est la moyenne d\'un tirage. La force critique est la moyenne des tirages %1$d à %2$d.</string>
     <string name="s_each_device_sends_its_own_reminders_a_logged_session_sil">Chaque appareil envoie ses propres rappels. Une séance enregistrée les coupe partout une fois synchronisée.</string>
+    <string name="s_each_hand_gets_its_own_rest">Chaque main a son propre repos.</string>
+    <string name="s_each_hand_rests_on_its_own_timer_edit_a_routine_and_tap">Chaque main a son propre repos. Modifie une routine et touche Repos entre tirages.</string>
     <string name="s_earlier_max_for_recorded">Max antérieur pour %1$s. %2$s %3$s, enregistré %4$s.</string>
     <string name="s_earlier_max_for_kilograms_recorded">Max antérieur pour %1$s. %2$s kilogrammes, enregistré %3$s.</string>
     <string name="s_earlier_records">Historique des max</string>
@@ -659,8 +662,6 @@
     <string name="s_left_hand_next_328ac8">Main gauche ensuite</string>
     <string name="s_left_next">Gauche ensuite</string>
     <string name="s_left_right_left_right">Gauche, droite, gauche, droite — %s</string>
-    <string name="s_left_right_then_rest">Gauche, droite, puis repos.</string>
-    <string name="s_left_right_then_rest_edit_a_routine_and_tap_rest_between">Gauche, droite, puis repos. Modifie une routine et touche Repos entre tirages.</string>
     <string name="s_let_go_f2de3c">Relâche</string>
     <string name="s_let_go_of_the_edge_first">Lâche d’abord la prise.</string>
     <string name="s_let_go_when_you_are_ready_to_finish">Relâche lorsque tu souhaites terminer.</string>
@@ -928,8 +929,8 @@
     <string name="s_reset">Remise à zéro</string>
     <string name="s_resets_peak_average_timer_and_pulls_doesn_t_tare">Remet à zéro le pic, la moyenne, le chrono et les tirages. Ne tare pas.</string>
     <string name="s_rest_b79e5f">Repos</string>
-    <string name="s_rest_after_both_hands">Repos après les deux mains</string>
     <string name="s_rest_between_pulls">Repos entre tirages</string>
+    <string name="s_rest_per_hand_eefb86">Repos par main</string>
     <string name="s_restarts_a_stalled_reading">Relance une mesure bloquée.</string>
     <string name="s_rests_start_when_the_hold_ends_not_when_you_let_go">Le repos démarre à la fin de la tenue, pas quand tu relâches</string>
     <string name="s_resume">Reprendre</string>
@@ -946,7 +947,6 @@
     <string name="s_right_hand_next_861ec2">Main droite ensuite</string>
     <string name="s_right_next">Droite ensuite</string>
     <string name="s_right_left_right_left">Droite, gauche, droite, gauche — %s</string>
-    <string name="s_right_left_then_rest">Droite, gauche, puis repos.</string>
     <string name="s_ring">Annulaire</string>
     <string name="s_ritual_or_whenever">Rituel ou libre</string>
     <string name="s_routine">Routine</string>

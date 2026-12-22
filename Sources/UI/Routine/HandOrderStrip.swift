@@ -52,8 +52,8 @@ struct HandOrderStrip: View {
         }
     }
 
-    /// Pulls drawn close together because no rest comes between them: both hands of one rep
-    /// when the routine rests after both.
+    /// Pulls drawn close together because they run on: both hands of one rep when each hand has
+    /// its own rest.
     static func groupSize(_ mode: HandMode) -> Int { mode == .alternateRounds ? 2 : 1 }
 
     @ViewBuilder
@@ -100,14 +100,10 @@ struct HandOrderStrip: View {
         let perSide = max(0, repsPerSide)
         let startsRight = startingHand == .right
         switch mode {
-        case .alternateEachRep:
+        case .alternateEachRep, .alternateRounds:
             return startsRight
                 ? String(localized: "Right, left, right, left — \(pulls(totalPulls))")
                 : String(localized: "Left, right, left, right — \(pulls(totalPulls))")
-        case .alternateRounds:
-            return startsRight
-                ? String(localized: "Right, left, then rest.")
-                : String(localized: "Left, right, then rest.")
         case .alternateEachSet:
             return startsRight
                 ? String(localized: "All \(perSide) on the right, then all \(perSide) on the left")

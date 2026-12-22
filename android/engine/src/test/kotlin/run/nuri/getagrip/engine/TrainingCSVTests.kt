@@ -181,8 +181,9 @@ class TrainingCSVTests {
         assertEquals("no_recorded_max_at_start", records(pullCSV(input(listOf(left))), "pull")[0]["max_reference"])
     }
 
-    /// The rest as it was typed: the lead-in runs inside the break and takes nothing off it.
-    @Test fun plannedRestIsTheTypedOne() {
+    /// The rest as the routine plans it: the lead-in runs inside the break and takes nothing off
+    /// it, and with a rest per hand the other hand's pull is part of the rest.
+    @Test fun plannedRestIsTheRoutinesOwn() {
         fun planned(mode: HandMode): List<String?> {
             val s = session().copy(plan = SessionPlan(sets = List(2) { SetPlan(repsPerSide = 2) }, handMode = mode,
                 holdSeconds = 10, restSeconds = 20, setBreakSeconds = 60, leadInSeconds = 5),
@@ -190,7 +191,7 @@ class TrainingCSVTests {
             return records(pullCSV(input(listOf(s))), "pull").map { it["planned_rest_s"] }
         }
         assertEquals<List<String?>>(listOf("20", "20", "20", "60", "20", "20", "20", "0"), planned(HandMode.alternateEachRep))
-        assertEquals<List<String?>>(listOf("0", "20", "0", "60", "0", "20", "0", "0"), planned(HandMode.alternateRounds))
+        assertEquals<List<String?>>(listOf("0", "10", "0", "60", "0", "10", "0", "0"), planned(HandMode.alternateRounds))
     }
 
     @Test fun summaryDoesNotMergePrescriptionsThatRoundToTheSameDisplayValue() {

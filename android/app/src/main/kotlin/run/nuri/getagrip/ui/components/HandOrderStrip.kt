@@ -70,8 +70,8 @@ fun HandOrderStrip(
                 // and the count cases above stay separate, because an absent candidate
                 // measuring zero would "fit" and draw nothing at all for an empty set.
                 //
-                // Pulls stand close together when no rest comes between them: both hands of one
-                // rep, when the routine rests after both.
+                // Pulls stand close together when they run on: both hands of one rep, when each
+                // hand has its own rest.
                 val groups = sides.chunked(if (mode == HandMode.alternateRounds) 2 else 1)
                 val gap = if (mode == HandMode.alternateRounds) PAIR_GAP else GAP
                 val needed = sides.sumOf { width(it).value.toDouble() } +
@@ -133,12 +133,9 @@ private fun width(side: Side) = if (side == Side.both) CAPSULE * 2.2f else CAPSU
 private fun sentence(mode: HandMode, startingHand: Side, count: Int, perSide: Int): String {
     val startsRight = startingHand == Side.right
     return when (mode) {
-        HandMode.alternateEachRep ->
+        HandMode.alternateEachRep, HandMode.alternateRounds ->
             if (startsRight) L10n.tr("Right, left, right, left — %s", pulls(count))
             else L10n.tr("Left, right, left, right — %s", pulls(count))
-        HandMode.alternateRounds ->
-            if (startsRight) L10n.tr("Right, left, then rest.")
-            else L10n.tr("Left, right, then rest.")
         HandMode.alternateEachSet ->
             if (startsRight) L10n.tr("All %d on the right, then all %d on the left", perSide, perSide)
             else L10n.tr("All %d on the left, then all %d on the right", perSide, perSide)

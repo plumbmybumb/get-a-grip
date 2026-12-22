@@ -44,7 +44,7 @@ final class RunnerScreenAnyOrderTests: XCTestCase {
         return plan
     }
 
-    /// Every moment met while resting after both hands: proof that the walks go everywhere.
+    /// Every moment met in a routine with a rest per hand: proof that the walks go everywhere.
     private var met: Set<String> = []
 
     func testTheScreenAndTheCardFollowTheEngineInAnyOrderOfEvents() async {
@@ -142,9 +142,10 @@ final class RunnerScreenAnyOrderTests: XCTestCase {
         }
 
         private var isSwitching: Bool {
-            guard rounds, case .resting(let index) = running else { return false }
-            return session.runner.slots[index].repIndex % 2 == 0
-                && session.runner.results[index].outcome != .skipped
+            guard rounds, session.timerOnly, case .resting(let index) = running else { return false }
+            let slot = session.runner.slots[index]
+            let swap = min(5, PlanMath.rest(plan.sets[slot.setIndex], in: plan))
+            return !slot.isLastOfSet && (session.runner.countdownTotalSeconds ?? 0) <= swap
         }
 
         private var rep: (number: Int, count: Int) {

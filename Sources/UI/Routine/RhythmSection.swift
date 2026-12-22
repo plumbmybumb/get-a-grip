@@ -75,7 +75,7 @@ struct RhythmSection: View, Equatable {
         }
     }
 
-    /// Alternating hands can rest after every pull or after both hands. The rest row's own
+    /// Alternating hands can rest between pulls, or each on its own timer. The rest row's own
     /// name says which, so the name is where it is chosen.
     var restMenu: TitleMenu? {
         let modes: [HandMode] = [.alternateEachRep, .alternateRounds]
@@ -182,7 +182,7 @@ struct TimingStepper: View, Equatable {
 extension HandMode {
     /// Which rest the typed number is.
     var restTitle: String {
-        self == .alternateRounds ? String(localized: "Rest after both hands")
+        self == .alternateRounds ? String(localized: "Rest per hand")
             : String(localized: "Rest between pulls")
     }
 

@@ -4,7 +4,7 @@
 import XCTest
 @testable import Doigt
 
-/// What the screens are told in a routine that rests after both hands: the two grips and the
+/// What the screens are told in a routine with a rest per hand: the two grips and the
 /// short switch in the snapshot, the two fills outside it, and which layout draws them.
 @MainActor
 final class TwoHandsRunnerTests: XCTestCase {
@@ -28,7 +28,7 @@ final class TwoHandsRunnerTests: XCTestCase {
         }
     }
 
-    /// 2 s holds, 20 s after both hands, a 60 s break that holds a 10 s lead-in.
+    /// 2 s holds, 20 s of rest per hand, a 60 s break that holds a 10 s lead-in.
     private func ride(_ mode: HandMode = .alternateRounds, perSide: Int = 2, rest: Int = 20, leadIn: Int = 10,
                       timerOnly: Bool = false, starts: Bool = true) -> Ride {
         var draft = RoutineDraft.blank(named: "Two hands")
@@ -53,7 +53,7 @@ final class TwoHandsRunnerTests: XCTestCase {
 
     // MARK: - The snapshot
 
-    func testOnlyRestAfterBothHandsTurnsTheTwoHandsOn() {
+    func testOnlyRestPerHandTurnsTheTwoHandsOn() {
         for mode in HandMode.allCases {
             let ride = ride(mode)
             XCTAssertEqual(ride.session.snapshot.showsTwoHands, mode == .alternateRounds, "\(mode)")
@@ -137,6 +137,7 @@ final class TwoHandsRunnerTests: XCTestCase {
         var ride = ride(leadIn: 0)
         ride.pull(seconds: 2.5)
         ride.letGo()
+        ride.wait(3)
         ride.pull(seconds: 2.5)
         ride.letGo()
         ride.wait(4)

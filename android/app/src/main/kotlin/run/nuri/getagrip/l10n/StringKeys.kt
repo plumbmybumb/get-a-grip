@@ -241,6 +241,7 @@ private fun string_keysChunk1(into: MutableMap<String, Int>) {
     into["%s of each hand's max · %s %s"] = R.string.s_of_each_hand_s_max
     into["%s of each hand's max · %s kg"] = R.string.s_of_each_hand_s_max_kg
     into["%s rest"] = R.string.s_rest_1bd51a
+    into["%s rest per hand"] = R.string.s_rest_per_hand_2fef6d
     into["%s t"] = R.string.s_t
     into["%s under tension"] = R.string.s_under_tension_cf82bb
     into["%s under tension per side"] = R.string.s_under_tension_per_side
@@ -330,10 +331,10 @@ private fun string_keysChunk1(into: MutableMap<String, Int>) {
     into["A max is the hardest you can pull on one grip."] = R.string.s_a_max_is_the_hardest_you_can_pull_on_one_grip
     into["A max is your hardest pull on a grip."] = R.string.s_a_max_is_your_hardest_pull_on_a_grip
     into["A max is your hardest pull. Critical force is the four-minute endurance test."] = R.string.s_a_max_is_your_hardest_pull_critical_force_is_the_four_mi
-    into["A max or critical force test on the gauge."] = R.string.s_a_max_or_critical_force_test_on_the_gauge
 }
 
 private fun string_keysChunk2(into: MutableMap<String, Int>) {
+    into["A max or critical force test on the gauge."] = R.string.s_a_max_or_critical_force_test_on_the_gauge
     into["A max-testing day — new ceilings on the gauge."] = R.string.s_a_max_testing_day_new_ceilings_on_the_gauge
     into["A note from Frez"] = R.string.s_a_note_from_frez
     into["A number you set yourself. Measure it on the gauge if you'd rather not guess."] = R.string.s_a_number_you_set_yourself_measure_it_on_the_gauge_if_you
@@ -376,7 +377,7 @@ private fun string_keysChunk2(into: MutableMap<String, Int>) {
     into["Already the last set"] = R.string.s_already_the_last_set
     into["Alternate"] = R.string.s_alternate
     into["Alternate each pull"] = R.string.s_alternate_each_pull
-    into["Alternate, rest after both hands"] = R.string.s_alternate_rest_after_both_hands
+    into["Alternate, rest per hand"] = R.string.s_alternate_rest_per_hand
     into["Android will ask to allow notifications when you save."] = R.string.a_android_will_ask_to_allow_notifications_when_you_save
     into["App"] = R.string.a_app
     into["Apply"] = R.string.s_apply
@@ -483,10 +484,10 @@ private fun string_keysChunk2(into: MutableMap<String, Int>) {
     into["Copy link"] = R.string.a_copy_link
     into["Copy of %s"] = R.string.s_copy_of
     into["Copy routines"] = R.string.s_copy_routines
-    into["Copy the diagnostics to the clipboard"] = R.string.s_copy_the_diagnostics_to_the_clipboard
 }
 
 private fun string_keysChunk3(into: MutableMap<String, Int>) {
+    into["Copy the diagnostics to the clipboard"] = R.string.s_copy_the_diagnostics_to_the_clipboard
     into["Copy the support address to the clipboard"] = R.string.s_copy_the_support_address_to_the_clipboard
     into["Copy the whole document to the clipboard"] = R.string.s_copy_the_whole_document_to_the_clipboard
     into["Copy your draft and email it to this address."] = R.string.a_copy_your_draft_and_email_it_to_this_address
@@ -588,6 +589,8 @@ private fun string_keysChunk3(into: MutableMap<String, Int>) {
     into["Each bar is one pull's average. Critical force is the mean of pulls %1\$d–%2\$d."] = R.string.s_each_bar_is_one_pull_s_average_critical_force_is_the_mea
     into["Each bar is one pull's average. Critical force is the mean of pulls %d–%d."] = R.string.s_each_bar_is_one_pull_s_average_critical_force_is_the_mea
     into["Each device sends its own reminders. A logged session silences them everywhere once synced."] = R.string.s_each_device_sends_its_own_reminders_a_logged_session_sil
+    into["Each hand gets its own rest."] = R.string.s_each_hand_gets_its_own_rest
+    into["Each hand rests on its own timer. Edit a routine and tap Rest between pulls."] = R.string.s_each_hand_rests_on_its_own_timer_edit_a_routine_and_tap
     into["Earlier max for %1\$s. %2\$s %3\$s, recorded %4\$s."] = R.string.s_earlier_max_for_recorded
     into["Earlier max for %1\$s. %2\$s kilograms, recorded %3\$s."] = R.string.s_earlier_max_for_kilograms_recorded
     into["Earlier max for %s. %s %s, recorded %s."] = R.string.s_earlier_max_for_recorded
@@ -634,12 +637,12 @@ private fun string_keysChunk3(into: MutableMap<String, Int>) {
     into["Fingers on the edge"] = R.string.s_fingers_on_the_edge
     into["Finish"] = R.string.s_finish
     into["Finish test now"] = R.string.s_finish_test_now
-    into["Finish with %s hand only"] = R.string.s_finish_with_hand_only
-    into["Firmware"] = R.string.s_firmware
-    into["First hand"] = R.string.s_first_hand
 }
 
 private fun string_keysChunk4(into: MutableMap<String, Int>) {
+    into["Finish with %s hand only"] = R.string.s_finish_with_hand_only
+    into["Firmware"] = R.string.s_firmware
+    into["First hand"] = R.string.s_first_hand
     into["For both hands"] = R.string.s_for_both_hands
     into["For rest days, max days and more."] = R.string.s_for_rest_days_max_days_and_more
     into["For the %s hand only"] = R.string.s_for_the_hand_only
@@ -784,15 +787,13 @@ private fun string_keysChunk4(into: MutableMap<String, Int>) {
     into["Left hand next"] = R.string.s_left_hand_next_328ac8
     into["Left next"] = R.string.s_left_next
     into["Left, right, left, right — %s"] = R.string.s_left_right_left_right
-    into["Left, right, then rest."] = R.string.s_left_right_then_rest
-    into["Left, right, then rest. Edit a routine and tap Rest between pulls."] = R.string.s_left_right_then_rest_edit_a_routine_and_tap_rest_between
     into["Let go"] = R.string.s_let_go_f2de3c
     into["Let go of the edge first."] = R.string.s_let_go_of_the_edge_first
     into["Let go when you are ready to finish."] = R.string.s_let_go_when_you_are_ready_to_finish
-    into["Light"] = R.string.s_light
 }
 
 private fun string_keysChunk5(into: MutableMap<String, Int>) {
+    into["Light"] = R.string.s_light
     into["Limit"] = R.string.s_limit
     into["Limit climbing"] = R.string.s_limit_climbing
     into["Limit session"] = R.string.s_limit_session
@@ -942,10 +943,10 @@ private fun string_keysChunk5(into: MutableMap<String, Int>) {
     into["Notifications are off for Get a Grip."] = R.string.s_notifications_are_off_for_get_a_grip
     into["OH"] = R.string.s_oh
     into["OK"] = R.string.s_ok
-    into["ON YOUR FINGERS"] = R.string.s_on_your_fingers_c2cf0b
 }
 
 private fun string_keysChunk6(into: MutableMap<String, Int>) {
+    into["ON YOUR FINGERS"] = R.string.s_on_your_fingers_c2cf0b
     into["On your fingers"] = R.string.s_on_your_fingers_359b43
     into["Once a day"] = R.string.s_once_a_day_a9afbb
     into["Once a day · %s"] = R.string.s_once_a_day_782e23
@@ -1080,8 +1081,8 @@ private fun string_keysChunk6(into: MutableMap<String, Int>) {
     into["Reset"] = R.string.s_reset
     into["Resets peak, average, timer and pulls. Doesn't tare."] = R.string.s_resets_peak_average_timer_and_pulls_doesn_t_tare
     into["Rest"] = R.string.s_rest_b79e5f
-    into["Rest after both hands"] = R.string.s_rest_after_both_hands
     into["Rest between pulls"] = R.string.s_rest_between_pulls
+    into["Rest per hand"] = R.string.s_rest_per_hand_eefb86
     into["Restarts a stalled reading."] = R.string.s_restarts_a_stalled_reading
     into["Rests start when the hold ends, not when you let go"] = R.string.s_rests_start_when_the_hold_ends_not_when_you_let_go
     into["Resume"] = R.string.s_resume
@@ -1094,7 +1095,6 @@ private fun string_keysChunk6(into: MutableMap<String, Int>) {
     into["Right hand next"] = R.string.s_right_hand_next_861ec2
     into["Right next"] = R.string.s_right_next
     into["Right, left, right, left — %s"] = R.string.s_right_left_right_left
-    into["Right, left, then rest."] = R.string.s_right_left_then_rest
     into["Ring"] = R.string.s_ring
 }
 

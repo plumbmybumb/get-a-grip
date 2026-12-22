@@ -56,8 +56,8 @@ enum Side: String, Codable, Hashable, Sendable, CaseIterable {
 /// How a set is shared between hands.
 enum HandMode: String, Codable, Hashable, Sendable, CaseIterable {
     case alternateEachRep      // L R L R … one pull at a time
-    /// L R, then the rest: hands swap every pull as in `alternateEachRep`, but the typed
-    /// rest runs only once BOTH hands have pulled. The first hand's gap is a short switch.
+    /// L R L R as well, but the typed rest belongs to each HAND: it starts when that hand lets
+    /// go and runs through the other hand's pull. A rep is one pull on each.
     case alternateRounds
     case alternateEachSet      // all of one side, then all of the other, WITHIN a set
     case bothHands             // one pull, both hands
@@ -85,7 +85,7 @@ enum HandMode: String, Codable, Hashable, Sendable, CaseIterable {
     var name: String {
         switch self {
         case .alternateEachRep: String(localized: "Alternate each pull")
-        case .alternateRounds:  String(localized: "Alternate, rest after both hands")
+        case .alternateRounds:  String(localized: "Alternate, rest per hand")
         case .alternateEachSet: String(localized: "One hand at a time")
         case .bothHands:        String(localized: "Both hands")
         }
@@ -94,7 +94,7 @@ enum HandMode: String, Codable, Hashable, Sendable, CaseIterable {
     var explainer: String {
         switch self {
         case .alternateEachRep: String(localized: "Hands swap every pull.")
-        case .alternateRounds:  String(localized: "Left, right, then rest.")
+        case .alternateRounds:  String(localized: "Each hand gets its own rest.")
         case .alternateEachSet: String(localized: "All pulls on one hand, then the other, in each set.")
         case .bothHands:        String(localized: "Both hands pull together.")
         }

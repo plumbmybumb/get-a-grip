@@ -164,6 +164,7 @@ final class WholeSessionTests: XCTestCase {
 
         func act(_ event: RunnerEvent) {
             if event == .skipRep || event == .skipSet { skippedAt.insert(beats.count) }
+            if event == .skipSet { skippedSetAt = beats.count }
             session.send(event)
             note()
         }
@@ -186,6 +187,7 @@ final class WholeSessionTests: XCTestCase {
 
         /// Beats that follow a skip: the one thing besides a pull that may empty a hand.
         private(set) var skippedAt: Set<Int> = []
+        private(set) var skippedSetAt = Int.max
 
         func run(limit: Double = 7200, until done: (RunnerSnapshot) -> Bool = { _ in false }) {
             let stop = time + limit
@@ -301,11 +303,12 @@ final class WholeSessionTests: XCTestCase {
                 last = (shown.countdownID, fraction)
             }
             checkHands(beat, after: number > 0 ? climber.beats[number - 1] : nil,
-                       skipped: climber.skippedAt.contains(number), climber.plan, at, file: file, line: line)
+                       skipped: climber.skippedAt.contains(number), owed: number < climber.skippedSetAt,
+                       climber.plan, at, file: file, line: line)
         }
     }
 
-    private func checkHands(_ beat: Beat, after last: Beat?, skipped: Bool, _ plan: SessionPlan, _ at: () -> String,
+    private func checkHands(_ beat: Beat, after last: Beat?, skipped: Bool, owed: Bool, _ plan: SessionPlan, _ at: () -> String,
                             file: StaticString, line: UInt) {
         guard plan.handMode == .alternateRounds else {
             XCTAssertEqual(beat.left, 1, at(), file: file, line: line)
@@ -322,7 +325,10 @@ final class WholeSessionTests: XCTestCase {
             case .releasing:
                 if beat.snapshot.handOnEdge == side { XCTAssertEqual(fill, 1, at(), file: file, line: line) }
             case .armed:
-                if beat.snapshot.side == side { XCTAssertEqual(fill, 1, accuracy: 0.03, at(), file: file, line: line) }
+                // Rested, or within half a second of it. Skip set owes no rest.
+                if beat.snapshot.side == side, owed {
+                    XCTAssertGreaterThan(fill, 1 - 0.55 / Double(max(1, plan.restSeconds)), at(), file: file, line: line)
+                }
             default: break
             }
             XCTAssertTrue((0...1).contains(fill), at(), file: file, line: line)
@@ -469,7 +475,7 @@ final class WholeSessionTests: XCTestCase {
 
     // MARK: - Every kind of session, start to finish
 
-    private func routine(_ mode: HandMode, perSide: Int = 3, hold: Int = 3, rest: Int = 6, pause: Int = 12,
+    private func routine(_ mode: HandMode, perSide: Int = 3, hold: Int = 3, rest: Int = 8, pause: Int = 12,
                          leadIn: Int = 0, first: Side = .left) -> SessionPlan {
         var plan = SessionPlan(name: "Whole session")
         plan.handMode = mode
@@ -542,11 +548,11 @@ final class WholeSessionTests: XCTestCase {
         return out.map { (set: $0.0, side: $0.1, start: $0.2, end: $0.3) }
     }
 
-    /// 220 s a set and 30 s of rest for each hand, and 250 and 35 without a gauge, where 5 s to
-    /// change hands stand in for a pull that waits for its load.
+    /// 20 s of rest for each hand and 170 s a set, the other hand's pull being half of the rest.
+    /// Without a gauge the hands get 5 s to swap, which leaves 5 s to wait: the same 20.
     func testTenOnTwentyOffSixPerSideTakesWhatItSays() async throws {
         for timerOnly in [true, false] {
-            let between = timerOnly ? 5 : 0
+            let between = timerOnly ? 5 : 0, wait = timerOnly ? 5 : 10, setLength = timerOnly ? 175 : 170
             let climber = Climber(morning(), timerOnly: timerOnly)
             climber.run()
             await checkEveryBeat(climber)
@@ -557,12 +563,12 @@ final class WholeSessionTests: XCTestCase {
             let slack = timerOnly ? 0.11 : 0.35
             for set in 1...2 {
                 let own = pulls.filter { $0.set == set }
-                XCTAssertEqual(own.last!.end - own[0].start, Double(220 + 6 * between), accuracy: timerOnly ? 0.5 : 4)
+                XCTAssertEqual(own.last!.end - own[0].start, Double(setLength), accuracy: timerOnly ? 0.5 : 4)
                 for side in [Side.left, .right] {
                     let hand = own.filter { $0.side == side }
                     XCTAssertEqual(hand.count, 6)
                     for (one, next) in zip(hand, hand.dropFirst()) {
-                        XCTAssertEqual(next.start - one.end, Double(30 + between), accuracy: slack * 3)
+                        XCTAssertEqual(next.start - one.end, 20, accuracy: slack * 3)
                     }
                 }
             }
@@ -577,21 +583,21 @@ final class WholeSessionTests: XCTestCase {
             }
             XCTAssertEqual(seen, (1...2).flatMap { set in
                 (1...6).flatMap { ["\(set) \($0)/6 left", "\(set) \($0)/6 right"] } })
-            XCTAssertEqual(PlanMath.totalSeconds(climber.plan, timerOnly: timerOnly), 5 + 220 + 60 + 220 + 12 * between)
-            if timerOnly { XCTAssertEqual(climber.time, 565, accuracy: 0.6) }
+            XCTAssertEqual(PlanMath.totalSeconds(climber.plan, timerOnly: timerOnly), 5 + setLength + 60 + setLength)
+            if timerOnly { XCTAssertEqual(climber.time, 415, accuracy: 0.6) }
 
             // The file's own clock: what was asked between two pulls, and what went by.
             let world = try World()
             let rows = try world.csv(world.save(climber), .pulls).filter { $0["record"] == "pull" }
             XCTAssertEqual(rows.map { $0["planned_rest_s"] },
-                           [60, 0].flatMap { last in Array(repeating: [between, 20], count: 6).flatMap { $0 }.dropLast() + [last] }.map(String.init))
+                           [60, 0].flatMap { last in Array(repeating: [between, wait], count: 6).flatMap { $0 }.dropLast() + [last] }.map(String.init))
             XCTAssertEqual(rows.map { $0["planned_lead_in_s"] }, (0..<24).map { $0 % 12 == 0 ? "5" : "0" })
             for (index, row) in rows.enumerated() {
                 XCTAssertEqual(Double(row["started_elapsed_s"] ?? "") ?? -1, pulls[index].start, accuracy: 1, "\(index)")
                 XCTAssertEqual(Double(row["ended_elapsed_s"] ?? "") ?? -1, pulls[index].end, accuracy: 1, "\(index)")
                 guard index > 0 else { continue }
-                XCTAssertEqual(Double(row["gap_before_s"] ?? "") ?? -1, index == 12 ? 60 : index % 2 == 1 ? Double(between) : 20,
-                               accuracy: slack + 0.1, "before pull \(index + 1)")
+                XCTAssertEqual(Double(row["gap_before_s"] ?? "") ?? -1, index == 12 ? 60 : Double(index % 2 == 1 ? between : wait),
+                               accuracy: slack * 2 + 0.1, "before pull \(index + 1)")
             }
 
             // One countdown over the whole break: 60 to 0, and a bar that never jumps.
@@ -659,8 +665,10 @@ final class WholeSessionTests: XCTestCase {
             let card = store.summary(for: SessionTemplate(draft: draft, sortIndex: 0))
             let live = plan.executable
             XCTAssertEqual(PlanMath.totalSeconds(plan, timerOnly: true), second, "\(plan)")
-            let said = second - (plan.handMode != .alternateRounds ? 0
-                : live.sets.reduce(0) { $0 + $1.repsPerSide * min(5, PlanMath.rest($1, in: live)) })
+            // With a gauge the hands need no 5 s to swap, so a card says less.
+            let perHand = plan.handMode == .alternateRounds
+            let said = perHand ? PlanMath.totalSeconds(plan) : second
+            XCTAssertLessThanOrEqual(said, second)
             XCTAssertEqual(card.estimatedSeconds, said, "\(plan)")
             XCTAssertEqual(RoutineSummary(previewing: draft).estimatedSeconds, said)
             XCTAssertEqual(RoutineSummary(previewing: shared).estimatedSeconds, said)
@@ -668,14 +676,16 @@ final class WholeSessionTests: XCTestCase {
             XCTAssertTrue(card.metaLine.hasSuffix(PlanMath.approxMinutes(said)), card.metaLine)
             XCTAssertTrue(PlanMath.subtitleLine(plan).hasPrefix(PlanMath.approxMinutes(said)))
             // Set by set, as a row says it, with the breaks between them.
-            XCTAssertEqual(live.sets.reduce(0) { $0 + PlanMath.setSeconds($1, in: live) }
-                           + (live.sets.count - 1) * PlanMath.breakRest(live), said)
+            let rows = live.sets.reduce(0) { $0 + PlanMath.setSeconds($1, in: live) }
+                + (live.sets.count - 1) * PlanMath.breakRest(live)
+            // A hand's rest may run on into the next set, which no row can say.
+            if perHand { XCTAssertLessThanOrEqual(rows, said) } else { XCTAssertEqual(rows, said) }
         }
     }
 
-    /// Without a gauge every gap is exact, so a hand's fill is a straight line from the end of
-    /// its pull to the start of its next one, and empty after its last.
-    func testAHandFillsInAStraightLineToItsNextPull() async throws {
+    /// A hand's fill is a straight line from the end of its pull over the rest that was typed,
+    /// whatever the other hand does, and after its last pull too.
+    func testAHandFillsInAStraightLineOverItsOwnRest() async throws {
         for (leadIn, first) in [(0, Side.left), (5, .right)] {
             let climber = Climber(routine(.alternateRounds, perSide: 3, hold: 4, rest: 12, pause: 20,
                                           leadIn: leadIn, first: first), timerOnly: true)
@@ -690,12 +700,7 @@ final class WholeSessionTests: XCTestCase {
                         XCTAssertEqual(fill, 1, at)
                         continue
                     }
-                    guard let next = own.first(where: { $0.end > beat.time + 0.001 }) else {
-                        XCTAssertEqual(fill, 0, at)
-                        continue
-                    }
-                    let line = min(1, (beat.time - last.end) / (next.start - last.end))
-                    XCTAssertEqual(fill, line, accuracy: 0.02, at)
+                    XCTAssertEqual(fill, min(1, (beat.time - last.end) / 12), accuracy: 0.02, at)
                 }
             }
         }

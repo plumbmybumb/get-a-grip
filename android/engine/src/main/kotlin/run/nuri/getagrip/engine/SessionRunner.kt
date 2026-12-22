@@ -193,6 +193,9 @@ class SessionRunner(
         /// band that starts at zero, or a next pull that would take the load at once. Below this
         /// a gauge is reading its own drift.
         private const val minimumEdgeKg = 0.5
+
+        /// Less rest than this left on a hand counts as rested: a countdown that short is a flash.
+        private const val shortestRestSeconds = 0.5
     }
 
     /// The window a rep's clock runs inside.
@@ -303,6 +306,12 @@ class SessionRunner(
 
     // MARK: Internal state
 
+    /// One hand's rest: how long it takes, and when it is over.
+    private class HandRest(val seconds: Double, var endsAt: Double)
+
+    /// What runs between two pulls, and whether it is only there to swap hands.
+    private class Gap(val seconds: Double, val isSwitch: Boolean)
+
     /// When the current countdown phase ends, in the caller's monotonic seconds.
     private var countdownEndsAt: Double = 0.0
 
@@ -319,13 +328,18 @@ class SessionRunner(
     /// one that is armed while `releaseUnseen`.
     private var edgeSlot: Int? = null
 
-    /// The last pull each hand actually STARTED, for `handRecovery` and `handGrip`.
+    /// The last pull each hand actually STARTED, for `handGrip`.
     private var lastStartedLeft: Int? = null
     private var lastStartedRight: Int? = null
-    /// Seconds each hand has rested since then with no clock running: see `countWaiting`.
-    private var waitedLeft = 0.0
-    private var waitedRight = 0.0
-    private var waitCountedAt: Double? = null
+    /// The pull that started and whose hand has not let go yet, so it rests from no moment.
+    private var pullStillOn: Int? = null
+    /// Each hand's own rest, running since it let go. null until it has pulled.
+    private var leftRest: HandRest? = null
+    private var rightRest: HandRest? = null
+    /// How long the gap after the last recorded pull is: its rest or break, without the
+    /// lead-in that follows. A hand's rest is known only when the gap starts.
+    private var gapSeconds = 0.0
+    private var gapIsSwitch = false
 
     /// Skip set owes no rest and no break: what follows the last recorded pull is the next
     /// set itself. Holds until that set's first pull is recorded.
@@ -390,7 +404,6 @@ class SessionRunner(
 
     fun handle(event: RunnerEvent, at: Double, recordedAt: Double? = null): List<RunnerCue> {
         recordingNow = recordedAt ?: at
-        countWaiting(at)
         try { return when (event) {
         RunnerEvent.Start -> start(at)
         is RunnerEvent.Sample -> receive(event.sample, at)
@@ -428,7 +441,7 @@ class SessionRunner(
         val slot = slots[index]
         if (slot.leadInBefore > 0) {
             phase = RunnerPhase.LeadIn(index)
-            return beginCountdown(slot.leadInBefore, t) { RunnerCue.LeadInTick(it) }
+            return beginCountdown(slot.leadInBefore.toDouble(), t) { RunnerCue.LeadInTick(it) }
         }
         return arm(index, t)
     }
@@ -449,34 +462,47 @@ class SessionRunner(
     }
 
     private fun noteStarted(index: Int) {
+        pullStillOn = index
         when (slots[index].side) {
-            Side.left -> { lastStartedLeft = index; waitedLeft = 0.0 }
-            Side.right -> { lastStartedRight = index; waitedRight = 0.0 }
+            Side.left -> lastStartedLeft = index
+            Side.right -> lastStartedRight = index
             Side.both -> Unit
         }
     }
 
-    /// The session waits as long as it takes for somebody to take the load, to get back into it
-    /// or to let go. No clock runs, but a hand that is off the edge rests all the same. Read
-    /// before an event moves the phase, so each stretch counts as what it was.
-    private fun countWaiting(until: Double) {
-        if (isWaiting(Side.left)) waitedLeft += sinceWaitCounted(until)
-        if (isWaiting(Side.right)) waitedRight += sinceWaitCounted(until)
-        waitCountedAt = until
+    // MARK: - Rest per hand (`HandMode.alternateRounds`)
+
+    /// The hand that pulled is off the edge: its rest runs from here, whatever the other hand
+    /// does. Only Pause stops it.
+    private fun startHandRest(t: Double) {
+        val index = pullStillOn ?: return
+        pullStillOn = null
+        val seconds = handRestSeconds(index)
+        val rest = HandRest(seconds, t + seconds)
+        if (slots[index].side == Side.left) leftRest = rest else rightRest = rest
     }
 
-    private fun sinceWaitCounted(at: Double): Double = max(0.0, at - (waitCountedAt ?: at))
+    private fun handRestSeconds(afterIndex: Int): Double =
+        PlanMath.rest(plan.sets[slots[afterIndex].setIndex], plan).toDouble()
 
-    /// Whether a hand is off the edge while no clock runs. Never while paused.
-    private fun isWaiting(side: Side): Boolean {
-        if (plan.handMode != HandMode.alternateRounds || isOnEdge(side)) return false
-        return when (phase) {
-            // Nobody has seen `edgeSlot`'s hand let go.
-            is RunnerPhase.Armed -> !(releaseUnseen && edgeSlot?.let { slots[it].side } == side)
-            is RunnerPhase.Working -> isDropped || isOverTarget || linkIsDown
-            is RunnerPhase.Releasing -> true
-            else -> false
-        }
+    /// What a hand still has to rest: all of it while its pull is on the edge, nothing before
+    /// its first one.
+    private fun handRestLeft(side: Side, t: Double): Double {
+        pullStillOn?.let { if (slots[it].side == side) return handRestSeconds(it) }
+        val rest = (if (side == Side.left) leftRest else rightRest) ?: return 0.0
+        return max(0.0, rest.endsAt - t)
+    }
+
+    /// The gap after a slot when each hand has its own rest: what the NEXT hand's has left.
+    private fun gapPerHand(afterIndex: Int, t: Double): Gap {
+        val slot = slots[afterIndex]
+        val next = slots[afterIndex + 1]
+        val left = handRestLeft(next.side, t)
+        val swap = if (timerOnly) min(PlanMath.handSwitchSeconds.toDouble(), handRestSeconds(afterIndex)) else 0.0
+        val isSwitch = left < swap + shortestRestSeconds
+        if (!slot.isLastOfSet) return Gap(if (isSwitch) swap else left, isSwitch)
+        val seconds = maxOf(left, swap, plan.setBreakSeconds.toDouble()) - next.leadInBefore.toDouble()
+        return Gap(if (seconds < shortestRestSeconds) 0.0 else seconds, isSwitch = false)
     }
 
     /// The slot NOT yet recorded — the one a skip or abort applies to. Differs from
@@ -548,7 +574,7 @@ class SessionRunner(
 
     /// Recorded: wait for the hand to come off the edge if this gap asks for it, else go on.
     private fun leaveEdge(afterIndex: Int, t: Double): List<RunnerCue> {
-        if (!waitsForRelease(afterIndex)) return moveOn(afterIndex, t)
+        if (!waitsForRelease(afterIndex, t)) return moveOn(afterIndex, t)
         phase = RunnerPhase.Releasing(afterIndex)
         return emptyList()
     }
@@ -557,8 +583,11 @@ class SessionRunner(
     /// next pull straight away when no rest is owed. A countdown of 0 s is never started —
     /// its deadline has no tick left to finish on.
     private fun moveOn(afterIndex: Int, t: Double): List<RunnerCue> {
-        val rest = restOwed(afterIndex)
-        if (rest <= 0) {
+        startHandRest(t)
+        val gap = gap(afterIndex, t)
+        gapSeconds = gap.seconds
+        gapIsSwitch = gap.isSwitch
+        if (gapSeconds <= 0) {
             releaseUnseen = isBlind && isOtherHandNext(afterIndex)
             return enter(afterIndex + 1, t)
         }
@@ -566,7 +595,7 @@ class SessionRunner(
         // A set break counts down to the next set, so its ticks include the lead-in that
         // follows it: the numeral and the cues run on into the lead-in without restarting.
         val leadIn = restLeadIn
-        return beginCountdown(rest, t) { RunnerCue.RestTick(it + leadIn) }
+        return beginCountdown(gapSeconds, t) { RunnerCue.RestTick(it + leadIn) }
     }
 
     // MARK: - LET GO
@@ -579,9 +608,9 @@ class SessionRunner(
     /// - nothing does, and the OTHER hand is next: always, or the pull waiting for that hand
     ///   starts on this one's load;
     /// - nothing does, and the SAME hand is next: never. It is one continuous hold.
-    private fun waitsForRelease(afterIndex: Int): Boolean {
-        if (timerOnly || linkIsDown || currentKg < edgeLine(afterIndex)) return false
-        if (countsDown(afterIndex)) return plan.waitForReleaseBeforeRest && !restIsWaived
+    private fun waitsForRelease(afterIndex: Int, t: Double): Boolean {
+        if (timerOnly || linkIsDown || currentKg < edgeLine(afterIndex, t)) return false
+        if (countsDown(afterIndex, t)) return plan.waitForReleaseBeforeRest && !restIsWaived
         return isOtherHandNext(afterIndex)
     }
 
@@ -600,29 +629,22 @@ class SessionRunner(
     /// At or above this, the hand is still on the edge: the session's release line. Where the
     /// next pull starts with no countdown it is never above the load that would start that
     /// pull — a 1.0–1.5 kg band under a 2 kg threshold would otherwise start itself.
-    private fun edgeLine(afterIndex: Int): Double {
-        if (countsDown(afterIndex)) return releaseKg
+    private fun edgeLine(afterIndex: Int, t: Double): Double {
+        if (countsDown(afterIndex, t)) return releaseKg
         return min(releaseKg, max(minimumEdgeKg, gate(slots[afterIndex + 1]).engageLo))
     }
 
-    private fun countsDown(afterIndex: Int): Boolean =
-        restOwed(afterIndex) > 0 || slots[afterIndex + 1].leadInBefore > 0
+    private fun countsDown(afterIndex: Int, t: Double): Boolean =
+        gap(afterIndex, t).seconds > 0 || slots[afterIndex + 1].leadInBefore > 0
 
-    /// The rest that runs after a slot: its gap, or nothing after Skip set.
-    private fun restOwed(afterIndex: Int): Int = if (restIsWaived) 0 else gap(afterIndex)
-
-    /// The gap after a slot as this session runs it. The FULL rest follows a skipped first
-    /// pull: otherwise the other hand, which has just pulled, would be on again at once.
-    private fun gap(afterIndex: Int): Int {
-        val slot = slots[afterIndex]
-        val wasSkipped = _results.getOrNull(afterIndex)?.outcome == RepOutcome.skipped
-        if (!isSwitchingHands(slot) || !wasSkipped) return slot.restAfter
-        return PlanMath.rest(plan.sets[slot.setIndex], plan)
+    /// The rest that runs after a slot if its hand lets go now: nothing after Skip set.
+    private fun gap(afterIndex: Int, t: Double): Gap {
+        if (restIsWaived) return Gap(0.0, isSwitch = false)
+        if (plan.handMode != HandMode.alternateRounds) {
+            return Gap(slots[afterIndex].restAfter.toDouble(), isSwitch = false)
+        }
+        return gapPerHand(afterIndex, t)
     }
-
-    /// Whether a slot is the first hand of a rep in `HandMode.alternateRounds`.
-    private fun isSwitchingHands(afterSlot: RepSlot): Boolean =
-        plan.handMode == HandMode.alternateRounds && afterSlot.repIndex % 2 == 0
 
     private fun skipSet(t: Double): List<RunnerCue> {
         val index = pending(phase) ?: return emptyList()
@@ -667,13 +689,13 @@ class SessionRunner(
 
     // MARK: - Countdowns (wall clock)
 
-    private fun beginCountdown(seconds: Int, t: Double, tick: (Int) -> RunnerCue): List<RunnerCue> {
+    private fun beginCountdown(seconds: Double, t: Double, tick: (Int) -> RunnerCue): List<RunnerCue> {
         // A gap that counts down has its own rule, whatever the edge holds.
         releaseUnseen = false
-        countdownEndsAt = t + seconds.toDouble()
-        countdownDuration = seconds.toDouble()
-        lastAnnouncedSecond = seconds
-        return listOf(tick(seconds))
+        countdownEndsAt = t + seconds
+        countdownDuration = seconds
+        lastAnnouncedSecond = countdownSeconds(t)
+        return listOf(tick(lastAnnouncedSecond))
     }
 
     private fun tick(t: Double): List<RunnerCue> {
@@ -743,7 +765,7 @@ class SessionRunner(
         // Seen at last, also behind a pause.
         if (releaseUnseen) {
             val next = pending(phase)
-            if (next != null && sample.kg < edgeLine(next - 1)) handOver(next)
+            if (next != null && sample.kg < edgeLine(next - 1, t)) handOver(next)
         }
         try {
             return when (val current = phase) {
@@ -753,6 +775,9 @@ class SessionRunner(
                     // gone.
                     if (!linkIsDown) {
                         releaseUnseen = false
+                        // Its rest had been counted from when the link went; it starts at the
+                        // release.
+                        pullStillOn = edgeSlot
                         phase = RunnerPhase.Releasing(current.slot - 1)
                     }
                     emptyList()
@@ -761,7 +786,7 @@ class SessionRunner(
                 is RunnerPhase.Releasing -> {
                     // The ONE place a sample starts a countdown, below the same line that
                     // held LET GO, so "off the edge" means one thing for the whole gap.
-                    if (sample.kg >= edgeLine(current.slot)) emptyList()
+                    if (sample.kg >= edgeLine(current.slot, t)) emptyList()
                     else moveOn(current.slot, t)
                 }
                 else ->
@@ -956,6 +981,8 @@ class SessionRunner(
         // Shift the countdown by however long we were away, so a pause costs no rest
         // and steals none either.
         if (inner.isCountingDown) countdownEndsAt += t - pausedAt
+        leftRest?.let { it.endsAt += t - pausedAt }
+        rightRest?.let { it.endsAt += t - pausedAt }
         phase = inner
         breakTimeline()
         return emptyList()
@@ -1102,11 +1129,13 @@ class SessionRunner(
     /// rest layout. A set break and the lead-in inside it are ONE countdown: 60 for a 60 s
     /// break with a 5 s lead-in, unchanged from the break into that lead-in, and 5 for a 3 s
     /// break whose lead-in swallowed it. null while nothing counts down.
-    val countdownTotalSeconds: Int?
+    val countdownTotalSeconds: Int? get() = countdownTotal?.let { ceil(it).toInt() }
+
+    private val countdownTotal: Double?
         get() = when (val current = unpaused) {
-            is RunnerPhase.Resting -> restOwed(current.slot) + restLeadIn
+            is RunnerPhase.Resting -> gapSeconds + restLeadIn.toDouble()
             is RunnerPhase.LeadIn ->
-                slots[current.slot].leadInBefore + if (isBreakLeadIn) slots[current.slot - 1].restAfter else 0
+                slots[current.slot].leadInBefore.toDouble() + if (isBreakLeadIn) gapSeconds else 0.0
             else -> null
         }
 
@@ -1140,7 +1169,7 @@ class SessionRunner(
     fun phaseRemainingFraction(at: Double): Double? {
         return when (val phaseToRead = unpaused) {
             is RunnerPhase.LeadIn, is RunnerPhase.Resting -> {
-                val total = countdownTotalSeconds ?: 0
+                val total = countdownTotal ?: 0.0
                 if (total <= 0) null
                 else max(0.0, min(1.0, (countdownLeft(at) + restLeadIn) / total))
             }
@@ -1198,59 +1227,25 @@ class SessionRunner(
     val isBreakLeadIn: Boolean
         get() {
             val leadIn = unpaused as? RunnerPhase.LeadIn ?: return false
-            return leadIn.slot > 0 && plan.setBreakSeconds > 0 && !restIsWaived
+            return leadIn.slot > 0 && (plan.setBreakSeconds > 0 || gapSeconds > 0) && !restIsWaived
         }
 
-    // MARK: - Rest after both hands (`HandMode.alternateRounds`)
+    // MARK: - Two hands (`HandMode.alternateRounds`)
 
-    /// Whether the running gap is the short switch between the two hands of one rep, which
-    /// only a session without a gauge has (`PlanMath.handSwitchSeconds`). A skipped first pull
-    /// has the full rest instead (`gap`), so it is not a switch.
-    val isHandSwitch: Boolean
-        get() {
-            val resting = unpaused as? RunnerPhase.Resting ?: return false
-            return isSwitchingHands(slots[resting.slot]) &&
-                _results[resting.slot].outcome != RepOutcome.skipped
-        }
+    /// Whether the running gap is no longer than it takes to swap hands. Only a session without
+    /// a gauge has it (`PlanMath.handSwitchSeconds`).
+    val isHandSwitch: Boolean get() = unpaused is RunnerPhase.Resting && gapIsSwitch
 
-    /// How recovered a hand is, 0…1, for the two-hands view: full on the edge, empty the
-    /// moment it lets go, full again when its next pull is due. null ONLY when the routine does
-    /// not use this mode (and for `both`, which is not a hand). A paused session reads
-    /// against the pause time.
-    ///
-    /// The rest is measured from the hand's last pull that actually STARTED to its next
-    /// unrecorded one: the gaps, the lead-ins and the other hand's holds between them, never
-    /// its own skipped holds. So a pull skipped before it began empties nothing. Time the session
-    /// spends waiting for the other hand is rest on top of that, so a hand may be full before
-    /// its next pull is due. Only Pause stops it.
+    /// How rested a hand is, 0…1, for the two-hands view: full on the edge, empty the moment it
+    /// lets go, full again once its own rest is over. null ONLY when the routine does not use
+    /// this mode (and for `both`, which is not a hand). A paused session reads against the
+    /// pause time. By phase, never by force: a hand still gripping when its rest starts rests.
     fun handRecovery(side: Side, at: Double): Double? {
         if (plan.handMode != HandMode.alternateRounds || side == Side.both) return null
-        // By phase, never by force: a hand still gripping when its countdown starts rests.
-        if (isOnEdge(side)) return 1.0
-        val next = nextPull(side) ?: return 0.0
-        val last = lastStarted(side) ?: return 1.0
-
-        fun hold(index: Int): Double =
-            if (slots[index].side == side) 0.0 else slots[index].holdSeconds.toDouble()
-        fun countdowns(afterIndex: Int): Double =
-            (gap(afterIndex) + slots[afterIndex + 1].leadInBefore).toDouble()
-        var total = countdowns(last)
-        for (index in last + 1 until next) total += hold(index) + countdowns(index)
-        if (total <= 0) return 1.0
-
-        // What is left of the countdown running now, then of every pull up to `next`.
-        val current = unpaused
-        var remaining = when (current) {
-            is RunnerPhase.Releasing ->
-                (restOwed(current.slot) + slots[current.slot + 1].leadInBefore).toDouble()
-            is RunnerPhase.Resting, is RunnerPhase.LeadIn -> countdownLeft(at) + restLeadIn
-            else -> 0.0
-        }
-        for (index in _results.size until next) remaining += hold(index) + countdowns(index)
-        if (current is RunnerPhase.Working) remaining -= min(heldSeconds, hold(_results.size))
-        remaining -= if (side == Side.left) waitedLeft else waitedRight
-        if (isWaiting(side)) remaining -= sinceWaitCounted(at)
-        return max(0.0, min(1.0, 1 - remaining / total))
+        val rest = if (side == Side.left) leftRest else rightRest
+        if (isOnEdge(side) || rest == null || rest.seconds <= 0) return 1.0
+        val left = rest.endsAt - (if (phase.isPaused) pausedAt else at)
+        return max(0.0, min(1.0, 1 - left / rest.seconds))
     }
 
     /// The grip to draw on a hand: the one it is holding while it is on the edge or at

@@ -7,13 +7,15 @@ ship together: the shared cases are in `Fixtures/`, and a routine made on one op
 
 **What changed, both platforms unless noted.**
 
-- **Rest after both hands** (GitHub issue 8). `HandMode.alternateRounds`: one hand, the other
-  as soon as the first has let go, then the whole rest. A 10 s rest after 10 s pulls is 20 s for
-  each hand. Without a gauge the next pull starts by itself, so 5 s to switch hands come first.
-  Chosen from the title of "Rest between pulls"; existing routines are never converted. The runner
-  draws both hands at the top of its panel, and none under the island or camera: the one that
-  pulled empties and refills while it rests, and both show the coming grip during a rest. Waiting to start the
-  next pull counts as rest for the hand that is off, so its refill never stops; Pause stops it.
+- **Rest per hand** (GitHub issue 8). `HandMode.alternateRounds`: each hand has a rest timer of its
+  own. It starts when that hand lets go and runs on whatever the other one does; only Pause stops
+  it. The next pull waits for what its hand still has to rest and for nothing else: 10 s pulls with
+  20 s of rest are left, right, 10 s, left, and a longer right pull makes that wait shorter, down to
+  none. A set break is never shorter than the coming hand's own rest. Skip set owes no rest. Without
+  a gauge the pulls start themselves, so there are always 5 s to swap hands. Chosen from the title of
+  "Rest between pulls"; existing routines are never converted. The runner draws both hands at the top
+  of its panel, and none under the island or camera: a hand empties when it lets go and refills over
+  its own rest, and both show the coming grip during a rest.
 - **The set break includes the lead-in** (GitHub issue 18, pull request 19). A 60 s break with a
   5 s lead-in lasts 60 s and plays one countdown. **Older routines with a lead-in get breaks that
   are shorter by it.** The screen's bar runs down with the number.
@@ -107,7 +109,7 @@ on some phone would be a regression bought for nothing); Gradle dependency verif
 metadata (platform-specific artifacts make it fail on CI unless generated there); signed
 commits and tags (needs the owner's key); moving the Frez key behind a relay.
 
-## Feedback queue — not started (Gleb, support mail, 31 Oct 2026; iOS 1.4.0, Progressor)
+## Feedback queue — not started (a support mail, 31 Oct 2026)
 
 1. **Open a past workout from History.** Rows export but do not open. Build: tapping a row
    shows the finish summary read-only from the frozen `WorkoutLog` reps (pulls, under

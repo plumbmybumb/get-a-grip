@@ -25,7 +25,7 @@ extension RunnerSnapshot {
     /// A long rest keeps one layout all the way to its end. Choosing from the
     /// remaining seconds would reshuffle the screen just as the next pull approaches.
     ///
-    /// Resting after both hands has no short layout: every gap, and every lead-in up to the
+    /// Resting per hand has no short layout: every gap, and every lead-in up to the
     /// moment the pull is due, uses this one.
     var showsRestFocus: Bool {
         if showsTwoHands { return !isPullDue }
@@ -35,7 +35,7 @@ extension RunnerSnapshot {
     }
 
     /// Whether the screen draws both hands, each emptying and filling — only for a routine
-    /// that rests after both hands.
+    /// that rests per hand.
     var showsTwoHands: Bool { leftGrip != nil && rightGrip != nil }
 
     /// The hand drawn in the phase's own colour: the one pulling, or about to in the short

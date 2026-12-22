@@ -1420,36 +1420,6 @@
         }
       }
     },
-    "Alternate, rest after both hands" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alterner, repos après les deux mains"
-          }
-        }
-      }
-    },
-    "Left, right, then rest." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gauche, droite, puis repos."
-          }
-        }
-      }
-    },
-    "Right, left, then rest." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Droite, gauche, puis repos."
-          }
-        }
-      }
-    },
     "SWITCH" : {
       "localizations" : {
         "fr" : {
@@ -1476,6 +1446,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rép %lld sur %lld"
+          }
+        }
+      }
+    },
+    "Alternate, rest per hand" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alterner, repos par main"
+          }
+        }
+      }
+    },
+    "Each hand gets its own rest." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque main a son propre repos."
           }
         }
       }

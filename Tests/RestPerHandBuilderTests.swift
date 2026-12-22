@@ -6,9 +6,9 @@ import SwiftUI
 import XCTest
 @testable import Doigt
 
-/// Choosing "Rest after both hands" in the builder: one tap that changes one thing.
+/// Choosing "Rest per hand" in the builder: one tap that changes one thing.
 @MainActor
-final class RestAfterBothHandsBuilderTests: XCTestCase {
+final class RestPerHandBuilderTests: XCTestCase {
     /// The Rhythm page's own menu, writing into `draft` the way the builder does.
     private func choose(_ title: String, in draft: inout RoutineDraft) throws {
         var edited = draft
@@ -26,7 +26,7 @@ final class RestAfterBothHandsBuilderTests: XCTestCase {
 
     func testTheChoiceIsOfferedOnlyWhileTheHandsAlternate() {
         for mode in [HandMode.alternateEachRep, .alternateRounds] {
-            XCTAssertEqual(menu(mode)?.choices, ["Rest between pulls", "Rest after both hands"])
+            XCTAssertEqual(menu(mode)?.choices, ["Rest between pulls", "Rest per hand"])
             XCTAssertEqual(menu(mode)?.otherChoices(than: mode.restTitle).count, 1)
         }
         XCTAssertNil(menu(.alternateEachSet))
@@ -72,7 +72,7 @@ final class RestAfterBothHandsBuilderTests: XCTestCase {
         let history = (log.planData, log.resultsData, log.templateID, log.templateName)
 
         var edited = before
-        try choose("Rest after both hands", in: &edited)
+        try choose("Rest per hand", in: &edited)
         XCTAssertTrue(store.update(routine, with: edited))
 
         var expected = before

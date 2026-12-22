@@ -59,7 +59,7 @@ struct RunnerView: View {
     @State private var hasIsland = false
     /// The hand hangs off the island only while the island is at the TOP of the screen:
     /// on its side (compact height) the cutout is beside the content, and the panel
-    /// draws the grip's own glyph instead. A routine that rests after both hands draws both
+    /// draws the grip's own glyph instead. A routine that rests per hand draws both
     /// of them in the panel, where a third one overhead only repeated the grip (Nuri,
     /// 2026-12-22), so there the panel moves up into its place.
     private var islandHandShown: Bool {
@@ -73,7 +73,7 @@ struct RunnerView: View {
     }
     private static let sidewaysGlyphScale: CGFloat = 0.7
     private static let sidewaysIdentitySpacing: CGFloat = 8
-    /// Where a routine that rests after both hands draws them — see `TwoHandsPlacement`.
+    /// Where a routine that rests per hand draws them — see `TwoHandsPlacement`.
     private var twoHandsPlacement: TwoHandsPlacement { sidewaysPanel ? .besideWord : .top }
     @State private var gripEmphasis = false
     @State private var gripBorderOpacity = 0.0
@@ -864,7 +864,7 @@ struct RunnerView: View {
         }
     }
 
-    /// The same block for a routine that rests after both hands: a pair of hands instead of
+    /// The same block for a routine that rests per hand: a pair of hands instead of
     /// one glyph, and the rest summary for every gap and count-in. The summary covers the
     /// pulling half exactly, as above; at accessibility sizes the panel scrolls and each half
     /// takes the height it needs.

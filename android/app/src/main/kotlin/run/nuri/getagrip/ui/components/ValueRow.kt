@@ -430,7 +430,7 @@ private fun LadderStepperRow(
             CustomAccessibilityAction(decrease) { step(false) },
             CustomAccessibilityAction(typeAValue) { isTyping = true; true },
         ) + titleMenu?.titles.orEmpty().mapIndexedNotNull { index, choice ->
-            // The other title, in its own words: "Rest after both hands".
+            // The other title, in its own words: "Rest per hand".
             if (choice == title) null
             else CustomAccessibilityAction(choice) { titleMenu?.choose(index); true }
         }

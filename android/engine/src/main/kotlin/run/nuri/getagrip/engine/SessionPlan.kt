@@ -73,8 +73,8 @@ enum class Side(val rawValue: String) {
 enum class HandMode(val rawValue: String) {
     alternateEachRep("alternateEachRep"), // L R L R … one pull at a time
 
-    /// L R, then the rest: hands swap every pull as in `alternateEachRep`, but the typed
-    /// rest runs only once BOTH hands have pulled. The first hand's gap is a short switch.
+    /// L R L R as well, but the typed rest belongs to each HAND: it starts when that hand lets
+    /// go and runs through the other hand's pull. A rep is one pull on each.
     alternateRounds("alternateRounds"),
     alternateEachSet("alternateEachSet"), // all of one side, then all of the other, WITHIN a set
     bothHands("bothHands");               // one pull, both hands
@@ -98,7 +98,7 @@ enum class HandMode(val rawValue: String) {
     val displayName: String
         get() = when (this) {
             alternateEachRep -> L10n.tr("Alternate each pull")
-            alternateRounds -> L10n.tr("Alternate, rest after both hands")
+            alternateRounds -> L10n.tr("Alternate, rest per hand")
             alternateEachSet -> L10n.tr("One hand at a time")
             bothHands -> L10n.tr("Both hands")
         }
@@ -106,7 +106,7 @@ enum class HandMode(val rawValue: String) {
     val explainer: String
         get() = when (this) {
             alternateEachRep -> L10n.tr("Hands swap every pull.")
-            alternateRounds -> L10n.tr("Left, right, then rest.")
+            alternateRounds -> L10n.tr("Each hand gets its own rest.")
             alternateEachSet -> L10n.tr("All pulls on one hand, then the other, in each set.")
             bothHands -> L10n.tr("Both hands pull together.")
         }

@@ -45,12 +45,12 @@ class RoutineOverviewContentTests {
         assertEquals("1 pull total", overviewPullCount(set.copy(repsPerSide = 1), SessionPlan(handMode = HandMode.bothHands)))
     }
 
-    /// Somebody reading a shared routine can tell the two alternating rests apart.
-    @Test fun eachWayOfAlternatingIsItsOwnSentence() {
+    /// The hands swap the same way with either rest: its own line says which one it is.
+    @Test fun bothWaysOfAlternatingSwapEveryPull() {
         assertEquals("Hands swap every pull, left first.", overviewHandOrder(HandMode.alternateEachRep))
-        assertEquals("Left, right, then rest.", overviewHandOrder(HandMode.alternateRounds))
-        assertEquals("Right, left, then rest.", overviewHandOrder(HandMode.alternateRounds, Side.right))
-        assertEquals("Alternate, rest after both hands", HandMode.alternateRounds.displayName)
+        assertEquals("Hands swap every pull, left first.", overviewHandOrder(HandMode.alternateRounds))
+        assertEquals("Hands swap every pull, right first.", overviewHandOrder(HandMode.alternateRounds, Side.right))
+        assertEquals("Alternate, rest per hand", HandMode.alternateRounds.displayName)
     }
 
     @Test fun inheritedFractionalPercentStaysThePrescriptionWithoutAMaxLookup() {

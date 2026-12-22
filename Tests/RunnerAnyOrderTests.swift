@@ -37,7 +37,7 @@ final class RunnerAnyOrderTests: XCTestCase {
     /// Whose load is on the edge, from the readings alone. A pull never starts on the other
     /// hand's, not even one from before the link went.
     private struct Edge {
-        private var holder: Side?
+        private(set) var holder: Side?
 
         mutating func follow(_ event: RunnerEvent, from was: SessionRunner, to now: SessionRunner, started: Bool,
                              _ name: String) {
@@ -67,6 +67,7 @@ final class RunnerAnyOrderTests: XCTestCase {
             var session = SessionDriver(plan, timerOnly: timerOnly)
             var linkUp = !timerOnly
             var edge = Edge()
+            var waived = false
 
             func step(_ move: Int, _ session: inout SessionDriver) {
                 switch move {
@@ -88,7 +89,10 @@ final class RunnerAnyOrderTests: XCTestCase {
                 for _ in 0..<(move < 10 ? 1 + dice.roll(60) : 1) where !session.runner.isFinished {
                     let before = session
                     step(move, &session)
-                    check(session, after: before, skipped: move == 10 || move == 11, linkUp: linkUp, "seed \(seed)")
+                    if session.runner.results.count > before.runner.results.count { waived = false }
+                    if case .skipSet = session.last, before.runner.results.count < session.runner.results.count { waived = true }
+                    check(session, after: before, skipped: move == 10 || move == 11, linkUp: linkUp,
+                          holder: edge.holder, waived: waived, "seed \(seed)")
                     if !timerOnly {
                         edge.follow(session.last, from: before.runner, to: session.runner,
                                     started: session.cues.dropFirst(before.cues.count).contains(.repStarted),
@@ -113,7 +117,8 @@ final class RunnerAnyOrderTests: XCTestCase {
         }
     }
 
-    private func check(_ session: SessionDriver, after before: SessionDriver, skipped: Bool, linkUp: Bool, _ name: String) {
+    private func check(_ session: SessionDriver, after before: SessionDriver, skipped: Bool, linkUp: Bool,
+                       holder: Side?, waived: Bool, _ name: String) {
         let now = session.runner, was = before.runner
         let new = session.cues.dropFirst(before.cues.count)
 
@@ -121,8 +126,10 @@ final class RunnerAnyOrderTests: XCTestCase {
                        "\(name): a countdown of 0 s")
         if case .releasing = now.phase { XCTAssertTrue(linkUp, "\(name): LET GO that nothing can observe") }
 
-        // A pull handed straight over to the other hand never finds this one still loaded.
+        // A pull handed straight over to the other hand never finds this one still loaded. (Skip
+        // set may come back round to the hand on the edge, which is one continuous hold.)
         if let slot = now.currentSlot, let last = was.currentSlot, last.side != slot.side, linkUp,
+           holder != slot.side,
            was.countdownTotalSeconds == nil, new.contains(.armed(slot.side)) {
             XCTAssertLessThan(now.currentKg, max(0.5, slot.targetBand?.lowerBound ?? now.plan.thresholdKg),
                               "\(name): \(slot.side) armed on the other hand's load")
@@ -136,6 +143,13 @@ final class RunnerAnyOrderTests: XCTestCase {
         }
 
         guard now.plan.handMode == .alternateRounds else { return }
+        // Nobody is asked to pull with more than half a second of their own rest to go, except
+        // after Skip set, which owes no rest.
+        if !waived, let slot = now.currentSlot, new.contains(.armed(slot.side)) || new.contains(.repStarted) {
+            let rest = Double(PlanMath.rest(now.plan.sets[slot.setIndex], in: now.plan))
+            XCTAssertGreaterThan(before.recovery(slot.side), 1 - 0.76 / max(rest, 0.76) - 1e-9,
+                                 "\(name): \(slot.side) asked to pull too soon")
+        }
         for side in [Side.left, .right] {
             let level = session.recovery(side), previous = before.recovery(side)
             XCTAssertTrue((0...1).contains(level), "\(name): \(side) at \(level)")

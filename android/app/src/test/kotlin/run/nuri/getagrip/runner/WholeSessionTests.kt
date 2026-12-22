@@ -93,6 +93,8 @@ class WholeSessionTests {
         val cues = mutableListOf<Pair<Double, RunnerCue>>()
         val readings = mutableListOf<Reading>()
         val skippedAt = mutableSetOf<Int>()
+        var skippedSetAt = Int.MAX_VALUE
+            private set
         var load: (RunnerSnapshot) -> Double = { 20.0 }
         /// Beats between LET GO and the hand leaving the edge.
         var letGoBeats = 0
@@ -194,6 +196,7 @@ class WholeSessionTests {
 
         fun act(event: RunnerEvent) {
             if (event == RunnerEvent.SkipRep || event == RunnerEvent.SkipSet) skippedAt += beats.size
+            if (event == RunnerEvent.SkipSet) skippedSetAt = beats.size
             session.send(event)
             note()
         }
@@ -317,11 +320,12 @@ class WholeSessionTests {
                 last?.let { if (it.first == shown.clockIdentity) assertTrue(fraction <= it.second + 1e-9, at) }
                 last = shown.clockIdentity to fraction
             }
-            checkHands(beat, climber.beats.getOrNull(number - 1), number in climber.skippedAt, climber.plan, at)
+            checkHands(beat, climber.beats.getOrNull(number - 1), number in climber.skippedAt,
+                owed = number < climber.skippedSetAt, climber.plan, at)
         }
     }
 
-    private fun checkHands(beat: Beat, last: Beat?, skipped: Boolean, plan: SessionPlan, at: String) {
+    private fun checkHands(beat: Beat, last: Beat?, skipped: Boolean, owed: Boolean, plan: SessionPlan, at: String) {
         val shown = beat.snapshot
         if (shown.phase is RunnerPhase.Releasing) assertEquals(0, shown.secondsShown, at)
         for (side in listOf(Side.left, Side.right)) {
@@ -331,7 +335,9 @@ class WholeSessionTests {
             when (shown.phase) {
                 is RunnerPhase.Working -> if (shown.side == side) assertEquals(1f, fill, at)
                 is RunnerPhase.Releasing -> if (shown.handOnEdge == side) assertEquals(1f, fill, at)
-                is RunnerPhase.Armed -> if (shown.side == side) assertTrue(fill >= 0.97f, at)
+                // Rested, or within half a second of it. Skip set owes no rest.
+                is RunnerPhase.Armed -> if (shown.side == side && owed)
+                    assertTrue(fill > 1 - 0.55 / maxOf(1, plan.restSeconds), at)
                 else -> Unit
             }
             assertTrue(fill in 0f..1f, at)
@@ -452,7 +458,7 @@ class WholeSessionTests {
 
     // MARK: - Every kind of session, start to finish
 
-    private fun routine(mode: HandMode, perSide: Int = 3, hold: Int = 3, rest: Int = 6, pause: Int = 12,
+    private fun routine(mode: HandMode, perSide: Int = 3, hold: Int = 3, rest: Int = 8, pause: Int = 12,
                         leadIn: Int = 0, first: Side = Side.left) = SessionPlan(
         name = "Whole session", handMode = mode, startingHand = first, holdSeconds = hold, restSeconds = rest,
         setBreakSeconds = pause, leadInSeconds = leadIn,
@@ -502,8 +508,8 @@ class WholeSessionTests {
         return out
     }
 
-    /// 220 s a set and 30 s of rest for each hand, and 250 and 35 without a gauge, where 5 s to
-    /// change hands stand in for a pull that waits for its load.
+    /// 20 s of rest for each hand and 170 s a set, the other hand's pull being half of the rest.
+    /// Without a gauge the hands get 5 s to swap, which leaves 5 s to wait: the same 20.
     @Test fun tenOnTwentyOffSixPerSideTakesWhatItSays() {
         for (timerOnly in listOf(true, false)) {
             val climber = Climber(morning(), timerOnly = timerOnly)
@@ -515,16 +521,19 @@ class WholeSessionTests {
             // A hand on a gauge takes a beat to be believed, and lets go on the next one.
             val slack = if (timerOnly) 0.11 else 0.35
             val switch = if (timerOnly) 5 else 0
+            val wait = if (timerOnly) 5 else 10
+            val setLength = if (timerOnly) 175 else 170
             for (set in 1..2) {
                 val own = pulls.filter { it.set == set }
-                close(220.0 + 6 * switch, own.last().end - own.first().start, if (timerOnly) 2.5 else 4.0, "set $set")
+                close(setLength.toDouble(), own.last().end - own.first().start, if (timerOnly) 2.5 else 4.0, "set $set")
                 for (side in listOf(Side.left, Side.right)) {
                     val hand = own.filter { it.side == side }
                     assertEquals(6, hand.size)
-                    hand.zipWithNext { one, next -> close(30.0 + switch, next.start - one.end, slack * 3, "$side rests") }
+                    hand.zipWithNext { one, next -> close(20.0, next.start - one.end, slack * 3, "$side rests") }
                 }
             }
-            close(60.0, pulls[12].start - pulls[11].end, slack, "the break")
+            // The break and its lead-in are two clocks, each read every tenth of a second.
+            close(60.0, pulls[12].start - pulls[11].end, slack * 2, "the break")
             // Rep 1/6 to 6/6, twice each, on the phone and on the card.
             val seen = mutableListOf<String>()
             for (beat in climber.beats) {
@@ -535,19 +544,19 @@ class WholeSessionTests {
                 assertEquals("Set ${beat.snapshot.setNumber} of 2 · Rep ${rep.number} of 6", beat.card.content.subText)
             }
             assertEquals((1..2).flatMap { set -> (1..6).flatMap { listOf("$set $it/6 left", "$set $it/6 right") } }, seen)
-            assertEquals(5 + 220 + 60 + 220 + 12 * switch, PlanMath.totalSeconds(climber.plan, timerOnly))
-            if (timerOnly) close(565.0, climber.time, 5.0, "the session")
+            assertEquals(5 + setLength + 60 + setLength, PlanMath.totalSeconds(climber.plan, timerOnly))
+            if (timerOnly) close(415.0, climber.time, 5.0, "the session")
 
             // The file's own clock: what was asked between two pulls, and what went by.
             val rows = csv(log(climber), AnalysisExport.CSVDetail.pulls).filter { it["record"] == "pull" }
-            assertEquals(listOf(60, 0).flatMap { last -> List(6) { listOf(switch, 20) }.flatten().dropLast(1) + last }.map { "$it" },
+            assertEquals(listOf(60, 0).flatMap { last -> List(6) { listOf(switch, wait) }.flatten().dropLast(1) + last }.map { "$it" },
                 rows.map { it["planned_rest_s"] })
             assertEquals(List(24) { if (it % 12 == 0) "5" else "0" }, rows.map { it["planned_lead_in_s"] })
             rows.forEachIndexed { index, row ->
                 close(pulls[index].start, row.getValue("started_elapsed_s").toDouble(), 0.16, "pull ${index + 1}")
                 close(pulls[index].end, row.getValue("ended_elapsed_s").toDouble(), 0.16, "pull ${index + 1}")
-                if (index > 0) close(if (index == 12) 60.0 else if (index % 2 == 1) switch.toDouble() else 20.0,
-                    row.getValue("gap_before_s").toDouble(), slack + 0.1, "before pull ${index + 1}")
+                if (index > 0) close(if (index == 12) 60.0 else (if (index % 2 == 1) switch else wait).toDouble(),
+                    row.getValue("gap_before_s").toDouble(), slack * 2 + 0.1, "before pull ${index + 1}")
             }
 
             // One countdown over the whole break: 60 to 0, and a bar that never jumps.
@@ -555,7 +564,9 @@ class WholeSessionTests {
             pause.zipWithNext { one, next ->
                 if (one.snapshot.phase.isCountingDown && next.snapshot.phase.isCountingDown) {
                     assertTrue(one.snapshot.secondsShown - next.snapshot.secondsShown in 0..1, "${one.time}")
-                    close(0.1 / 60, (one.fraction ?: 0.0) - (next.fraction ?: 0.0), 0.0005, "bar at ${one.time}")
+                    // It may stand still for the beat between the two clocks.
+                    val step = (one.fraction ?: 0.0) - (next.fraction ?: 0.0)
+                    assertTrue(step > -1e-9 && step < 0.1 / 60 + 0.0005, "bar at ${one.time}: $step")
                     assertEquals(one.snapshot.clockIdentity, next.snapshot.clockIdentity)
                 }
             }
@@ -601,21 +612,25 @@ class WholeSessionTests {
             val card = RoutineSummary.previewing(draft)
             assertEquals(second, PlanMath.totalSeconds(plan, timerOnly = true), "$plan")
             val live = plan.executable
-            val said = second - if (plan.handMode != HandMode.alternateRounds) 0
-                else live.sets.sumOf { it.repsPerSide * minOf(5, PlanMath.rest(it, live)) }
+            // With a gauge the hands need no 5 s to swap, so a card says less.
+            val perHand = plan.handMode == HandMode.alternateRounds
+            val said = if (perHand) PlanMath.totalSeconds(plan) else second
+            assertTrue(said <= second)
             assertEquals(said, card.estimatedSeconds, "$plan")
             assertEquals(said, RoutineSummary.previewing(shared).estimatedSeconds)
             assertEquals(said, SessionTemplateEntity.from(draft, sortIndex = 0).estimatedSeconds)
             assertEquals(card.totalReps, runner.results.size)
             assertTrue(card.metaLine.endsWith(PlanMath.approxMinutes(said)), card.metaLine)
             // Set by set, as a row and the overview say it, with the breaks between them.
-            assertEquals(said, live.sets.sumOf { PlanMath.setSeconds(it, live) } + (live.sets.size - 1) * PlanMath.breakRest(live))
+            val rows = live.sets.sumOf { PlanMath.setSeconds(it, live) } + (live.sets.size - 1) * PlanMath.breakRest(live)
+            // A hand's rest may run on into the next set, which no row can say.
+            if (perHand) assertTrue(rows <= said, "$plan") else assertEquals(said, rows)
         }
     }
 
-    /// Without a gauge every gap is exact, so a hand's fill is a straight line from the end of
-    /// its pull to the start of its next one, and empty after its last.
-    @Test fun aHandFillsInAStraightLineToItsNextPull() {
+    /// A hand's fill is a straight line from the end of its pull over the rest that was typed,
+    /// whatever the other hand does, and after its last pull too.
+    @Test fun aHandFillsInAStraightLineOverItsOwnRest() {
         for ((leadIn, first) in listOf(0 to Side.left, 5 to Side.right)) {
             val climber = Climber(routine(HandMode.alternateRounds, perSide = 3, hold = 4, rest = 12, pause = 20,
                 leadIn = leadIn, first = first), timerOnly = true)
@@ -626,13 +641,9 @@ class WholeSessionTests {
                 for (side in listOf(Side.left, Side.right)) {
                     val own = pulls.filter { it.side == side }
                     val fill = (if (side == Side.left) beat.left else beat.right).toDouble()
+                    val pulling = own.any { beat.time > it.start - 0.001 && beat.time < it.end - 0.001 }
                     val last = own.lastOrNull { it.end <= beat.time + 0.001 }
-                    val next = own.firstOrNull { it.end > beat.time + 0.001 }
-                    val line = when {
-                        last == null -> 1.0
-                        next == null -> 0.0
-                        else -> minOf(1.0, (beat.time - last.end) / (next.start - last.end))
-                    }
+                    val line = if (last == null || pulling) 1.0 else minOf(1.0, (beat.time - last.end) / 12)
                     close(line, fill, 0.02, "$side at ${beat.time}")
                 }
             }

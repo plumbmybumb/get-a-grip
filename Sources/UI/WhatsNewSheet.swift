@@ -37,8 +37,8 @@ struct WhatsNewSheet: View {
                 .font(.system(.title2, weight: .bold))
                 .foregroundStyle(Ink.primary)
                 .accessibilityAddTraits(.isHeader)
-            row(.hand, String(localized: "Rest after both hands"),
-                String(localized: "Left, right, then rest. Edit a routine and tap Rest between pulls."))
+            row(.hand, String(localized: "Rest per hand"),
+                String(localized: "Each hand rests on its own timer. Edit a routine and tap Rest between pulls."))
             row(.symbol("glyph.profile"), String(localized: "Profiles"),
                 String(localized: "Train and test other people, each with their own history."))
             row(.handle, String(localized: "Your own exercises"),

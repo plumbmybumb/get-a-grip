@@ -72,7 +72,7 @@ fun RhythmSection(
                     update { it.copy(plan = it.plan.copy(holdSeconds = v)) }
                 }
                 RowDivider()
-                // Alternating hands can rest after every pull or after both hands. The row's own
+                // Alternating hands can rest between pulls, or each on its own timer. The row's own
                 // name says which, so the name is where it is chosen.
                 TimingStepper(
                     TimingKind.Rest, rhythm.restSeconds, handMode = rhythm.handMode,
@@ -118,7 +118,7 @@ fun RhythmSection(
                     selectedIndex = HandMode.pickerCases.indexOf(rhythm.handMode.pickerChoice),
                 ) { index ->
                     // Choosing the choice already showing writes nothing, so it cannot turn
-                    // "rest after both hands" off by accident.
+                    // "rest per hand" off by accident.
                     val mode = HandMode.pickerCases[index]
                     if (mode != rhythm.handMode.pickerChoice) {
                         update { it.copy(plan = it.plan.copy(handMode = mode)) }
@@ -186,7 +186,7 @@ fun TimingStepper(
 
 /// Which rest the typed number is.
 private val HandMode.restTitle: String
-    get() = L10n.tr(if (this == HandMode.alternateRounds) "Rest after both hands" else "Rest between pulls")
+    get() = L10n.tr(if (this == HandMode.alternateRounds) "Rest per hand" else "Rest between pulls")
 
 /// Both are "Alternate" in the hands control under them.
 private val REST_CHOICES = listOf(HandMode.alternateEachRep, HandMode.alternateRounds)

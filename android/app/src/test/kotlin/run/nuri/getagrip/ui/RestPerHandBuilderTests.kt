@@ -72,7 +72,7 @@ import kotlin.test.assertTrue
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h740dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class RestAfterBothHandsBuilderTests {
+class RestPerHandBuilderTests {
     @get:Rule val compose = createComposeRule()
 
     private val db = GetAGripDatabase.inMemory(RuntimeEnvironment.getApplication())
@@ -145,9 +145,9 @@ class RestAfterBothHandsBuilderTests {
         show(BuilderMode.Edit(seeded.id)) { saved = true }
         capture("edit-before")
         tapTitle("Rest between pulls")
-        compose.onNodeWithText("Rest after both hands").performClick()
+        compose.onNodeWithText("Rest per hand").performClick()
         compose.waitForIdle()
-        row("Rest after both hands").assertExists()
+        row("Rest per hand").assertExists()
         capture("edit-after")
         compose.onNodeWithText("Save").performClick()
         compose.waitUntil(5_000) { saved }
@@ -165,23 +165,23 @@ class RestAfterBothHandsBuilderTests {
     @Test fun theChoiceBelongsToAlternatingHandsAndStartsPlain() {
         store.stashDraft(RoutineDraft.starter)
         show(BuilderMode.AddAnother)
-        assertTrue("Rest after both hands" in actions("Rest between pulls"))
+        assertTrue("Rest per hand" in actions("Rest between pulls"))
         // The row's own actions stay what they were on every other row.
-        row("Rest between pulls").performCustomAccessibilityActionWithLabel("Rest after both hands")
+        row("Rest between pulls").performCustomAccessibilityActionWithLabel("Rest per hand")
         compose.waitForIdle()
-        assertTrue("Rest between pulls" in actions("Rest after both hands"))
-        compose.onNodeWithContentDescription("Left, right, then rest.").assertExists()
+        assertTrue("Rest between pulls" in actions("Rest per hand"))
+        compose.onNodeWithContentDescription("Left, right, left, right", substring = true).assertExists()
 
         // Still one of three hands, and choosing the one that is on changes nothing.
         compose.onNodeWithText("Alternate").performClick()
         compose.waitForIdle()
-        row("Rest after both hands").assertExists()
+        row("Rest per hand").assertExists()
 
         compose.onNodeWithText("One at a time").performClick()
         compose.waitForIdle()
-        assertFalse("Rest after both hands" in actions("Rest between pulls"), "only alternating hands offer it")
+        assertFalse("Rest per hand" in actions("Rest between pulls"), "only alternating hands offer it")
         tapTitle("Rest between pulls")
-        compose.onNodeWithText("Rest after both hands").assertDoesNotExist()
+        compose.onNodeWithText("Rest per hand").assertDoesNotExist()
 
         compose.onNodeWithText("Alternate").performClick()
         compose.waitForIdle()
@@ -191,9 +191,9 @@ class RestAfterBothHandsBuilderTests {
     @Test fun theMenuMarksTheRestThatIsOnAndGoesBack() {
         store.stashDraft(rounds())
         show(BuilderMode.AddAnother)
-        tapTitle("Rest after both hands")
+        tapTitle("Rest per hand")
         // The menu is its own window, so its items are the only two texts with these words.
-        compose.onAllNodes(hasText("Rest after both hands") and hasClickAction()).assertCountEquals(1)
+        compose.onAllNodes(hasText("Rest per hand") and hasClickAction()).assertCountEquals(1)
         compose.onNodeWithText("Rest between pulls").performClick()
         compose.waitForIdle()
         row("Rest between pulls").assertExists()
@@ -215,17 +215,17 @@ class RestAfterBothHandsBuilderTests {
         compose.onNodeWithText("Alternate").performClick()
         capture("wide")
         row("Rest between pulls").performTouchInput { click(Offset(open.right - 4f, open.center.y)) }
-        compose.onNode(hasText("Rest after both hands") and hasClickAction()).assertExists()
+        compose.onNode(hasText("Rest per hand") and hasClickAction()).assertExists()
     }
 
     @Test @Config(qualifiers = "fr-w360dp-h740dp-xhdpi")
     fun theArrowsStandAfterTheLastWordOfATitleOfTwoLines() {
         store.stashDraft(rounds())
         show(BuilderMode.AddAnother, fontScale = 1.3f)
-        val both = titleInk(tr("Rest after both hands"))
+        val both = titleInk(tr("Rest per hand"))
         // Two lines: the arrows are on the second one, and what they belong to is before them.
         assertTrue(both.height > 60, "$both")
-        val last = titleInk(tr("Rest after both hands"), below = both.center.y)
+        val last = titleInk(tr("Rest per hand"), below = both.center.y)
         assertTrue(last.width > 32 * 1.3f * 2, "a word stands before the arrows: $last")
         capture("french-larger")
     }
@@ -248,8 +248,8 @@ class RestAfterBothHandsBuilderTests {
         compose.onAllNodes(hasStateDescription("Collapsed") and hasClickAction())[0].performClick()
         compose.onNodeWithText("Custom timing").performScrollTo().performClick()
         compose.waitForIdle()
-        row("Rest after both hands").performScrollTo().assertExists()
-        assertFalse("Rest between pulls" in actions("Rest after both hands"))
+        row("Rest per hand").performScrollTo().assertExists()
+        assertFalse("Rest between pulls" in actions("Rest per hand"))
         capture("custom-timing")
     }
 
@@ -265,10 +265,10 @@ class RestAfterBothHandsBuilderTests {
     @Test fun theLongerNameKeepsPageOneOnOneScreenInFrench() {
         store.stashDraft(rounds())
         show(BuilderMode.AddAnother, dark = true)
-        row(tr("Rest after both hands")).assertExists()
+        row(tr("Rest per hand")).assertExists()
         assertFitsOneScreen()
         capture("french-dark")
-        tapTitle(tr("Rest after both hands"))
+        tapTitle(tr("Rest per hand"))
         compose.waitForIdle()
         capture("french-dark-menu", menu = true)
     }
@@ -277,11 +277,11 @@ class RestAfterBothHandsBuilderTests {
     @Test fun theLongerNameReadsAtTheLargestText() {
         store.stashDraft(rounds())
         show(BuilderMode.AddAnother, fontScale = 2f)
-        row(tr("Rest after both hands")).assertExists()
+        row(tr("Rest per hand")).assertExists()
         capture("french-largest")
     }
 
-    /// Both hands of one rep stand together, and the rest after them is the wide gap.
+    /// Both hands of one rep stand together, and the wide gap is the wait before the next one.
     @Test fun theHandMarksGroupIntoPairs() {
         compose.setContent {
             GetAGripTheme(darkTheme = false) {

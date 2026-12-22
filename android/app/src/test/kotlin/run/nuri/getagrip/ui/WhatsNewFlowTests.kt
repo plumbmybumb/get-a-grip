@@ -425,7 +425,7 @@ class WhatsNewFlowTests {
     private companion object {
         val EVERY_LINE = listOf(
             "What's new",
-            "Rest after both hands", "Left, right, then rest. Edit a routine and tap Rest between pulls.",
+            "Rest per hand", "Each hand rests on its own timer. Edit a routine and tap Rest between pulls.",
             "Profiles", "Train and test other people, each with their own history.",
             "Your own exercises", "Wrists, biceps, anything. Tap Other exercise… when you pick a grip.",
             "Backup", "Move your training to another device, from Settings.",

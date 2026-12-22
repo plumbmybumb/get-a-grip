@@ -3,7 +3,7 @@
 
 import SwiftUI
 
-// MARK: - Both hands, for a routine that rests after both hands
+// MARK: - Both hands, for a routine that rests per hand
 
 // One hand pulls while the other rests, so the screen draws both: a hand empties as it lets
 // go and fills back up until its next pull is due. The fill is the whole message — there are

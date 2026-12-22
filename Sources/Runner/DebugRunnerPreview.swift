@@ -19,7 +19,7 @@ enum RunnerCuePreviewPhase {
     }
 }
 
-/// `-previewRunnerRounds <moment>`: a routine that rests after both hands, stopped at the
+/// `-previewRunnerRounds <moment>`: a routine that rests per hand, stopped at the
 /// named moment of set 1, rep 3. Add `-previewRunnerTimer`, `-previewRunnerPinch`,
 /// `-previewRunnerExercise <name>`, `-previewRunnerNewGrip`, `-previewRunnerNoTarget`, `-previewRunnerActivity` (the real
 /// Live Activity), `-previewRunnerPlainHands` (the ordinary alternating screen, to compare)
@@ -256,7 +256,8 @@ private final class RunnerCuePreviewState {
         let next = arguments.contains("-previewRunnerNewGrip")
             ? GripSpec(edgeMM: 20, fingers: .frontTwo, position: .openHand) : grip
         var draft = RoutineDraft.blank(named: "Daily no-hangs")
-        draft.plan.handMode = arguments.contains("-previewRunnerPlainHands") ? .alternateEachRep : .alternateRounds
+        let plain = arguments.contains("-previewRunnerPlainHands")
+        draft.plan.handMode = plain ? .alternateEachRep : .alternateRounds
         draft.plan.sets = [grip, next].map { SetPlan(grip: $0, repsPerSide: 6) }
         if !arguments.contains("-previewRunnerNoTarget") {
             for index in draft.plan.sets.indices {
@@ -265,7 +266,7 @@ private final class RunnerCuePreviewState {
             }
         }
         draft.plan.holdSeconds = 10
-        draft.plan.restSeconds = 20
+        draft.plan.restSeconds = plain ? 20 : 30
         draft.plan.setBreakSeconds = 60
         draft.plan.leadInSeconds = 10
         template = SessionTemplate(draft: draft, sortIndex: 0)
@@ -285,9 +286,11 @@ private final class RunnerCuePreviewState {
         var micros: UInt32 = 0
         func pull(_ kg: Double, seconds: Double) {
             if timerOnly { return wait(seconds) }
-            for _ in 0..<Int((seconds * 10).rounded()) {
+            for reading in 1...Int((seconds * 10).rounded()) {
                 client.emit(kg: kg, micros: micros)
                 micros &+= 100_000
+                // The other hand rests meanwhile.
+                if reading.isMultiple(of: 5) { wait(0.5) }
             }
         }
         // In steps, as the ticker would: the engine credits a late tick with one second.
@@ -300,7 +303,7 @@ private final class RunnerCuePreviewState {
             for index in 0..<count {
                 pull(13.2, seconds: 10.2)
                 letGo()
-                wait(index.isMultiple(of: 2) ? (timerOnly ? 5 : 0) : 20)
+                wait(index.isMultiple(of: 2) ? (timerOnly ? 5 : 0) : (timerOnly && !plain ? 15 : 20.5))
             }
         }
 

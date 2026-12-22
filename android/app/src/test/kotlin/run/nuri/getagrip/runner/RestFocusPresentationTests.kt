@@ -152,10 +152,10 @@ class RestFocusPresentationTests {
         }
     }
 
-    /// Resting after both hands, the 10 s threshold does not apply: the summary is up for every
+    /// Resting per hand, the 10 s threshold does not apply: the summary is up for every
     /// gap and every count-in, and gone while a pull is due.
     @Test fun withBothHandsOnScreenEveryGapAndCountInUsesTheSummary() {
-        Harness(rest = 6, setBreak = 9, reps = 2, leadIn = 5, mode = HandMode.alternateRounds).use { h ->
+        Harness(rest = 12, setBreak = 9, reps = 2, leadIn = 5, mode = HandMode.alternateRounds).use { h ->
             val seen = mutableListOf<Pair<String, Boolean>>()
             repeat(500) {
                 val shown = h.session.snapshot
@@ -181,9 +181,9 @@ class RestFocusPresentationTests {
             assertTrue(h.session.leftRecovery < 0.02f)
             assertEquals(1f, h.session.rightRecovery, "it has not pulled yet")
             h.tick(15.0)
-            assertTrue(h.session.snapshot.phase is RunnerPhase.Resting && !h.session.snapshot.isHandSwitch)
-            // Left waits 5 + 10 + 20 s, right the same after its own pull.
-            assertEquals(15f / 35, h.session.leftRecovery, 0.01f)
+            assertTrue(h.session.snapshot.phase is RunnerPhase.Resting)
+            // 15 of left's 20 s went by in the switch and the right hand's pull.
+            assertEquals(15f / 20, h.session.leftRecovery, 0.01f)
             assertTrue(h.session.rightRecovery < 0.02f)
         }
         Harness(mode = HandMode.alternateEachRep).use { h ->

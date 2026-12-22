@@ -621,8 +621,8 @@ private func scenarios() -> [(name: String, input: AnalysisExport.Input)] {
     out.append(("set-break-with-lead-in", makeInput(
         sessions: [twoSetSession(name: "Two sets", mode: .alternateEachRep, firstSetID: 931)])))
 
-    // The same two sets resting after both hands: 5 s for the switch, the rest after the
-    // second hand, and the right hand first.
+    // The same two sets with rest per hand, the right hand first: nothing before the second
+    // hand, then what the first one's rest has left.
     out.append(("rest-after-both-hands", makeInput(
         sessions: [twoSetSession(name: "Both, then rest", mode: .alternateRounds, firstSetID: 933,
                                  startingHand: .right)])))

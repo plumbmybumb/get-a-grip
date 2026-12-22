@@ -115,7 +115,7 @@ internal fun WhatsNewSheet(onClose: () -> Unit) {
             ) {
                 Text(tr("What's new"), style = MaterialTheme.typography.headlineSmall, color = palette.inkPrimary,
                     modifier = Modifier.semantics { heading() })
-                News(tr("Rest after both hands"), tr("Left, right, then rest. Edit a routine and tap Rest between pulls.")) {
+                News(tr("Rest per hand"), tr("Each hand rests on its own timer. Edit a routine and tap Rest between pulls.")) {
                     HandMark()
                 }
                 News(tr("Profiles"), tr("Train and test other people, each with their own history.")) {

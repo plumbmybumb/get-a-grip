@@ -888,7 +888,7 @@ object RunnerScenarios {
         }
     }
 
-    // MARK: - LET GO, the break and the rest after both hands
+    // MARK: - LET GO, the break and the rest per hand
 
     /// 0 s to the other hand: LET GO whatever the routine says about its rests, and for as
     /// long as the hand holds on. Without it the second pull starts on the first one's load.
@@ -1101,38 +1101,40 @@ object RunnerScenarios {
 
     private val frontTwo = GripSpec(15, FingerSet.frontTwo, GripPosition.halfCrimp)
 
-    /// Two reps, then one on another grip, so each hand has its own next grip to show.
-    private fun rounds(startingHand: Side = Side.left): SessionPlan = plan(
-        reps = 2, sets = 2, hold = 2, rest = 6, setBreak = 9, leadIn = 3,
+    /// Some reps, then one on another grip, so each hand has its own next grip to show.
+    private fun rounds(startingHand: Side = Side.left, reps: Int = 2, rest: Int = 6): SessionPlan = plan(
+        reps = reps, sets = 2, hold = 2, rest = rest, setBreak = 9, leadIn = 3,
         mode = HandMode.alternateRounds, startingHand = startingHand,
     ).let { p -> p.copy(sets = listOf(p.sets[0], p.sets[1].copy(grip = frontTwo, repsPerSide = 1))) }
 
-    /// Left, right as soon as it lets go, the rest: 2 + 6 = 8 s of rest for each hand.
-    private fun restAfterBothHands() = RunnerTrace("rest-after-both-hands", rounds()).apply {
+    /// Left, right as soon as it lets go, then what is left of left's 6 s: about 3, about 1 when
+    /// right holds on for 2 s more, and none when right is slow to pull.
+    private fun restAfterBothHands() = RunnerTrace("rest-after-both-hands", rounds(reps = 4)).apply {
         start()
         show()
         wait(3.2)
         show()
-        repeat(6) {
+        repeat(10) { pull ->
+            if (pull == 5) wait(4.0)
             hold(pulling, 1.0)
             show()
-            hold(pulling, 1.4)
+            hold(pulling, if (pull == 3) 3.4 else 1.4)
             show()
             letGo()
             show()
-            wait(2.5)
+            wait(0.5)
             show()
-            wait(7.0)
+            wait(if (pull == 7) 9.0 else if (pull % 2 == 1) 3.0 else 0.2)
             show()
         }
     }
 
-    /// The same routine with no gauge to wait for: 5 s to switch hands before the second one.
+    /// The same routine with no gauge to wait for: never less than 5 s to swap hands.
     private fun restAfterBothHandsWithoutAGauge() = RunnerTrace(
-        "rest-after-both-hands-without-a-gauge", rounds(), timerOnly = true,
+        "rest-after-both-hands-without-a-gauge", rounds(rest = 14), timerOnly = true,
     ).apply {
         start()
-        repeat(22) {
+        repeat(24) {
             wait(2.0)
             show()
         }
@@ -1145,7 +1147,7 @@ object RunnerScenarios {
     ).apply {
         start()
         wait(3.2)
-        // Skipped while it runs: the full rest, or the left hand would be on at once.
+        // Skipped while it runs: the left hand has not pulled yet, so it is on at once.
         hold(pulling, 1.0)
         letGo()
         send(RunnerEvent.SkipRep)

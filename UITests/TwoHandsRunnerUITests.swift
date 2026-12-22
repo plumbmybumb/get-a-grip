@@ -3,7 +3,7 @@
 
 import XCTest
 
-/// The runner of a routine that rests after both hands, at one real moment per launch
+/// The runner of a routine with a rest per hand, at one real moment per launch
 /// (`-previewRunnerRounds`), and the builder row that turns it on.
 @MainActor
 final class TwoHandsRunnerUITests: XCTestCase {
@@ -186,15 +186,15 @@ final class TwoHandsRunnerUITests: XCTestCase {
         attachScreenshot(app, name: "Builder — rest between pulls")
 
         openMenu(between)
-        let choice = app.buttons["Rest after both hands"].firstMatch
+        let choice = app.buttons["Rest per hand"].firstMatch
         XCTAssertTrue(choice.waitForExistence(timeout: 3))
         attachScreenshot(app, name: "Builder — the two rests")
         choice.tap()
-        let after = row("Rest after both hands", in: app)
+        let after = row("Rest per hand", in: app)
         XCTAssertTrue(after.waitForExistence(timeout: 3))
         XCTAssertEqual(after.value as? String, seconds)
         XCTAssertTrue(app.buttons["Alternate"].firstMatch.isSelected)
-        attachScreenshot(app, name: "Builder — rest after both hands")
+        attachScreenshot(app, name: "Builder — rest per hand")
 
         // Alternate again changes nothing; another choice turns it off, and Alternate then
         // starts plain.
@@ -203,7 +203,7 @@ final class TwoHandsRunnerUITests: XCTestCase {
         app.buttons["Both"].firstMatch.tap()
         XCTAssertTrue(between.waitForExistence(timeout: 3))
         openMenu(between)
-        XCTAssertFalse(app.buttons["Rest after both hands"].waitForExistence(timeout: 1),
+        XCTAssertFalse(app.buttons["Rest per hand"].waitForExistence(timeout: 1),
                        "Both hands at once have only one rest")
         app.buttons["Alternate"].firstMatch.tap()
         XCTAssertTrue(between.exists)
@@ -220,9 +220,9 @@ final class TwoHandsRunnerUITests: XCTestCase {
         let between = row("Rest between pulls", in: app)
         XCTAssertTrue(between.waitForExistence(timeout: 8))
         openMenu(between)
-        app.buttons["Rest after both hands"].firstMatch.tap()
+        app.buttons["Rest per hand"].firstMatch.tap()
         app.buttons["Next"].firstMatch.tap()
-        let own = row("Rest after both hands", in: app)
+        let own = row("Rest per hand", in: app)
         waitFor(own, NSPredicate(format: "value == %@", "15 seconds"), timeout: 5)
         reveal(own, in: app)
         openMenu(own)

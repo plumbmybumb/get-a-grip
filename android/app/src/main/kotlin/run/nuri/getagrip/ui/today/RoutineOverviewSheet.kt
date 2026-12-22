@@ -273,7 +273,8 @@ private fun OverviewSet(set: SetPlan, plan: SessionPlan, index: Int) {
                     buildList {
                         add(tr("%s hold", PlanMath.durationText(PlanMath.hold(set, plan))))
                         if (PlanMath.repCount(set, plan.handMode) > 1) {
-                            add(tr("%s rest", PlanMath.durationText(PlanMath.rest(set, plan))))
+                            val rest = PlanMath.durationText(PlanMath.rest(set, plan))
+                            add(if (plan.handMode == HandMode.alternateRounds) tr("%s rest per hand", rest) else tr("%s rest", rest))
                         }
                     }.joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium, color = palette.inkSecondary,
@@ -289,12 +290,9 @@ private fun OverviewSet(set: SetPlan, plan: SessionPlan, index: Int) {
 internal fun overviewHandOrder(mode: HandMode, startingHand: Side = Side.left): String {
     val startsRight = startingHand == Side.right
     return when (mode) {
-        HandMode.alternateEachRep ->
+        HandMode.alternateEachRep, HandMode.alternateRounds ->
             if (startsRight) L10n.tr("Hands swap every pull, right first.")
             else L10n.tr("Hands swap every pull, left first.")
-        HandMode.alternateRounds ->
-            if (startsRight) L10n.tr("Right, left, then rest.")
-            else L10n.tr("Left, right, then rest.")
         HandMode.alternateEachSet ->
             if (startsRight) L10n.tr("Right hand first, then left, in each set.")
             else L10n.tr("Left hand first, then right, in each set.")

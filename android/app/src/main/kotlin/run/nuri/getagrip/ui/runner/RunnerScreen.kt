@@ -228,7 +228,7 @@ fun RunnerHost(
     }
 }
 
-/// The hand under the camera. A routine that rests after both hands draws both of them in the
+/// The hand under the camera. A routine that rests per hand draws both of them in the
 /// panel, where a third one overhead only repeated the grip (Nuri, 2026-12-22), so there the
 /// panel moves up into its place.
 @Composable

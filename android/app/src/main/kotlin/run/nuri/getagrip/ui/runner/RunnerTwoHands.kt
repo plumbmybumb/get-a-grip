@@ -62,7 +62,7 @@ import run.nuri.getagrip.ui.theme.LocalGripPalette
 import run.nuri.getagrip.ui.theme.armedText
 import run.nuri.getagrip.ui.units.WeightUnits
 
-// THE TWO HANDS — the runner of a routine that rests after both hands. A hand empties when it
+// THE TWO HANDS — the runner of a routine that rests per hand. A hand empties when it
 // lets go and refills as it rests, so which one is ready is seen before anything is read. The
 // word says what to do, and no number is spent on a hand.
 //

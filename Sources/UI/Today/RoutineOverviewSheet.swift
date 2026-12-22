@@ -202,14 +202,10 @@ struct RoutineOverviewSheet: View {
     private var handExplanation: String {
         let startsRight = plan.startingHand == .right
         switch plan.handMode {
-        case .alternateEachRep:
+        case .alternateEachRep, .alternateRounds:
             return startsRight
                 ? String(localized: "Hands swap every pull, right first.")
                 : String(localized: "Hands swap every pull, left first.")
-        case .alternateRounds:
-            return startsRight
-                ? String(localized: "Right, left, then rest.")
-                : String(localized: "Left, right, then rest.")
         case .alternateEachSet:
             return startsRight
                 ? String(localized: "Right hand first, then left, in each set.")
@@ -232,7 +228,9 @@ struct RoutineOverviewSheet: View {
         var text = String(localized: "\(PlanMath.durationText(PlanMath.hold(set, in: plan))) hold")
         // A one-pull set has no intra-set rest. Its break belongs to the connector.
         if PlanMath.repCount(set, mode: plan.handMode) > 1 {
-            text += " · " + String(localized: "\(PlanMath.durationText(PlanMath.rest(set, in: plan))) rest")
+            let rest = PlanMath.durationText(PlanMath.rest(set, in: plan))
+            text += " · " + (plan.handMode == .alternateRounds ? String(localized: "\(rest) rest per hand")
+                                                               : String(localized: "\(rest) rest"))
         }
         return text
     }

@@ -147,7 +147,8 @@ class TwoHandsRunnerTests {
     /// The two small hands and the grip stand above the ring in every phase, the word is inside
     /// it, and nothing waits for a hand to let go.
     private fun noGauge(name: String, fontScale: Float = 1f, grip: GripSpec = TwoHandsSession.FOUR) {
-        TwoHandsSession(timerOnly = true, firstGrip = grip).use { h ->
+        // 30 s of rest leaves 15 to wait once the other hand has pulled.
+        TwoHandsSession(timerOnly = true, firstGrip = grip, rest = 30).use { h ->
             show(h, fontScale = fontScale)
             val ring = mutableListOf<Rect>()
             fun moment(step: String, word: String, nextHand: String?) {
@@ -356,7 +357,7 @@ class TwoHandsRunnerTests {
 
     /// A resting hand fills on screen, from the bottom.
     @Test fun aRestingHandFillsFromTheBottom() {
-        TwoHandsSession().use { h ->
+        TwoHandsSession(rest = 60).use { h ->
             show(h)
             compose.runOnIdle { h.advance(5.5, 0.0); h.pullOut(); h.advance(5.0, 0.0); h.pullOut(); h.advance(4.0, 0.0) }
             compose.waitForIdle()
@@ -420,10 +421,10 @@ class TwoHandsRunnerTests {
     @OptIn(InternalComposeTracingApi::class)
     @Test fun aSecondOfSamplesNeverRecomposesTheHands() {
         val bodies = ConcurrentHashMap<String, AtomicInteger>()
-        TwoHandsSession().use { h ->
+        TwoHandsSession(rest = 60).use { h ->
             show(h)
             // Into the second rep, so the right hand is part-way back while the left one pulls.
-            compose.runOnIdle { h.advance(5.5, 0.0); h.pullOut(); h.advance(5.5, 0.0); h.pullOut(); h.advance(20.5, 0.0); h.advance(1.0, 13.0) }
+            compose.runOnIdle { h.advance(5.5, 0.0); h.pullOut(); h.advance(5.5, 0.0); h.pullOut(); h.advance(45.0, 0.0); h.advance(1.0, 13.0) }
             compose.waitForIdle()
             assertTrue(h.session.snapshot.phase is RunnerPhase.Working, "${h.session.snapshot.phase}")
             val before = h.session.rightRecovery
@@ -481,7 +482,7 @@ class TwoHandsRunnerTests {
 
     /// Its bar fills from left to right in both places, and the cords keep their colour.
     @Test fun aRestingHandlesBarFillsFromTheLeft() {
-        TwoHandsSession(firstGrip = exercise("Wrist flexion")).use { h ->
+        TwoHandsSession(firstGrip = exercise("Wrist flexion"), rest = 60).use { h ->
             show(h)
             compose.runOnIdle { h.advance(5.5, 0.0); h.pullOut(); h.advance(5.0, 0.0); h.pullOut(); h.advance(4.0, 0.0) }
             compose.waitForIdle()
@@ -557,7 +558,7 @@ internal fun ComposeTestRule.assertWordsFit(within: String) {
 private const val LONGEST = "Flexion du poignet avec un halte"
 private const val LONGEST_NEXT = "Rotation externe épaule élastiqu"
 
-/// A routine that rests after both hands, driven by samples: 10 s on, 20 s after the pair, a 60 s
+/// A routine that rests per hand, driven by samples: 10 s on, 20 s of rest for each hand, a 60 s
 /// break with a 5 s lead-in, and a second set on another grip.
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class TwoHandsSession(
@@ -567,6 +568,7 @@ internal class TwoHandsSession(
     timerOnly: Boolean = false,
     connected: Boolean = true,
     reps: Int = 2,
+    rest: Int = 20,
 ) : AutoCloseable {
     val clock = FakeClock()
     private val scope = CoroutineScope(UnconfinedTestDispatcher(TestCoroutineScheduler()))
@@ -580,7 +582,7 @@ internal class TwoHandsSession(
             SetPlan(grip = firstGrip, repsPerSide = reps,
                 targetLoKg = 12.5, targetHiKg = 14.0),
             SetPlan(grip = secondGrip, repsPerSide = reps, targetLoKg = 8.0, targetHiKg = 9.5),
-        ), handMode = handMode, holdSeconds = 10, restSeconds = 20, setBreakSeconds = 60, leadInSeconds = 5),
+        ), handMode = handMode, holdSeconds = 10, restSeconds = rest, setBreakSeconds = 60, leadInSeconds = 5),
         routineName = "Two hands", device = device, scope = scope, clock = clock, timerOnly = timerOnly,
     ).also { it.begin() }
     private var micros = 0u

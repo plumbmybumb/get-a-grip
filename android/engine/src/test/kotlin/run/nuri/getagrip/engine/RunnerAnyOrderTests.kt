@@ -52,7 +52,8 @@ class RunnerAnyOrderTests {
     /// Whose load is on the edge, from the readings alone. A pull never starts on the other
     /// hand's, not even one from before the link went.
     private class Edge {
-        private var holder: Side? = null
+        var holder: Side? = null
+            private set
 
         fun follow(event: RunnerEvent, was: Before, now: SessionRunner, started: Boolean, name: String) {
             when (event) {
@@ -84,6 +85,7 @@ class RunnerAnyOrderTests {
         val fraction = session.runner.phaseRemainingFraction(session.now)
         val left = session.recovery(Side.left)
         val right = session.recovery(Side.right)
+        val time = session.now
     }
 
     @Test
@@ -95,6 +97,7 @@ class RunnerAnyOrderTests {
             val session = SessionDriver(plan, timerOnly = timerOnly)
             var linkUp = !timerOnly
             val edge = Edge()
+            var waived = false
 
             fun step(move: Int) {
                 when (move) {
@@ -124,7 +127,9 @@ class RunnerAnyOrderTests {
                     if (session.runner.isFinished) break
                     val before = Before(session)
                     step(move)
-                    check(session, before, skipped = move == 10 || move == 11, linkUp = linkUp, name = "seed $seed")
+                    if (session.runner.results.size > before.results) waived = session.last == RunnerEvent.SkipSet
+                    check(session, before, skipped = move == 10 || move == 11, linkUp = linkUp,
+                        holder = edge.holder, waived = waived, name = "seed $seed")
                     if (!timerOnly) {
                         val started = RunnerCue.RepStarted in session.cues.drop(before.cues)
                         edge.follow(session.last, before, session.runner, started, "seed $seed")
@@ -150,17 +155,21 @@ class RunnerAnyOrderTests {
         }
     }
 
-    private fun check(session: SessionDriver, was: Before, skipped: Boolean, linkUp: Boolean, name: String) {
+    private fun check(
+        session: SessionDriver, was: Before, skipped: Boolean, linkUp: Boolean, holder: Side?, waived: Boolean,
+        name: String,
+    ) {
         val now = session.runner
         val new = session.cues.drop(was.cues)
 
         assertFalse(RunnerCue.RestTick(0) in new || RunnerCue.LeadInTick(0) in new, "$name: a countdown of 0 s")
         if (now.phase is RunnerPhase.Releasing) assertTrue(linkUp, "$name: LET GO that nothing can observe")
 
-        // A pull handed straight over to the other hand never finds this one still loaded.
+        // A pull handed straight over to the other hand never finds this one still loaded. (Skip
+        // set may come back round to the hand on the edge, which is one continuous hold.)
         val slot = now.currentSlot
         if (slot != null && was.slot != null && was.slot.side != slot.side && linkUp &&
-            was.total == null && RunnerCue.Armed(slot.side) in new
+            was.total == null && RunnerCue.Armed(slot.side) in new && holder != slot.side
         ) {
             assertTrue(
                 now.currentKg < maxOf(0.5, slot.targetBand?.start ?: now.plan.thresholdKg),
@@ -176,6 +185,13 @@ class RunnerAnyOrderTests {
         }
 
         if (now.plan.handMode != HandMode.alternateRounds) return
+        // Nobody is asked to pull with more than half a second of their own rest to go, except
+        // after Skip set, which owes no rest.
+        if (!waived && slot != null && (RunnerCue.Armed(slot.side) in new || RunnerCue.RepStarted in new)) {
+            val level = if (slot.side == Side.left) was.left else was.right
+            val left = (1 - level) * now.plan.restSeconds - (session.now - was.time)
+            assertTrue(left < 0.5 + 1e-9, "$name: ${slot.side} asked to pull with $left s of rest to go")
+        }
         for ((side, previous) in listOf(Side.left to was.left, Side.right to was.right)) {
             val level = session.recovery(side)
             assertTrue(level in 0.0..1.0, "$name: $side at $level")

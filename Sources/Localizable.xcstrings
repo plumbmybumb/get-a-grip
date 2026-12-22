@@ -545,6 +545,16 @@
         }
       }
     },
+    "%@ rest per hand": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ de repos par main"
+          }
+        }
+      }
+    },
     "%@ t": {
       "localizations": {
         "fr": {
@@ -2816,12 +2826,12 @@
         }
       }
     },
-    "Alternate, rest after both hands": {
+    "Alternate, rest per hand": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alterner, repos après les deux mains"
+            "value": "Alterner, repos par main"
           }
         }
       }
@@ -4746,6 +4756,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chaque appareil envoie ses propres rappels. Une séance enregistrée les coupe partout une fois synchronisée."
+          }
+        }
+      }
+    },
+    "Each hand gets its own rest.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque main a son propre repos."
+          }
+        }
+      }
+    },
+    "Each hand rests on its own timer. Edit a routine and tap Rest between pulls.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque main a son propre repos. Modifie une routine et touche Repos entre tirages."
           }
         }
       }
@@ -6724,26 +6754,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gauche, droite, gauche, droite — %@"
-          }
-        }
-      }
-    },
-    "Left, right, then rest.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gauche, droite, puis repos."
-          }
-        }
-      }
-    },
-    "Left, right, then rest. Edit a routine and tap Rest between pulls.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gauche, droite, puis repos. Modifie une routine et touche Repos entre tirages."
           }
         }
       }
@@ -9548,22 +9558,22 @@
         }
       }
     },
-    "Rest after both hands": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repos après les deux mains"
-          }
-        }
-      }
-    },
     "Rest between pulls": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Repos entre tirages"
+          }
+        }
+      }
+    },
+    "Rest per hand": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repos par main"
           }
         }
       }
@@ -9730,16 +9740,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Droite, gauche, droite, gauche — %@"
-          }
-        }
-      }
-    },
-    "Right, left, then rest.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Droite, gauche, puis repos."
           }
         }
       }

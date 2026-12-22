@@ -254,8 +254,9 @@ files, of which 144 are CSV:
   `phase` is `idle|leadIn:<slot>|armed:<slot>|working:<slot>|releasing:<slot>|resting:<slot>|paused(<inner>)|finished`.
   `shows` is on the steps where a scenario stops to look at the screen (`RunnerTrace.show()`):
   `{phase, left, right, leftGrip, rightGrip, handSwitch, breakLeadIn, rep, seconds, total,
-  fraction}`. `left` and `right` are how far each hand has recovered, 0–1, and the two grips its
-  next pull; all four are null unless the routine rests after both hands. `rep` is the counter,
+  fraction}`. `left` and `right` are how much of its own rest each hand has had, 0–1, and the two
+  grips its next pull; all four are null unless the routine rests per hand. `handSwitch` is only
+  ever true without a gauge, where two pulls never stand closer than 5 s. `rep` is the counter,
   `"3/6"`. `seconds`, `total` and `fraction` are the running countdown. A null is asserted like
   any other value, and numbers are compared within 1e-9.
   In `custom-exercise` the grip is an exercise, which the runner times like every other.

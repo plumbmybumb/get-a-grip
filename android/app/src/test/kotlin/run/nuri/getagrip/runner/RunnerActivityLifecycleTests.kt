@@ -119,13 +119,13 @@ class RunnerActivityLifecycleTests {
         assertEquals(1, activity.ends)
         assertEquals(1, service.ends)
     }
-    /// A routine that rests after both hands, with no gauge: hold, a 5 s switch, hold, rest.
+    /// A routine that rests per hand, with no gauge: hold, a 5 s switch, hold, rest.
     @Test fun theSwitchIsPushedOnceWithItsClockTheNextHandAndTheRepInItsSet() {
         val clock = FakeClock()
         val activity = ActivityRecorder()
         val session = RunnerSession(
             plan = SessionPlan(sets = listOf(SetPlan(repsPerSide = 6)), handMode = HandMode.alternateRounds,
-                holdSeconds = 10, restSeconds = 20, leadInSeconds = 0),
+                holdSeconds = 10, restSeconds = 30, leadInSeconds = 0),
             routineName = "Switch", device = DeviceStore(RecordingProgressorClient(), scope = inertScope(), clock = clock),
             scope = inertScope(), clock = clock, timerOnly = true, activity = activity, service = ServiceRecorder(),
         )

@@ -56,6 +56,7 @@
     <string name="s_of_each_hand_s_max">%1$s of each hand\'s max · %2$s %3$s</string>
     <string name="s_of_each_hand_s_max_kg">%1$s of each hand\'s max · %2$s kg</string>
     <string name="s_rest_1bd51a">%s rest</string>
+    <string name="s_rest_per_hand_2fef6d">%s rest per hand</string>
     <string name="s_t">%s t</string>
     <string name="s_under_tension_cf82bb">%s under tension</string>
     <string name="s_under_tension_per_side">%s under tension per side</string>
@@ -293,7 +294,7 @@
     <string name="s_already_the_last_set">Already the last set</string>
     <string name="s_alternate">Alternate</string>
     <string name="s_alternate_each_pull">Alternate each pull</string>
-    <string name="s_alternate_rest_after_both_hands">Alternate, rest after both hands</string>
+    <string name="s_alternate_rest_per_hand">Alternate, rest per hand</string>
     <string name="s_apply">Apply</string>
     <string name="s_at_the_climbing_gym_d41f29">At the climbing gym</string>
     <string name="s_average">Average</string>
@@ -479,6 +480,8 @@
     <string name="s_every_day">EVERY DAY</string>
     <string name="s_each_bar_is_one_pull_s_average_critical_force_is_the_mea">Each bar is one pull\'s average. Critical force is the mean of pulls %1$d–%2$d.</string>
     <string name="s_each_device_sends_its_own_reminders_a_logged_session_sil">Each device sends its own reminders. A logged session silences them everywhere once synced.</string>
+    <string name="s_each_hand_gets_its_own_rest">Each hand gets its own rest.</string>
+    <string name="s_each_hand_rests_on_its_own_timer_edit_a_routine_and_tap">Each hand rests on its own timer. Edit a routine and tap Rest between pulls.</string>
     <string name="s_earlier_max_for_recorded">Earlier max for %1$s. %2$s %3$s, recorded %4$s.</string>
     <string name="s_earlier_max_for_kilograms_recorded">Earlier max for %1$s. %2$s kilograms, recorded %3$s.</string>
     <string name="s_earlier_records">Earlier records</string>
@@ -660,8 +663,6 @@
     <string name="s_left_hand_next_328ac8">Left hand next</string>
     <string name="s_left_next">Left next</string>
     <string name="s_left_right_left_right">Left, right, left, right — %s</string>
-    <string name="s_left_right_then_rest">Left, right, then rest.</string>
-    <string name="s_left_right_then_rest_edit_a_routine_and_tap_rest_between">Left, right, then rest. Edit a routine and tap Rest between pulls.</string>
     <string name="s_let_go_f2de3c">Let go</string>
     <string name="s_let_go_of_the_edge_first">Let go of the edge first.</string>
     <string name="s_let_go_when_you_are_ready_to_finish">Let go when you are ready to finish.</string>
@@ -930,8 +931,8 @@
     <string name="s_reset">Reset</string>
     <string name="s_resets_peak_average_timer_and_pulls_doesn_t_tare">Resets peak, average, timer and pulls. Doesn\'t tare.</string>
     <string name="s_rest_b79e5f">Rest</string>
-    <string name="s_rest_after_both_hands">Rest after both hands</string>
     <string name="s_rest_between_pulls">Rest between pulls</string>
+    <string name="s_rest_per_hand_eefb86">Rest per hand</string>
     <string name="s_restarts_a_stalled_reading">Restarts a stalled reading.</string>
     <string name="s_rests_start_when_the_hold_ends_not_when_you_let_go">Rests start when the hold ends, not when you let go</string>
     <string name="s_resume">Resume</string>
@@ -948,7 +949,6 @@
     <string name="s_right_hand_next_861ec2">Right hand next</string>
     <string name="s_right_next">Right next</string>
     <string name="s_right_left_right_left">Right, left, right, left — %s</string>
-    <string name="s_right_left_then_rest">Right, left, then rest.</string>
     <string name="s_ring">Ring</string>
     <string name="s_ritual_or_whenever">Ritual or whenever</string>
     <string name="s_routine">Routine</string>

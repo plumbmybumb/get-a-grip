@@ -137,7 +137,7 @@ class RunnerSession(
     var phaseRemainingFraction: Double? by mutableStateOf(null)
         private set
 
-    /// How recovered each hand is, for a routine that rests after both hands: the two fills the
+    /// How recovered each hand is, for a routine that rests per hand: the two fills the
     /// two-hands view draws, 1 in every other routine. They move with the samples, so like
     /// `repProgress` they stay off the snapshot — and that view reads them while DRAWING, so a
     /// sample never recomposes the card around it.
@@ -849,8 +849,8 @@ data class RunnerSnapshot(
     val isHandSwitch: Boolean = false,
     /// The running lead-in is the tail of the set break before it, not a countdown of its own.
     val isBreakLeadIn: Boolean = false,
-    /// What each hand is holding or pulls next. Set only when the routine rests after both
-    /// hands, and what turns the two-hands screen on.
+    /// What each hand is holding or pulls next. Set only when the routine rests per hand, and
+    /// what turns the two-hands screen on.
     val leftGrip: GripSpec? = null,
     val rightGrip: GripSpec? = null,
     /// The hand that has not let go yet. Not `side` after a skip at LET GO, which has already
@@ -867,7 +867,7 @@ data class RunnerSnapshot(
     val holdClockIsStopped: Boolean
         get() = phase is RunnerPhase.Working && (isDropped || isOverTarget || linkIsDown)
 
-    /// The routine rests after both hands, so the screen draws both.
+    /// The routine rests per hand, so the screen draws both.
     val showsBothHands: Boolean get() = leftGrip != null && rightGrip != null
 
     /// The summary of what comes next, in place of the live header. With both hands on screen

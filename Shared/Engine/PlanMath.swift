@@ -187,14 +187,13 @@ enum PlanMath {
 
     // MARK: - Rests
 
-    /// The switch between the two hands of one rep under `.alternateRounds` when there is no gauge:
-    /// the next pull starts by itself, so the hands need a moment, never longer than the rest.
-    /// With a gauge there is no switch. The other hand's clock waits for its load, so it may
-    /// pull as soon as the first one has let go.
+    /// The least time between two pulls under `.alternateRounds` when there is no gauge: the
+    /// next pull starts by itself, so the hands need a moment to swap, never longer than the
+    /// rest. With a gauge a rested hand may pull as soon as the other has let go.
     static let handSwitchSeconds = 5
 
-    /// The rest after one pull, exactly as the routine states it. `rep` and `set` count the
-    /// sets that run (`SessionPlan.executable`), like `RepSlot` and `RepSummary`.
+    /// The rest after one pull as the routine plans it. `rep` and `set` count the sets that
+    /// run (`SessionPlan.executable`), like `RepSlot` and `RepSummary`.
     ///
     /// The last pull of a set is followed by the WHOLE set break, and the last pull of the
     /// session by nothing. `RepSlot.restAfter` is what is left of a break once the next
@@ -207,16 +206,27 @@ enum PlanMath {
         guard rep == reps - 1 else {
             return restWithin(live.sets[set], afterRep: rep, in: live, timerOnly: timerOnly)
         }
-        return set == live.sets.count - 1 ? 0 : live.setBreakSeconds
+        return set == live.sets.count - 1 ? 0
+            : wholeBreak(after: live.sets[set], in: live, timerOnly: timerOnly)
     }
 
-    /// The rest between two pulls of one set. Under `.alternateRounds` a rep is one pull on
-    /// each hand and its rest comes after the second, so the first is followed by the switch.
+    /// The rest between two pulls of one set. Under `.alternateRounds` the typed rest belongs
+    /// to a HAND and runs through the other hand's pull. The second hand comes in rested, so
+    /// it follows at once; the first is then owed what its rest has left. A plan can only
+    /// assume every pull takes exactly its hold: the runner goes by when each hand let go.
     private static func restWithin(_ set: SetPlan, afterRep rep: Int, in plan: SessionPlan,
                                    timerOnly: Bool) -> Int {
         let full = rest(set, in: plan)
-        guard plan.handMode == .alternateRounds, rep.isMultiple(of: 2) else { return full }
-        return timerOnly ? Swift.min(handSwitchSeconds, full) : 0
+        guard plan.handMode == .alternateRounds else { return full }
+        let swap = timerOnly ? Swift.min(handSwitchSeconds, full) : 0
+        return rep.isMultiple(of: 2) ? swap : Swift.max(swap, full - swap - hold(set, in: plan))
+    }
+
+    /// The time between two sets, the next set's lead-in included. Under `.alternateRounds`
+    /// never less than the hand that starts the next set still has to rest.
+    private static func wholeBreak(after set: SetPlan, in plan: SessionPlan, timerOnly: Bool) -> Int {
+        guard plan.handMode == .alternateRounds else { return plan.setBreakSeconds }
+        return Swift.max(plan.setBreakSeconds, restWithin(set, afterRep: 1, in: plan, timerOnly: timerOnly))
     }
 
     // MARK: - The sequence
@@ -262,7 +272,25 @@ enum PlanMath {
                     isLastOfSet: isLast))
             }
         }
+        if live.handMode == .alternateRounds { planHandRests(&slots, in: live, timerOnly: timerOnly) }
         return slots
+    }
+
+    /// Each hand's rest walked through the whole session, across the set breaks too, by the rule
+    /// the runner goes by: a hand is owed what its own rest has left.
+    private static func planHandRests(_ slots: inout [RepSlot], in plan: SessionPlan, timerOnly: Bool) {
+        var now = 0, leftRested = 0, rightRested = 0
+        for index in slots.indices.dropLast() {
+            let slot = slots[index], next = slots[index + 1]
+            let full = rest(plan.sets[slot.setIndex], in: plan)
+            now += slot.leadInBefore + slot.holdSeconds
+            if slot.side == .left { leftRested = now + full } else { rightRested = now + full }
+            var gap = Swift.max((next.side == .left ? leftRested : rightRested) - now,
+                                timerOnly ? Swift.min(handSwitchSeconds, full) : 0)
+            if slot.isLastOfSet { gap = Swift.max(gap, plan.setBreakSeconds) - next.leadInBefore }
+            slots[index].restAfter = Swift.max(0, gap)
+            now += slots[index].restAfter
+        }
     }
 
     // MARK: - Totals
@@ -289,6 +317,10 @@ enum PlanMath {
     /// pull just to show a builder total. Zero-pull sets contribute no lead-in or break.
     static func totalSeconds(_ plan: SessionPlan, timerOnly: Bool = false) -> Int {
         let live = plan.executable
+        // A hand's rest runs on from one set into the next, so only the whole walk knows it.
+        guard live.handMode != .alternateRounds else {
+            return sequence(for: live, timerOnly: timerOnly).reduce(0) { $0 + $1.totalSeconds }
+        }
         return live.sets.reduce(0) { $0 + setSeconds($1, in: live, timerOnly: timerOnly) }
             + max(0, live.sets.count - 1) * breakRest(live)
     }
