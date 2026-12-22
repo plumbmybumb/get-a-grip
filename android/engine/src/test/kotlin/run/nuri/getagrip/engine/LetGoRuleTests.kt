@@ -105,7 +105,7 @@ class LetGoRuleTests {
         assertEquals(RunnerPhase.Armed(1), session.runner.phase)
     }
 
-    /// A 0.5 kg threshold leaves a release line of zero, which a gauge at rest never falls
+    /// A 0.5 kg threshold left a release line of zero, which a gauge at rest never falls
     /// below: waiting for it would hold LET GO forever.
     @Test
     fun aThresholdOfHalfAKiloCanStillLetGo() {
@@ -113,6 +113,71 @@ class LetGoRuleTests {
         assertEquals(RunnerPhase.Releasing(0), session.runner.phase)
         session.sample(0.0)
         assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+    }
+
+    // MARK: - The release line
+
+    /// Above zero and below the load that starts a pull, for every threshold a routine can
+    /// hold; and from 1 kg up exactly the line it always was.
+    @Test
+    fun theReleaseLineSitsBetweenZeroAndTheThreshold() {
+        var last = 0.0
+        for (tenths in 1..300) {
+            val threshold = tenths / 10.0
+            val line = SessionRunner.releaseLine(threshold)
+            assertTrue(line >= threshold / 2 && line < threshold, "$threshold: $line")
+            assertTrue(line > last, "$threshold: no jump down")
+            assertTrue(line - last < 0.101, "$threshold: no jump up")
+            if (threshold >= 1) assertEquals(threshold - minOf(2.0, maxOf(0.5, threshold * 0.05)), line, "$threshold")
+            last = line
+        }
+    }
+
+    @Test
+    fun comingOffALightThresholdStopsTheClockAndEndsLetGo() {
+        for (threshold in listOf(0.5, 0.3, 0.1)) {
+            val session = SessionDriver(plan(rest = 20, threshold = threshold))
+            session.send(RunnerEvent.Start)
+            session.hold(threshold, 1.0)
+            assertEquals(RunnerPhase.Working(0), session.runner.phase, "$threshold")
+            session.hold(threshold * 0.6, 0.5)
+            assertFalse(session.runner.isDropped, "$threshold: lighter, still on the edge")
+            val held = session.runner.heldSeconds
+            session.hold(0.0, 1.0)
+            assertTrue(session.runner.isDropped, "$threshold")
+            assertEquals(held, session.runner.heldSeconds, 0.05)
+            session.pull(5.0)
+            assertEquals(RunnerPhase.Releasing(0), session.runner.phase)
+            session.sample(0.0)
+            assertEquals(RunnerPhase.Resting(0), session.runner.phase, "$threshold")
+        }
+    }
+
+    /// "Up to 10 kg" used to start on the gauge's own drift and never stop.
+    @Test
+    fun aBandFromZeroStillNeedsAPullAndStopsWithoutOne() {
+        for (gate in listOf(TargetBandGate.outside, TargetBandGate.below)) {
+            val session = SessionDriver(plan(rest = 20, band = 0.0..10.0).withTargetBandGate(gate))
+            session.send(RunnerEvent.Start)
+            session.hold(0.2, 1.0)
+            assertEquals(RunnerPhase.Armed(0), session.runner.phase)
+            session.hold(5.0, 1.0)
+            assertEquals(RunnerPhase.Working(0), session.runner.phase)
+            session.sample(0.2)
+            assertTrue(session.runner.isDropped)
+        }
+    }
+
+    @Test
+    fun aLightTargetLineStartsAndStops() {
+        for (line in listOf(0.5, 0.75, 1.0)) {
+            val session = SessionDriver(plan(rest = 20, band = line..line))
+            session.send(RunnerEvent.Start)
+            session.hold(line, 1.0)
+            assertEquals(RunnerPhase.Working(0), session.runner.phase, "$line")
+            session.sample(0.2)
+            assertTrue(session.runner.isDropped, "$line")
+        }
     }
 
     @Test
@@ -214,6 +279,109 @@ class LetGoRuleTests {
             session.wait(seconds.toDouble())
             assertEquals(RunnerPhase.Armed(1), session.runner.phase, gap.name)
         }
+    }
+
+    // MARK: - The link is back and the edge is still loaded
+
+    /// Nobody saw the left hand let go, so its load is not the right hand's pull.
+    @Test
+    fun aReconnectAtLetGoAsksForItAgain() {
+        for (mode in listOf(HandMode.alternateEachRep, HandMode.alternateRounds)) {
+            val session = afterFirstPull(plan(mode = mode))
+            session.send(RunnerEvent.ConnectionLost)
+            session.wait(4.0)
+            session.send(RunnerEvent.ConnectionRestored)
+            assertEquals(RunnerPhase.Armed(1), session.runner.phase, "nothing read yet")
+            session.hold(20.0, 2.0)
+            assertEquals(RunnerPhase.Releasing(0), session.runner.phase, "$mode")
+            session.letGo()
+            assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+            assertEquals<RunnerCue>(RunnerCue.Armed(Side.right), session.cues.last())
+            session.hold(20.0, 1.0)
+            assertEquals(RunnerPhase.Working(1), session.runner.phase)
+        }
+    }
+
+    @Test
+    fun lettingGoWhileTheLinkWasDownNeedsNothingMore() {
+        val session = afterFirstPull(plan())
+        session.send(RunnerEvent.ConnectionLost)
+        session.send(RunnerEvent.ConnectionRestored)
+        session.letGo()
+        assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+        session.hold(20.0, 1.0)
+        assertEquals(RunnerPhase.Working(1), session.runner.phase)
+    }
+
+    @Test
+    fun aReconnectBehindAPauseAsksForItToo() {
+        // The link comes back before Resume, and readings with it; or only after Resume.
+        for (resumesFirst in listOf(false, true)) {
+            val session = afterFirstPull(plan())
+            session.send(RunnerEvent.Pause)
+            session.send(RunnerEvent.ConnectionLost)
+            if (resumesFirst) session.send(RunnerEvent.Resume)
+            session.send(RunnerEvent.ConnectionRestored)
+            session.sample(20.0)
+            if (!resumesFirst) session.send(RunnerEvent.Resume)
+            session.hold(20.0, 1.0)
+            assertEquals(RunnerPhase.Releasing(0), session.runner.phase, "resumes first: $resumesFirst")
+            session.letGo()
+            assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+        }
+    }
+
+    @Test
+    fun aPullSkippedWithoutALinkAsksForItToo() {
+        val session = SessionDriver(plan())
+        session.send(RunnerEvent.Start)
+        session.hold(20.0, 1.0)
+        session.send(RunnerEvent.ConnectionLost)
+        session.send(RunnerEvent.SkipRep)
+        session.send(RunnerEvent.ConnectionRestored)
+        session.hold(20.0, 1.0)
+        assertEquals(RunnerPhase.Releasing(0), session.runner.phase, "the left hand never let go")
+    }
+
+    /// The right hand's pull was only ever armed on paper, so skipping it leaves the left hand
+    /// on the edge, and its own next pull goes on from there.
+    @Test
+    fun skippingPastTheOtherHandsPullIsOneContinuousHold() {
+        // Skipped without a link; or behind a pause, with the load read before Resume.
+        for (paused in listOf(false, true)) {
+            val session = afterFirstPull(plan())
+            if (paused) session.send(RunnerEvent.Pause)
+            session.send(RunnerEvent.ConnectionLost)
+            if (paused) {
+                session.send(RunnerEvent.ConnectionRestored)
+                session.sample(20.0)
+                session.send(RunnerEvent.Resume)
+            }
+            session.send(RunnerEvent.SkipRep)
+            assertEquals(RunnerPhase.Armed(2), session.runner.phase, "paused: $paused")
+            session.send(RunnerEvent.ConnectionRestored)
+            session.hold(20.0, 1.0)
+            assertEquals(RunnerPhase.Working(2), session.runner.phase, "paused: $paused")
+        }
+    }
+
+    @Test
+    fun aReconnectAsksNothingOfTheSameHandOrAfterACountdown() {
+        val same = SessionDriver(plan(mode = HandMode.bothHands))
+        same.send(RunnerEvent.Start)
+        same.hold(20.0, 1.0)
+        same.send(RunnerEvent.ConnectionLost)
+        same.send(RunnerEvent.SkipRep)
+        same.send(RunnerEvent.ConnectionRestored)
+        same.hold(20.0, 1.0)
+        assertEquals(RunnerPhase.Working(1), same.runner.phase, "one continuous hold")
+
+        val rested = afterFirstPull(plan(rest = 5))
+        rested.send(RunnerEvent.ConnectionLost)
+        rested.send(RunnerEvent.ConnectionRestored)
+        rested.wait(5.0)
+        rested.hold(20.0, 1.0)
+        assertEquals(RunnerPhase.Working(1), rested.runner.phase, "five seconds to let go, as before")
     }
 
     // MARK: - Skip set

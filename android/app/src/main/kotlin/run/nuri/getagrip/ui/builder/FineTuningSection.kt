@@ -47,6 +47,7 @@ import run.nuri.getagrip.ble.StreamStopCause
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.RoutineDraft
 import run.nuri.getagrip.engine.SessionPlan
+import run.nuri.getagrip.engine.SessionRunner
 import run.nuri.getagrip.engine.TargetBandGate
 import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.ui.components.CapsLabel
@@ -197,17 +198,16 @@ private fun ThresholdReadout(thresholdKg: Double) {
     val haptics = LocalHapticFeedback.current
 
     /// HYSTERETIC, not a bare `>=`: this check parks a load AT the threshold, where noise flips a
-    /// bare comparison many times a second. The runner's release band: up at the threshold,
-    /// down 5 % below it, clamped 0.5–2.0 kg.
+    /// bare comparison many times a second. The runner's own remedy: up at the threshold, back
+    /// down only under its release line, so this check and a session agree on what letting go is.
     var crossed by remember { mutableStateOf(false) }
     // ONE coroutine fed by a snapshot flow, not a `LaunchedEffect` keyed on the reading, which
     // would relaunch ~80 times a second.
     LaunchedEffect(Unit) {
         snapshotFlow { device.currentKg to thresholdKg }.collect { (kg, threshold) ->
-            val band = (threshold * 0.05).coerceIn(0.5, 2.0)
             val next = when {
                 kg >= threshold -> true
-                kg < threshold - band -> false
+                kg < SessionRunner.releaseLine(threshold) -> false
                 else -> crossed
             }
             if (next != crossed) {
