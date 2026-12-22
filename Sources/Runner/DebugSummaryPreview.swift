@@ -40,7 +40,15 @@ private final class SummaryPreviewState {
         let container = try! ModelContainer(for: SessionTemplate.self, WorkoutLog.self, MaxRecord.self, CriticalForceRecord.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         self.container = container
-        let previewHands = ProcessInfo.processInfo.arguments.contains("-previewHandMaxes")
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-previewStopped") {
+            template = SessionTemplate(draft: .starter, sortIndex: 0)
+            plan = RoutineDraft.starter.plan
+            reps = Self.stoppedEarly(plan, measured: !arguments.contains("-previewNoGauge"))
+            store = Self.store(over: container)
+            return
+        }
+        let previewHands = arguments.contains("-previewHandMaxes")
         let defaultGrips = [
             GripSpec(edgeMM: 20, fingers: .four, position: .halfCrimp),
             GripSpec(edgeMM: 20, fingers: .frontThree, position: .halfCrimp),
@@ -70,10 +78,33 @@ private final class SummaryPreviewState {
             container.mainContext.insert(MaxRecord(grip: grips[0], kg: 40, source: .manual, side: .both))
             try! container.mainContext.save()
         }
-        store = TemplateStore(context: container.mainContext,
+        store = Self.store(over: container)
+    }
+
+    private static func store(over container: ModelContainer) -> TemplateStore {
+        TemplateStore(context: container.mainContext,
             clock: DayClock(), settings: SettingsStore(), personal: PersonalSettings(),
             storageMode: .localOnly, reminders: nil,
             unsavedSessions: UnsavedSessionDraftStore(directory: .temporaryDirectory))
+    }
+
+    /// The starter routine ended on its tenth pull: both hands, nine finished of 36.
+    private static func stoppedEarly(_ plan: SessionPlan, measured: Bool) -> [RepSummary] {
+        PlanMath.sequence(for: plan).prefix(10).enumerated().map { index, slot in
+            var rep = RepSummary()
+            rep.setIndex = slot.setIndex
+            rep.repIndex = slot.repIndex
+            rep.side = slot.side
+            rep.grip = slot.grip
+            rep.targetSeconds = slot.holdSeconds
+            rep.outcome = index == 9 ? .aborted : .completed
+            rep.heldSeconds = index == 9 ? 4 : Double(slot.holdSeconds)
+            if measured {
+                rep.peakKg = (slot.side == .left ? 24 : 21.5) + Double(index % 3)
+                rep.avgKg = rep.peakKg - 2
+            }
+            return rep
+        }
     }
 }
 #endif
