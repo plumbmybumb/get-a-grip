@@ -566,12 +566,14 @@ struct SessionSetBreakdown: View {
                 Text(grip.line)
                     .font(.system(.subheadline))
                     .foregroundStyle(Ink.secondary)
-                    .lineLimit(showsReps ? nil : 1)
+                    .lineLimit(showsReps || typeSize.isAccessibilitySize ? nil : 1)
             }
             Spacer(minLength: 8)
+            // The grip gives way, never the count: "11/12" broke after its first 1.
             Text("\(row.done)/\(row.count)")
                 .font(.system(.subheadline, weight: .semibold))
                 .monospacedDigit()
+                .fixedSize()
                 .foregroundStyle(row.done == row.count ? Ink.primary : StatusTint.armed)
         }
     }
