@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -98,9 +99,18 @@ class TrendDeckTests {
     @Test fun comingBackToHistoryBuildsNothing() {
         show(days = 3)
         val first = built()
-        leaveAndComeBack()
-        // No waiting: the card is there with the tab, never the placeholder first.
+        compose.runOnIdle { isShown = false }
+        compose.waitForIdle()
+        // Frame by frame: the card is there with the tab, never the placeholder first.
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { isShown = true }
+        repeat(3) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithContentDescription("Load per grip").assertDoesNotExist()
+        }
         compose.onNodeWithText("Morning").assertIsDisplayed()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
         assertSame(first, kept)
     }
 
