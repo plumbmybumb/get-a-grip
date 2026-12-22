@@ -52,6 +52,7 @@ import run.nuri.getagrip.R
 import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.store.LocalWhatsNew
 import run.nuri.getagrip.ui.components.PalmGeometry
+import run.nuri.getagrip.ui.components.PlainMark
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.LocalGripPalette
@@ -122,7 +123,7 @@ internal fun WhatsNewSheet(onClose: () -> Unit) {
                     Glyph(R.drawable.ic_glyph_profile)
                 }
                 News(tr("Your own exercises"), tr("Wrists, biceps, anything. Tap Other… when you pick a grip.")) {
-                    BlockMark()
+                    PlainMark(finger(), gap(), finger() * FINGER_ASPECT, palette.graphite)
                 }
                 News(tr("Left and right"), tr("Compare your hands after a session and in the max chart.")) {
                     PairMark()
@@ -184,13 +185,6 @@ private fun HandMark() {
             }
         }
     }
-}
-
-/// An exercise with a name of its own: a hand with no fingers to draw.
-@Composable
-private fun BlockMark() {
-    Box(Modifier.size(finger() * 4 + gap() * 3, finger() * FINGER_ASPECT)
-        .background(LocalGripPalette.current.graphite, RoundedCornerShape(finger() / 2)))
 }
 
 /// Left filled, right hollow, as in the builder's strip.

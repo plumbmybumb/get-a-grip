@@ -344,6 +344,7 @@ class WhatsNewFlowTests {
                 compose.waitForIdle()
             }
             val picture = "android-$name" + if (scale > 1f) "-largest" else ""
+            compose.onNodeWithText(L10n.tr("What's new")).performScrollTo()
             shot(picture)
             for (key in EVERY_LINE) assertWhole(L10n.tr(key), key == EVERY_LINE.last(), scale)
             if (scale > 1f) shot("$picture-end")
