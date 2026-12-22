@@ -627,7 +627,43 @@ private func scenarios() -> [(name: String, input: AnalysisExport.Input)] {
         sessions: [twoSetSession(name: "Both, then rest", mode: .alternateRounds, firstSetID: 933,
                                  startingHand: .right)])))
 
+    // LAST again (the id counter). Exercises somebody named: no edge and no fingers anywhere,
+    // a max and a critical force test of their own, and one name a spreadsheet would run.
+    out.append(("custom-exercise", customExercise()))
+
     return out.map { (name: $0.0, input: $0.1) }
+}
+
+private func customExercise() -> AnalysisExport.Input {
+    let wrist = grip(20, .four, .exercise(named: "Wrist flexion")!)
+    let formula = grip(20, .four, .exercise(named: "+2 fl\u{E9}chisseurs")!)
+    let crimp = grip(15, .frontTwo, .halfCrimp)
+    var plan = SessionPlan()
+    plan.name = "Forearms"
+    plan.sets = [wrist, formula, crimp].enumerated().map { index, grip in
+        var set = SetPlan(grip: grip, repsPerSide: 1)
+        set.id = stableID(941 + index)
+        return set
+    }
+    let reps = PlanMath.sequence(for: plan).enumerated().map { index, slot -> RepSummary in
+        var summary = rep(slot.repIndex, side: slot.side, grip: slot.grip, peak: 9 + Double(index),
+                          targetLo: slot.setIndex == 0 ? 8 : nil, targetHi: slot.setIndex == 0 ? 10 : nil)
+        summary.setIndex = slot.setIndex
+        return summary
+    }
+    var training = session(exportToday - 1, name: "Forearms", reps: reps)
+    training.plan = plan
+    let test = AnalysisExport.CriticalForceEntry(
+        id: stableID(944), grip: wrist, side: .right, day: exportToday - 5,
+        recordedAt: at(exportToday - 5, hour: 18), protocolKey: "7:3x24",
+        criticalForceKg: 9, wPrimeKgS: 400, peakKg: 19, endForceKg: 8.6,
+        repsRun: 24, restsKept: 23, restsTotal: 23, bodyMassKg: nil, maxAtTestKg: 20, reps: [])
+    return AnalysisExport.Input(
+        sessions: [training],
+        maxes: [maxEntry(20, grip: wrist, side: .both, on: exportToday - 20),
+                maxEntry(30, grip: crimp, side: .both, on: exportToday - 20, source: .manual)],
+        criticalForceTests: [test],
+        today: exportToday, generatedOn: exportToday, sessionsPerDayTarget: 2)
 }
 
 /// Two sets of two pulls per side: 10 s holds, 20 s rests, a 60 s break and a 5 s lead-in.

@@ -110,6 +110,9 @@ class SessionDetailFlowTests {
     /// rows are walked by scrolling and told apart by their spoken description (unique for
     /// every row this file builds) rather than by a position among the composed ones.
     private fun openRow(index: Int) {
+        // The rows are read off the main thread, which Compose's idling knows nothing about.
+        compose.waitUntil(5_000) { world?.feed?.hasLoaded == true }
+        compose.waitForIdle()
         // The VERTICAL list: once the workouts are more than five weeks old, the month
         // calendar becomes a second, sideways one.
         val list = compose.onNode(hasScrollToIndexAction() and

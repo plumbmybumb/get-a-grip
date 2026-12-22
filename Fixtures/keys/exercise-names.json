@@ -1,0 +1,347 @@
+[
+  {
+    "clean": "Wrist flexion",
+    "input": "Wrist flexion",
+    "name": "an ordinary name"
+  },
+  {
+    "clean": "W",
+    "input": "W",
+    "name": "one letter"
+  },
+  {
+    "clean": "WRIST flexion",
+    "input": "WRIST flexion",
+    "name": "case is kept as typed"
+  },
+  {
+    "clean": "Wrist curl (2-arm) \"no. 3\" \\ 4/5",
+    "input": "Wrist curl (2-arm) \"no. 3\" \\ 4/5",
+    "name": "punctuation, digits and quotes are kept"
+  },
+  {
+    "clean": "=SUM(A1)",
+    "input": "=SUM(A1)",
+    "name": "a formula is a name like any other"
+  },
+  {
+    "clean": "~Wrist",
+    "input": "~Wrist",
+    "name": "a tilde of its own is kept"
+  },
+  {
+    "clean": "\u05db\u05e4\u05d9\u05e4\u05ea \u05e9\u05d5\u05e8\u05e9",
+    "input": "\u05db\u05e4\u05d9\u05e4\u05ea \u05e9\u05d5\u05e8\u05e9",
+    "name": "right-to-left text is kept"
+  },
+  {
+    "clean": "Fl\u00e9chisseurs",
+    "input": "Fl\u00e9chisseurs",
+    "name": "an accent in one scalar"
+  },
+  {
+    "clean": "Fl\u00e9chisseurs",
+    "input": "Fle\u0301chisseurs",
+    "name": "the same accent in two scalars"
+  },
+  {
+    "clean": "\u1ead",
+    "input": "a\u0323\u0302",
+    "name": "two marks in canonical order"
+  },
+  {
+    "clean": "\u1ead",
+    "input": "a\u0302\u0323",
+    "name": "the same two marks the other way round"
+  },
+  {
+    "clean": "q\u0301",
+    "input": "q\u0301",
+    "name": "a letter and a mark that have no single scalar"
+  },
+  {
+    "clean": "\u00c5K",
+    "input": "\u212b\u212a",
+    "name": "the angstrom and kelvin signs"
+  },
+  {
+    "clean": "\ufb01nger",
+    "input": "\ufb01nger",
+    "name": "a ligature is a letter somebody chose"
+  },
+  {
+    "clean": "\u0915\u093c",
+    "input": "\u0958",
+    "name": "a letter NFC takes apart"
+  },
+  {
+    "clean": "\ud55c",
+    "input": "\u1112\u1161\u11ab",
+    "name": "Korean syllables typed as their parts"
+  },
+  {
+    "clean": "\uac01",
+    "input": "\uac00\u11a8",
+    "name": "a Korean syllable with its last consonant apart"
+  },
+  {
+    "clean": "\u0301abc",
+    "input": "\u0301abc",
+    "name": "a mark with nothing under it"
+  },
+  {
+    "clean": "Pinch \ud83d\udcaa",
+    "input": "Pinch \ud83d\udcaa",
+    "name": "an emoji"
+  },
+  {
+    "clean": "\ud83d\udcaa\ud83c\udffd curl",
+    "input": "\ud83d\udcaa\ud83c\udffd curl",
+    "name": "an emoji with a skin tone"
+  },
+  {
+    "clean": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+    "input": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+    "name": "a family joined into one emoji"
+  },
+  {
+    "clean": "\ud83c\uddeb\ud83c\uddf7 curl",
+    "input": "\ud83c\uddeb\ud83c\uddf7 curl",
+    "name": "a flag"
+  },
+  {
+    "clean": "Set 1\ufe0f\u20e3",
+    "input": "Set 1\ufe0f\u20e3",
+    "name": "a keycap"
+  },
+  {
+    "clean": "\ud83d\ude00",
+    "input": "\ud83d\ude00",
+    "name": "nothing but an emoji"
+  },
+  {
+    "clean": "Front/back",
+    "input": "Front|back",
+    "name": "a pipe"
+  },
+  {
+    "clean": "/",
+    "input": "|",
+    "name": "nothing but a pipe"
+  },
+  {
+    "clean": "a / b // c",
+    "input": "a | b || c",
+    "name": "pipes with spaces around them"
+  },
+  {
+    "clean": "Wrist flexion",
+    "input": "Wrist\u200f flexion",
+    "name": "a right-to-left mark"
+  },
+  {
+    "clean": "Wrist",
+    "input": "\u200eWrist\u061c",
+    "name": "a left-to-right and an Arabic letter mark"
+  },
+  {
+    "clean": "noixelf",
+    "input": "\u202enoixelf\u202c",
+    "name": "an override that would turn the name round"
+  },
+  {
+    "clean": "Wrist flexion",
+    "input": "\u2067Wrist\u2069 \u2066flexion\u2069",
+    "name": "isolates"
+  },
+  {
+    "clean": "Wrist flexion",
+    "input": "   Wrist   flexion  ",
+    "name": "spaces at both ends and doubled inside"
+  },
+  {
+    "clean": "Wrist flexion",
+    "input": "Wrist\r\n\tflexion",
+    "name": "a line break and a tab"
+  },
+  {
+    "clean": "Wrist flexion two three",
+    "input": "Wrist\u2028flexion\u2029two\u0085three",
+    "name": "the Unicode line breaks"
+  },
+  {
+    "clean": "Wrist flexion",
+    "input": "\u0000Wrist\u0007\u009fflexion\u007f",
+    "name": "control characters"
+  },
+  {
+    "clean": "Wrist flexion",
+    "input": "\u3000Wrist\u00a0\u202fflexion\u2003",
+    "name": "wide, narrow and no-break spaces"
+  },
+  {
+    "clean": "Wrist flexion",
+    "input": "Wrist \u200f flexion",
+    "name": "a space around a mark that vanishes"
+  },
+  {
+    "clean": "Wristflexion",
+    "input": "Wrist\u200bflexion",
+    "name": "a zero-width space inside a word"
+  },
+  {
+    "clean": "Wrist flexion",
+    "input": "\ufeffWrist\u2060 flex\u00adion",
+    "name": "a byte order mark, a word joiner and a soft hyphen"
+  },
+  {
+    "clean": "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
+    "input": "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
+    "name": "a joiner inside a word"
+  },
+  {
+    "clean": "Wrist",
+    "input": "\u200dWrist\u200c\u200d",
+    "name": "joiners at the ends"
+  },
+  {
+    "clean": "Wrist",
+    "input": "\ufe0fWrist",
+    "name": "a variation selector with nothing before it"
+  },
+  {
+    "clean": "Wrist",
+    "input": "Wrist\u200d ",
+    "name": "a joiner before a trailing space"
+  },
+  {
+    "clean": null,
+    "input": "",
+    "name": "empty"
+  },
+  {
+    "clean": null,
+    "input": "    ",
+    "name": "only spaces"
+  },
+  {
+    "clean": null,
+    "input": " \t\u00a0\u2009\u3000\u200b",
+    "name": "only spaces of every width"
+  },
+  {
+    "clean": null,
+    "input": "\n\r\u0000\u2028",
+    "name": "only line breaks and controls"
+  },
+  {
+    "clean": null,
+    "input": "\u200f\u202e\u2069",
+    "name": "only direction marks"
+  },
+  {
+    "clean": null,
+    "input": "\u200d\ufe0f\u200c",
+    "name": "only joiners"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "name": "exactly thirty-two"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "name": "thirty-three"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b",
+    "name": "the cut leaves a space at the end"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaa aaaaaaaaaaaaaaa",
+    "input": "aaaaaaaaaaaaaaaa     aaaaaaaaaaaaaaa",
+    "name": "spaces are collapsed before the count"
+  },
+  {
+    "clean": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+    "input": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301",
+    "name": "forty accented letters in two scalars each"
+  },
+  {
+    "clean": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+    "input": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301",
+    "name": "thirty-two accented letters in two scalars each"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaq\u0301",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaq\u0301b",
+    "name": "a letter and its mark that end at the cut"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaq\u0301",
+    "name": "a letter and its mark across the cut"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaq\u0301\u0302",
+    "name": "a letter under two marks across the cut"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00b",
+    "name": "an emoji that ends at the cut"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00",
+    "name": "an emoji after the cut"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udcaa\ud83c\udffd",
+    "name": "a skin tone across the cut"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u2764\ufe0f",
+    "name": "an emoji style across the cut"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+    "name": "a joined family across the cut"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83c\uddeb\ud83c\uddf7",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83c\uddeb\ud83c\uddf7b",
+    "name": "a flag that ends at the cut"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83c\uddeb\ud83c\uddf7",
+    "name": "a flag across the cut"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83c\uddeb\ud83c\uddf7",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83c\uddeb\ud83c\uddf7\ud83c\udde9\ud83c\uddea",
+    "name": "the second of two flags across the cut"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f",
+    "name": "a regional flag across the cut"
+  },
+  {
+    "clean": "\u00e1\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301",
+    "input": "a\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301",
+    "name": "one letter under a hundred marks"
+  },
+  {
+    "clean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \u0301\u0302b",
+    "name": "a cut that exposes a space and a mark"
+  }
+]
