@@ -204,7 +204,7 @@ final class RunnerScreenAnyOrderTests: XCTestCase {
                 } else if let next = runner.slots.dropFirst(runner.results.count).first(where: { $0.side == side }) {
                     XCTAssertEqual(side == .left ? shown.leftGrip : shown.rightGrip, next.grip, at)
                 }
-                if !skipped, before < 1 { XCTAssertGreaterThanOrEqual(fill, before, "\(side) fell. \(at)") }
+                if !skipped, before < 1 { XCTAssertGreaterThanOrEqual(fill, before - 1e-9, "\(side) fell. \(at)") }
                 // The hand asked to pull is ready, unless a skip cut its rest short.
                 if case .armed = running, slot.side == side,
                    !runner.results.contains(where: { $0.outcome == .skipped }) {

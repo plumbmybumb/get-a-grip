@@ -929,8 +929,6 @@ class SessionRunner(
         // Shift the countdown by however long we were away, so a pause costs no rest
         // and steals none either.
         if (inner.isCountingDown) countdownEndsAt += t - pausedAt
-        // Resuming with the link back and nothing read yet is taken as ready for the next pull.
-        if (isBlind && !linkIsDown && releaseUnseen) pending(inner)?.let(::handOver)
         phase = inner
         breakTimeline()
         return emptyList()

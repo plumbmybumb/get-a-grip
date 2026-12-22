@@ -909,6 +909,11 @@ object RunnerScenarios {
         send(RunnerEvent.ConnectionRestored)
         send(RunnerEvent.Resume)
         show()
+        // Nobody saw this hand come off, so it is asked to before the other one pulls.
+        hold(pulling, 1.0)
+        show()
+        letGo()
+        show()
         hold(pulling, 2.4)
         letGo()
         hold(pulling, 2.4)
