@@ -57,12 +57,6 @@ final class CustomExerciseUITests: XCTestCase {
         app = launchApp(arguments: ["-mockDevice", "-weightUnit", "kg"])
         let start = app.buttons["routine.start"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 8))
-        // Other suites may have been stopped mid-session on this simulator.
-        let unsaved = app.buttons["Discard"].firstMatch
-        for _ in 0..<4 where unsaved.waitForExistence(timeout: 2) {
-            unsaved.tap()
-            _ = unsaved.waitForNonExistence(timeout: 3)
-        }
         attachScreenshot(app, name: "Today with an exercise routine")
         start.tap()
         let prompt = element("runner.prompt", in: app)
