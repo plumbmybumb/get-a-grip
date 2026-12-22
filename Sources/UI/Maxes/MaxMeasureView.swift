@@ -35,6 +35,7 @@ struct MaxMeasureView: View {
     @State private var receipt: MaxSaveReceipt?
     @State private var pendingReceipt: MaxSaveReceipt?
     @State private var committed = false
+    @State private var discarded = false
     @State private var selectionTick = 0
 
     /// The keeper's name for this screen — see `DeviceStore.keepStreamAlive`.
@@ -94,12 +95,12 @@ struct MaxMeasureView: View {
         .onDisappear { teardown() }
         .sheet(isPresented: $reviewing, onDismiss: {
             if let pendingReceipt { receipt = pendingReceipt; self.pendingReceipt = nil }
-            else if committed { dismiss() }
+            else if committed || discarded { dismiss() }
             // Back to the visit: pulls log again.
             else { session.resumeAfterReview() }
         }) {
             MaxAttemptReviewSheet(session: session, saveFailed: saveFailed,
-                                  onSave: save, onClose: { reviewing = false })
+                                  onSave: save, onDiscard: discard, onClose: { reviewing = false })
         }
         .sheet(item: $receipt, onDismiss: { dismiss() }) { saved in
             MaxSaveReceiptView(receipt: saved) { receipt = nil }
@@ -283,11 +284,19 @@ struct MaxMeasureView: View {
     private func save() {
         session.close()
         let results = session.snapshot.results
-        guard !committed, !results.isEmpty else { return }
+        guard !committed, !discarded, !results.isEmpty else { return }
         guard let saved = onUse(results) else { saveFailed = true; return }
         committed = true
         teardown()
         if saved.hasDetails { pendingReceipt = saved }
+        reviewing = false
+    }
+
+    /// Leaves with nothing written: the review goes, then the visit with it.
+    private func discard() {
+        guard !committed else { return }
+        discarded = true
+        teardown()
         reviewing = false
     }
 }

@@ -5,6 +5,8 @@ package run.nuri.getagrip.engine
 
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -67,6 +69,21 @@ class RunnerFixtureTests {
                     cues.map { RunnerTrace.encode(it) },
                     "$name: step $index ($event at $t)",
                 )
+                // Only where the scenario stopped to look at the screen.
+                row["shows"]?.jsonObject?.let { shows ->
+                    val produced = RunnerTrace.shows(runner, t)
+                    assertEquals(shows.keys, produced.keys, "$name: step $index readouts")
+                    for ((key, value) in shows) {
+                        val expected = value.jsonPrimitive
+                        val actual = produced.getValue(key).jsonPrimitive
+                        val number = expected.doubleOrNull
+                        if (number != null && actual.doubleOrNull != null) {
+                            assertEquals(number, actual.double, 1e-9, "$name: step $index $key")
+                        } else {
+                            assertEquals(expected, actual, "$name: step $index $key")
+                        }
+                    }
+                }
             }
 
             val final = scenario.getValue("final").jsonObject

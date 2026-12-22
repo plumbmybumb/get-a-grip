@@ -36,6 +36,42 @@ final class SessionDetailUITests: XCTestCase {
         attachScreenshot(app, name: "summary-expanded-bottom")
     }
 
+    /// A session stopped at pull 10 of 36 counts against the plan, and what each hand did
+    /// opens with the sets.
+    func testStoppedEarlyCountsThePlanAndSplitsTheHands() {
+        let app = launchApp(arguments: ["-previewSummary", "-previewStopped", "-mockDevice"])
+        defer { app.terminate() }
+        let stats = labelled(beginningWith: "9 of 36 pulls completed", in: app)
+        XCTAssertTrue(stats.waitForExistence(timeout: 5))
+        XCTAssertFalse(labelled(beginningWith: "Left hand, 5 pulls", in: app).exists, "hands belong to Sets")
+        openSets(in: app)
+        let left = labelled(beginningWith: "Left hand, 5 pulls, 50 seconds under tension", in: app)
+        let right = labelled(beginningWith: "Right hand, 4 pulls, 44 seconds under tension", in: app)
+        XCTAssertTrue(left.waitForExistence(timeout: 3))
+        XCTAssertTrue(left.label.contains("peak 26.0 kilograms"), left.label)
+        XCTAssertTrue(right.label.contains("Average "), right.label)
+        attachScreenshot(app, name: "summary-stopped-hands")
+    }
+
+    /// No gauge, no kilograms: not on the cards, not in the hands.
+    func testNoGaugeSummaryShowsNoLoad() {
+        let app = launchApp(arguments: ["-previewSummary", "-previewStopped", "-previewNoGauge", "-mockDevice"])
+        defer { app.terminate() }
+        XCTAssertTrue(labelled(beginningWith: "9 of 36 pulls completed", in: app).waitForExistence(timeout: 5))
+        openSets(in: app)
+        XCTAssertTrue(labelled(beginningWith: "Left hand, 5 pulls", in: app).waitForExistence(timeout: 3))
+        XCTAssertFalse(labelled(containing: "kilogram", in: app).exists)
+        XCTAssertFalse(labelled(containing: " kg", in: app).exists)
+        attachScreenshot(app, name: "summary-stopped-no-gauge")
+    }
+
+    private func openSets(in app: XCUIApplication) {
+        let sets = app.buttons["summary.sets"]
+        reveal(sets, in: app)
+        sets.tap()
+        app.swipeUp()
+    }
+
     /// Tap a measured session: the summary's numbers, the max it saved, every pull — and
     /// Delete pops back to History with the house Undo, no dialog.
     func testMeasuredSessionOpensAndDeletesWithUndo() {
@@ -54,6 +90,11 @@ final class SessionDetailUITests: XCTestCase {
         let stats = labelled(beginningWith: "34 of 36 pulls completed", in: app)
         XCTAssertTrue(stats.waitForExistence(timeout: 3))
         XCTAssertTrue(stats.label.contains("peak 33.4 kilograms"), stats.label)
+        // Both hands pulled, so they stand side by side without opening anything.
+        let left = labelled(beginningWith: "Left hand, 18 pulls", in: app)
+        XCTAssertTrue(left.exists)
+        XCTAssertTrue(left.label.contains("peak 33.4 kilograms"), left.label)
+        XCTAssertTrue(labelled(beginningWith: "Right hand, 16 pulls", in: app).exists)
         XCTAssertTrue(labelled(containing: "Left hand · 20mm", in: app).exists)
         // Nothing to decide on a frozen session.
         XCTAssertFalse(app.buttons["Save and finish"].exists)
@@ -100,7 +141,8 @@ final class SessionDetailUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(app.buttons["sessionDetail.export"].waitForExistence(timeout: 5))
         let stopped = labelled(containing: "Stopped", in: app)
-        reveal(stopped, in: app)
+        // The last of 36 pulls, below both hands' lists at this size.
+        reveal(stopped, in: app, attempts: 12)
         // Timer-only: no peak is spoken, because none was measured.
         XCTAssertFalse(stopped.label.contains("peak"), stopped.label)
         XCTAssertLessThanOrEqual(stopped.frame.maxX, app.frame.maxX)

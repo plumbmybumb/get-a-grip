@@ -1,0 +1,438 @@
+{
+  "description": "TrainingLoad.handTotals, the Left / Right card on the finish screen and in History's session detail. A hand pulled when it held for any time at all; expect null = the card is not shown, because fewer than two hands pulled. pulls counts completed pulls only; seconds, avgKg (weighted by held time) and peakKg take every pull of that hand whatever its outcome, as the session's own totals do. avgKg and peakKg null = no load was read, never zero. Pulls with side both belong to neither hand. Compare within 1e-9.",
+  "cases": [
+    {
+      "name": "alternating: each hand's own pulls, time, average and peak",
+      "reps": [
+        {
+          "side": "left",
+          "heldSeconds": 10,
+          "avgKg": 30,
+          "peakKg": 34,
+          "outcome": "completed"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 10,
+          "avgKg": 26,
+          "peakKg": 29,
+          "outcome": "completed"
+        },
+        {
+          "side": "left",
+          "heldSeconds": 10,
+          "avgKg": 32,
+          "peakKg": 36.5,
+          "outcome": "completed"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 10,
+          "avgKg": 24,
+          "peakKg": 31,
+          "outcome": "completed"
+        }
+      ],
+      "expect": {
+        "left": {
+          "pulls": 2,
+          "seconds": 20,
+          "avgKg": 31,
+          "peakKg": 36.5
+        },
+        "right": {
+          "pulls": 2,
+          "seconds": 20,
+          "avgKg": 25,
+          "peakKg": 31
+        }
+      }
+    },
+    {
+      "name": "the average is weighted by held time, not a mean of means",
+      "reps": [
+        {
+          "side": "left",
+          "heldSeconds": 10,
+          "avgKg": 30,
+          "peakKg": 33,
+          "outcome": "completed"
+        },
+        {
+          "side": "left",
+          "heldSeconds": 2,
+          "avgKg": 12,
+          "peakKg": 14,
+          "outcome": "completed"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 8,
+          "avgKg": 20,
+          "peakKg": 22,
+          "outcome": "completed"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 8,
+          "avgKg": 22,
+          "peakKg": 25,
+          "outcome": "completed"
+        }
+      ],
+      "expect": {
+        "left": {
+          "pulls": 2,
+          "seconds": 12,
+          "avgKg": 27,
+          "peakKg": 33
+        },
+        "right": {
+          "pulls": 2,
+          "seconds": 16,
+          "avgKg": 21,
+          "peakKg": 25
+        }
+      }
+    },
+    {
+      "name": "a pull cut short keeps its time and its load, and is not counted as a pull",
+      "reps": [
+        {
+          "side": "left",
+          "heldSeconds": 10,
+          "avgKg": 30,
+          "peakKg": 33,
+          "outcome": "completed"
+        },
+        {
+          "side": "left",
+          "heldSeconds": 5,
+          "avgKg": 24,
+          "peakKg": 40,
+          "outcome": "skipped"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 10,
+          "avgKg": 28,
+          "peakKg": 30,
+          "outcome": "completed"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 2.5,
+          "avgKg": 20,
+          "peakKg": 26,
+          "outcome": "aborted"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 7.5,
+          "avgKg": 36,
+          "peakKg": 38,
+          "outcome": "earlyRelease"
+        }
+      ],
+      "expect": {
+        "left": {
+          "pulls": 1,
+          "seconds": 15,
+          "avgKg": 28,
+          "peakKg": 40
+        },
+        "right": {
+          "pulls": 1,
+          "seconds": 20,
+          "avgKg": 30,
+          "peakKg": 38
+        }
+      }
+    },
+    {
+      "name": "a pull skipped before it started adds nothing",
+      "reps": [
+        {
+          "side": "left",
+          "heldSeconds": 10,
+          "avgKg": 30,
+          "peakKg": 33,
+          "outcome": "completed"
+        },
+        {
+          "side": "left",
+          "heldSeconds": 0,
+          "avgKg": 0,
+          "peakKg": 0,
+          "outcome": "skipped"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 10,
+          "avgKg": 28,
+          "peakKg": 30,
+          "outcome": "completed"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 0,
+          "avgKg": 0,
+          "peakKg": 0,
+          "outcome": "aborted"
+        }
+      ],
+      "expect": {
+        "left": {
+          "pulls": 1,
+          "seconds": 10,
+          "avgKg": 30,
+          "peakKg": 33
+        },
+        "right": {
+          "pulls": 1,
+          "seconds": 10,
+          "avgKg": 28,
+          "peakKg": 30
+        }
+      }
+    },
+    {
+      "name": "a hand that never finished a pull still pulled",
+      "reps": [
+        {
+          "side": "left",
+          "heldSeconds": 10,
+          "avgKg": 30,
+          "peakKg": 33,
+          "outcome": "completed"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 4,
+          "avgKg": 20,
+          "peakKg": 24,
+          "outcome": "aborted"
+        }
+      ],
+      "expect": {
+        "left": {
+          "pulls": 1,
+          "seconds": 10,
+          "avgKg": 30,
+          "peakKg": 33
+        },
+        "right": {
+          "pulls": 0,
+          "seconds": 4,
+          "avgKg": 20,
+          "peakKg": 24
+        }
+      }
+    },
+    {
+      "name": "no gauge: the pulls and the time, and no load",
+      "reps": [
+        {
+          "side": "left",
+          "heldSeconds": 10,
+          "avgKg": 0,
+          "peakKg": 0,
+          "outcome": "completed"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 10,
+          "avgKg": 0,
+          "peakKg": 0,
+          "outcome": "completed"
+        },
+        {
+          "side": "left",
+          "heldSeconds": 7,
+          "avgKg": 0,
+          "peakKg": 0,
+          "outcome": "completed"
+        }
+      ],
+      "expect": {
+        "left": {
+          "pulls": 2,
+          "seconds": 17,
+          "avgKg": null,
+          "peakKg": null
+        },
+        "right": {
+          "pulls": 1,
+          "seconds": 10,
+          "avgKg": null,
+          "peakKg": null
+        }
+      }
+    },
+    {
+      "name": "a hand that read no load is blank while the other keeps its own",
+      "reps": [
+        {
+          "side": "left",
+          "heldSeconds": 10,
+          "avgKg": 30,
+          "peakKg": 33,
+          "outcome": "completed"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 10,
+          "avgKg": 0,
+          "peakKg": 0,
+          "outcome": "completed"
+        }
+      ],
+      "expect": {
+        "left": {
+          "pulls": 1,
+          "seconds": 10,
+          "avgKg": 30,
+          "peakKg": 33
+        },
+        "right": {
+          "pulls": 1,
+          "seconds": 10,
+          "avgKg": null,
+          "peakKg": null
+        }
+      }
+    },
+    {
+      "name": "pulls with both hands together belong to neither",
+      "reps": [
+        {
+          "side": "left",
+          "heldSeconds": 10,
+          "avgKg": 30,
+          "peakKg": 33,
+          "outcome": "completed"
+        },
+        {
+          "side": "both",
+          "heldSeconds": 10,
+          "avgKg": 60,
+          "peakKg": 70,
+          "outcome": "completed"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 10,
+          "avgKg": 28,
+          "peakKg": 30,
+          "outcome": "completed"
+        }
+      ],
+      "expect": {
+        "left": {
+          "pulls": 1,
+          "seconds": 10,
+          "avgKg": 30,
+          "peakKg": 33
+        },
+        "right": {
+          "pulls": 1,
+          "seconds": 10,
+          "avgKg": 28,
+          "peakKg": 30
+        }
+      }
+    },
+    {
+      "name": "one hand only: nothing to set beside it",
+      "reps": [
+        {
+          "side": "left",
+          "heldSeconds": 10,
+          "avgKg": 30,
+          "peakKg": 33,
+          "outcome": "completed"
+        },
+        {
+          "side": "left",
+          "heldSeconds": 10,
+          "avgKg": 31,
+          "peakKg": 34,
+          "outcome": "completed"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "name": "one hand pulled, the other was only ever skipped",
+      "reps": [
+        {
+          "side": "left",
+          "heldSeconds": 10,
+          "avgKg": 30,
+          "peakKg": 33,
+          "outcome": "completed"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 0,
+          "avgKg": 0,
+          "peakKg": 0,
+          "outcome": "skipped"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 0,
+          "avgKg": 0,
+          "peakKg": 0,
+          "outcome": "skipped"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "name": "both hands together only",
+      "reps": [
+        {
+          "side": "both",
+          "heldSeconds": 10,
+          "avgKg": 60,
+          "peakKg": 70,
+          "outcome": "completed"
+        },
+        {
+          "side": "both",
+          "heldSeconds": 10,
+          "avgKg": 62,
+          "peakKg": 71,
+          "outcome": "completed"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "name": "nothing held at all",
+      "reps": [
+        {
+          "side": "left",
+          "heldSeconds": 0,
+          "avgKg": 0,
+          "peakKg": 0,
+          "outcome": "skipped"
+        },
+        {
+          "side": "right",
+          "heldSeconds": 0,
+          "avgKg": 0,
+          "peakKg": 0,
+          "outcome": "skipped"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "name": "no pulls",
+      "reps": [],
+      "expect": null
+    }
+  ]
+}

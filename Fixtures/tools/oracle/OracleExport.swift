@@ -615,7 +615,46 @@ private func scenarios() -> [(name: String, input: AnalysisExport.Input)] {
         ],
         today: exportToday, generatedOn: exportToday, sessionsPerDayTarget: 2)))
 
+    // LAST again (the id counter). The planned rest is the one the routine STATES: 60 s after
+    // the first set although 5 s of it are the next set's lead-in, which has its own column,
+    // and nothing after the session's last pull.
+    out.append(("set-break-with-lead-in", makeInput(
+        sessions: [twoSetSession(name: "Two sets", mode: .alternateEachRep, firstSetID: 931)])))
+
+    // The same two sets resting after both hands: 5 s for the switch, the rest after the
+    // second hand, and the right hand first.
+    out.append(("rest-after-both-hands", makeInput(
+        sessions: [twoSetSession(name: "Both, then rest", mode: .alternateRounds, firstSetID: 933,
+                                 startingHand: .right)])))
+
     return out.map { (name: $0.0, input: $0.1) }
+}
+
+/// Two sets of two pulls per side: 10 s holds, 20 s rests, a 60 s break and a 5 s lead-in.
+private func twoSetSession(name: String, mode: HandMode, firstSetID: Int,
+                           startingHand: Side = .left) -> AnalysisExport.Session {
+    let setGrip = grip(20, .four, .halfCrimp)
+    var plan = SessionPlan()
+    plan.name = name
+    plan.handMode = mode
+    plan.startingHand = startingHand
+    plan.holdSeconds = 10
+    plan.restSeconds = 20
+    plan.setBreakSeconds = 60
+    plan.leadInSeconds = 5
+    plan.sets = (0..<2).map {
+        var set = SetPlan(grip: setGrip, repsPerSide: 2)
+        set.id = stableID(firstSetID + $0)
+        return set
+    }
+    let reps = PlanMath.sequence(for: plan).map { slot -> RepSummary in
+        var summary = rep(slot.repIndex, side: slot.side, grip: slot.grip, peak: 12)
+        summary.setIndex = slot.setIndex
+        return summary
+    }
+    var out = session(exportToday - 1, name: name, reps: reps)
+    out.plan = plan
+    return out
 }
 
 // MARK: - Commands

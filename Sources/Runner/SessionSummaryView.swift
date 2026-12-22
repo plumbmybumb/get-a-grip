@@ -48,11 +48,14 @@ struct SessionSummaryView: View {
                     SessionSummaryHeader(caption: template.name,
                                          title: didAnyWork ? String(localized: "Session done")
                                                            : String(localized: "Session ended"))
-                    SessionSummaryStats(completed: completed.count, planned: reps.count,
-                                        heldSeconds: heldSeconds, peakKg: peakKg)
+                    // Planned is the PLAN's, as the log saves it: a session stopped at pull
+                    // 10 of 36 did 9 of 36, and `reps` ends where it stopped.
+                    SessionSummaryStats(completed: completed.count, planned: PlanMath.totalReps(plan),
+                                        heldSeconds: heldSeconds, peakKg: peakKg > 0 ? peakKg : nil)
                     if didAnyWork { newMaxCard }
                     if didAnyWork { gradeCard }
-                    SessionSetBreakdown(reps: reps, expanded: $showsSets)
+                    SessionSetBreakdown(reps: reps, expanded: $showsSets,
+                                        hands: TrainingLoad.handTotals(of: reps))
                 }
                 .padding(.horizontal, Metrics.hPadding)
                 .padding(.vertical, Metrics.spacing)
@@ -229,8 +232,8 @@ struct SessionSummaryHeader: View {
 /// accessibility sizes a third of the row cannot hold a word, so the cards stack,
 /// each full width with its unit inline after the value.
 ///
-/// `peakKg` nil is a session nothing measured (History's timer-only sessions): the card
-/// says "—", never "0.0 kg", which would state a measurement nobody took.
+/// `peakKg` nil is a session nothing measured (no gauge): the card says "—", never
+/// "0.0 kg", which would state a measurement nobody took.
 struct SessionSummaryStats: View {
     var completed: Int
     var planned: Int
@@ -344,6 +347,142 @@ struct SessionPeakFigure: View {
     }
 }
 
+/// Left beside right: what each hand pulled, held and read. Only for a session where both
+/// hands pulled — see `TrainingLoad.handTotals`. With no gauge the load columns are gone,
+/// not empty.
+///
+/// A table while every column fits on its line, the titles broken at their spaces before
+/// the table gives up; then each hand is a list of its own, and at the largest text each
+/// value sits under its title.
+struct SessionHandsCard: View {
+    var totals: HandTotalsPair
+
+    @Environment(\.weightUnit) private var weightUnit
+
+    private struct Hand: Identifiable {
+        var side: Side
+        var totals: HandTotals
+        var id: Side { side }
+    }
+
+    private struct Figure: Identifiable {
+        var title: String
+        var value: String
+        var id: String { title }
+    }
+
+    private var hands: [Hand] { [Hand(side: .left, totals: totals.left), Hand(side: .right, totals: totals.right)] }
+    private var measured: Bool { totals.left.peakKg != nil || totals.right.peakKg != nil }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            table(breaksTitles: false)
+            table(breaksTitles: true)
+            lists(stacked: false)
+            lists(stacked: true)
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity)
+        .cardSurface(.flat, in: RoundedRectangle(cornerRadius: Metrics.radiusInner, style: .continuous))
+        // One stop per hand. A `GridRow` is not a view of its own to label.
+        .accessibilityChildren {
+            VStack { ForEach(hands) { Text(spoken($0)) } }
+        }
+    }
+
+    private func table(breaksTitles: Bool) -> some View {
+        Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 0) {
+            GridRow(alignment: .bottom) {
+                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                ForEach(figures(totals.left)) { figure in
+                    Text(breaksTitles ? figure.title.replacingOccurrences(of: " ", with: "\n") : figure.title)
+                        .font(.system(.caption))
+                        .foregroundStyle(Ink.secondary)
+                        .multilineTextAlignment(.trailing)
+                }
+            }
+            .padding(.top, 10)
+            .padding(.bottom, 6)
+            ForEach(hands) { hand in
+                Divider().overlay(Ink.tertiary.opacity(0.08)).gridCellUnsizedAxes(.horizontal)
+                GridRow {
+                    Text(SessionSetBreakdown.hand(hand.side))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(figures(hand.totals)) { Text($0.value).fontWeight(.semibold) }
+                }
+                .font(.system(.subheadline))
+                .monospacedDigit()
+                .lineLimit(1)
+                .foregroundStyle(Ink.primary)
+                .padding(.vertical, 10)
+            }
+        }
+    }
+
+    private func lists(stacked: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(hands) { hand in
+                if hand.side == .right { Divider().overlay(Ink.tertiary.opacity(0.08)) }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(SessionSetBreakdown.hand(hand.side))
+                        .font(.system(.subheadline, weight: .semibold))
+                        .foregroundStyle(Ink.primary)
+                    ForEach(figures(hand.totals)) { line($0, stacked: stacked) }
+                }
+                .padding(.vertical, 12)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func line(_ figure: Figure, stacked: Bool) -> some View {
+        let title = Text(figure.title).foregroundStyle(Ink.secondary)
+        let value = Text(figure.value).fontWeight(.semibold).monospacedDigit().foregroundStyle(Ink.primary)
+        return Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: 2) { title; value }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    title
+                    Spacer(minLength: 8)
+                    value
+                }
+            }
+        }
+        .font(.system(.subheadline))
+    }
+
+    private func figures(_ hand: HandTotals) -> [Figure] {
+        var figures = [
+            Figure(title: String(localized: "Pulls"), value: "\(hand.pulls)"),
+            Figure(title: String(localized: "Under tension"),
+                   value: PlanMath.clockText(Int(saturating: hand.seconds.rounded()))),
+        ]
+        if measured {
+            figures.append(Figure(title: String(localized: "Average"), value: weight(hand.avgKg)))
+            figures.append(Figure(title: String(localized: "Peak"), value: weight(hand.peakKg)))
+        }
+        return figures
+    }
+
+    private func weight(_ kg: Double?) -> String {
+        kg.map { "\(weightUnit.number($0)) \(weightUnit.symbol)" } ?? String(localized: "—")
+    }
+
+    private func spoken(_ hand: Hand) -> String {
+        var parts = [SessionPeakFigure.handLabel(hand.side),
+                     String(localized: "\(hand.totals.pulls) pulls"),
+                     String(localized: "\(Int(saturating: hand.totals.seconds.rounded())) seconds under tension")]
+        if let kg = hand.totals.avgKg {
+            parts.append("\(String(localized: "Average")) \(weightUnit.number(kg)) \(weightUnit.spokenName)")
+        }
+        if let kg = hand.totals.peakKg {
+            parts.append(String(localized: "peak \(weightUnit.number(kg)) \(weightUnit.spokenName)"))
+        }
+        return parts.joined(separator: ", ")
+    }
+}
+
 /// Per set, so a bad set is visible rather than averaged away.
 ///
 /// `showsReps` (History's detail) lists every pull under its set — hand, time held, peak,
@@ -355,6 +494,9 @@ struct SessionSetBreakdown: View {
     var showsReps = false
     /// false for a timer-only session: no peak column, which would read "0.0 kg".
     var measured = true
+    /// The finish screen's Left / Right card, first in the open list. History's detail
+    /// shows its own above, always.
+    var hands: HandTotalsPair? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.weightUnit) private var weightUnit
@@ -382,6 +524,7 @@ struct SessionSetBreakdown: View {
             .accessibilityIdentifier("summary.sets")
             .accessibilityValue(expanded ? String(localized: "Expanded") : String(localized: "Collapsed"))
             if expanded {
+                if let hands { SessionHandsCard(totals: hands) }
                 ForEach(grouped.order, id: \.self) { index in
                     setRow(grouped.byIndex[index] ?? [])
                 }
@@ -484,7 +627,7 @@ struct SessionSetBreakdown: View {
         return parts.joined(separator: ", ")
     }
 
-    private static func hand(_ side: Side) -> String {
+    static func hand(_ side: Side) -> String {
         switch side {
         case .left: String(localized: "Left")
         case .right: String(localized: "Right")

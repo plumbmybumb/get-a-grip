@@ -57,6 +57,8 @@ struct SessionDetailContent: Identifiable, Hashable {
     let fingerStrain: FingerStrain?
     let notes: String
     let savedMaxes: [SavedMax]
+    /// Left beside right, when both hands pulled.
+    let hands: HandTotalsPair?
 
     /// Identity is the log's: two snapshots of one session are the same destination.
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
@@ -98,6 +100,7 @@ struct SessionDetailContent: Identifiable, Hashable {
         notes = log.notes.trimmingCharacters(in: .whitespacesAndNewlines)
         savedMaxes = Self.savedMaxes(kind: log.kind, day: log.day, finishedAt: log.finishedAt,
                                      reps: reps, records: records)
+        hands = TrainingLoad.handTotals(of: reps)
     }
 
     /// Which max records belong to this session.
@@ -171,9 +174,10 @@ extension SessionDetailContent.RecordFact {
 /// A past workout, read back: the finish summary's own pieces, with nothing left to decide.
 ///
 /// Built from the summary's extracted views (`SessionSummaryHeader`, `SessionSummaryStats`,
-/// `SessionSetBreakdown`, `SessionPeakFigure`), so the two screens cannot drift. No Save,
-/// no grade picker — the session is frozen. Export and Delete sit on the toolbar; Delete
-/// goes through the store's `deleteSession` and History's ten-second Undo, never a dialog.
+/// `SessionHandsCard`, `SessionSetBreakdown`, `SessionPeakFigure`), so the two screens
+/// cannot drift. No Save, no grade picker — the session is frozen. Export and Delete sit on
+/// the toolbar; Delete goes through the store's `deleteSession` and History's ten-second
+/// Undo, never a dialog.
 ///
 /// A hand-logged session or a climb has no pulls, so it shows what was logged — the kind,
 /// the day, the duration and the effort — and nothing invented.
@@ -196,6 +200,7 @@ struct SessionDetailView: View {
                                         heldSeconds: content.heldSeconds,
                                         peakKg: content.measured ? content.peakKg : nil)
                     if let progress = content.progress { pills(progress) }
+                    if let hands = content.hands { SessionHandsCard(totals: hands) }
                 }
                 facts
                 if !content.savedMaxes.isEmpty { maxes }

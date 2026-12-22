@@ -3,6 +3,9 @@
 
 package run.nuri.getagrip.ble
 
+import no.nordicsemi.android.ble.observer.ConnectionObserver
+import run.nuri.getagrip.engine.L10n
+
 /// How the next connection attempt reaches the gauge.
 enum class AttemptRoute {
     /// Look for it: the first link ever, or a remembered one that did not answer.
@@ -113,4 +116,25 @@ class RememberedGauge<D : Any> {
     fun awaitReturn() {
         recovering = device != null
     }
+
+    /// That link has not come back yet, so a try that fails now is still the same loss —
+    /// see `linkDownText`.
+    val isAwaitingReturn: Boolean get() = recovering
+}
+
+/// What a link that went down is called, for both connected clients.
+///
+/// **Once it has been up, a drop nobody asked for is "Lost the gauge", whatever the reason
+/// code.** The code names the layer that noticed, and it varies by phone: the same gauge
+/// switched off mid-session arrives as a timeout, a hang-up by the other end or an unknown
+/// status, and "Couldn't connect" over a gauge that was just reading points at the wrong
+/// problem. The codes are only worth words while the link has never come up.
+///
+/// `notSupported` differs by client, so the caller words it.
+internal fun linkDownText(reason: Int, wasUp: Boolean, notSupported: String): String = when {
+    wasUp -> L10n.tr("Lost the gauge")
+    reason == ConnectionObserver.REASON_TIMEOUT -> L10n.tr("Connection timed out")
+    reason == ConnectionObserver.REASON_NOT_SUPPORTED -> notSupported
+    reason == ConnectionObserver.REASON_SUCCESS -> L10n.tr("Disconnected")
+    else -> L10n.tr("Couldn't connect")
 }

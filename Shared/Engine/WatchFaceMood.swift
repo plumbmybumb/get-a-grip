@@ -10,8 +10,9 @@ import Foundation
 /// does not, so the state ladder is the BACKGROUND (Nuri, 2026-09-19).
 ///
 /// Blue: pull. Green: the clock is running. Red: re-grip. Gray: rest (and pause, where the
-/// word differs). Orange: the next pull is a different grip. Amber: "less" — EASE OFF and
-/// LET GO are one instruction, the opposite of RE-GRIP's, so they cannot share red.
+/// word differs). Orange: the next pull is a different grip, or the other hand's in a few
+/// seconds. Amber: "less" — EASE OFF and LET GO are one instruction, the opposite of
+/// RE-GRIP's, so they cannot share red.
 ///
 /// Structurally the phone's `tint(_:)` ladder (link down first, then phase), except ARMED
 /// is blue not amber — on a wrist the glance is "pull now" versus "counting" — and
@@ -22,7 +23,8 @@ enum WatchFaceMood: String, CaseIterable, Sendable, Equatable {
     /// A pause, which you tapped. Same gray as a rest; the word says which.
     case paused
     /// The rest (or count-in) leading into a DIFFERENT grip — the one thing on a rest
-    /// screen that is a change of instruction rather than a countdown.
+    /// screen that is a change of instruction rather than a countdown. The short switch to
+    /// the other hand is one too, and shares it.
     case newGrip
     /// Armed: the load is yours to take.
     case pull
@@ -64,7 +66,7 @@ enum WatchFaceMood: String, CaseIterable, Sendable, Equatable {
             if isOverTarget { return .easeOff }
             return .holding
         case .releasing: return .letGo
-        case .resting: return gripChangesNext ? .newGrip : .rest
+        case .resting: return gripChangesNext || isHandSwitch ? .newGrip : .rest
         }
     }
 }

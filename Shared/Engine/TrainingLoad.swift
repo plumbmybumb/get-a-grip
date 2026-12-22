@@ -71,8 +71,31 @@ enum TrainingLoad {
         }
     }
 
-    /// Left beside right for one session, or nil unless BOTH hands pulled.
-    static func handTotals(of reps: [RepSummary]) -> HandTotalsPair? { nil }
+    /// Left beside right for one session, or nil unless BOTH hands pulled: held the edge
+    /// for any time at all, however the pull ended. A pull with both hands together belongs
+    /// to neither.
+    ///
+    /// Counted the way the finish screen counts the session, so the two rows add up to its
+    /// cards. `pulls` is COMPLETED pulls only: skipped, stopped and released early happened
+    /// but do not count. Time, average and peak take every pull whatever its outcome,
+    /// because the time was held and the load was real. The average is weighted by held
+    /// time. No load read (no gauge) is nil, never a zero.
+    /// `Fixtures/trend/hand-totals.json` pins it on both engines.
+    static func handTotals(of reps: [RepSummary]) -> HandTotalsPair? {
+        func totals(_ side: Side) -> HandTotals? {
+            let own = reps.filter { $0.side == side }
+            let seconds = own.reduce(0) { $0 + $1.heldSeconds }
+            guard seconds > 0 else { return nil }
+            let peak = own.map(\.peakKg).max() ?? 0
+            return HandTotals(
+                pulls: own.filter { $0.outcome == .completed }.count,
+                seconds: seconds,
+                avgKg: peak > 0 ? own.reduce(0) { $0 + $1.avgKg * $1.heldSeconds } / seconds : nil,
+                peakKg: peak > 0 ? peak : nil)
+        }
+        guard let left = totals(.left), let right = totals(.right) else { return nil }
+        return HandTotalsPair(left: left, right: right)
+    }
 
     /// The share of held time `topLoadKg` reads by default: the hardest 5 %.
     static let topLoadFraction = 0.05
