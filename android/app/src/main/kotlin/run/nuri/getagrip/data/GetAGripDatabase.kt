@@ -14,6 +14,9 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import java.time.Instant
 import java.util.Locale
 import java.util.UUID
@@ -149,9 +152,8 @@ interface CriticalForceRecordDao {
 /// The four tables, in the CloudKit-safe shape the iOS models froze.
 ///
 /// **The file name is FROZEN as `getagrip`**, like the application id: renaming it after
-/// install is an empty History with the old file still on disk. It is also named in
-/// `res/xml/data_extraction_rules.xml`; move them together or Auto Backup silently backs up
-/// nothing.
+/// install is an empty History with the old file still on disk. System backup takes the whole
+/// database folder (`res/xml/data_extraction_rules.xml`), so every person's is in it.
 ///
 /// `exportSchema = true` writes `app/schemas/…/<version>.json` for migration diffs. Version
 /// 1 is the first shipped schema; every later change is ADDITIVE (a defaulted column, never
@@ -190,8 +192,12 @@ abstract class GetAGripDatabase : RoomDatabase() {
         /// (`ProfileID.databaseName`).
         const val NAME = "getagrip"
 
-        fun open(context: Context, name: String): GetAGripDatabase =
+        /// `keepsDamagedFile`: SQLite's answer to a file it cannot read is to DELETE it and
+        /// start an empty one. For an extra person that would be their training gone and a
+        /// blank history shown as theirs, so the read fails instead and the file stays.
+        fun open(context: Context, name: String, keepsDamagedFile: Boolean = false): GetAGripDatabase =
             Room.databaseBuilder(context.applicationContext, GetAGripDatabase::class.java, name)
+                .apply { if (keepsDamagedFile) openHelperFactory(KeepingDamagedFile) }
                 .build()
 
         /// Tests and the seeders' scratch worlds.
@@ -199,5 +205,33 @@ abstract class GetAGripDatabase : RoomDatabase() {
             Room.inMemoryDatabaseBuilder(context, GetAGripDatabase::class.java)
                 .allowMainThreadQueries()
                 .build()
+    }
+}
+
+/// Room's own open helper, with the one callback that deletes taken out.
+private object KeepingDamagedFile : SupportSQLiteOpenHelper.Factory {
+    private val factory = FrameworkSQLiteOpenHelperFactory()
+
+    override fun create(configuration: SupportSQLiteOpenHelper.Configuration): SupportSQLiteOpenHelper =
+        factory.create(
+            SupportSQLiteOpenHelper.Configuration(
+                context = configuration.context,
+                name = configuration.name,
+                callback = Callback(configuration.callback),
+                useNoBackupDirectory = configuration.useNoBackupDirectory,
+                allowDataLossOnRecovery = configuration.allowDataLossOnRecovery,
+            ),
+        )
+
+    private class Callback(private val room: SupportSQLiteOpenHelper.Callback) :
+        SupportSQLiteOpenHelper.Callback(room.version) {
+        override fun onConfigure(db: SupportSQLiteDatabase) = room.onConfigure(db)
+        override fun onCreate(db: SupportSQLiteDatabase) = room.onCreate(db)
+        override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =
+            room.onUpgrade(db, oldVersion, newVersion)
+        override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =
+            room.onDowngrade(db, oldVersion, newVersion)
+        override fun onOpen(db: SupportSQLiteDatabase) = room.onOpen(db)
+        override fun onCorruption(db: SupportSQLiteDatabase) = Unit
     }
 }

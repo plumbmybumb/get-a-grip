@@ -24,8 +24,10 @@ import run.nuri.getagrip.store.LocalSettingsStore
 import run.nuri.getagrip.store.NotificationPermissionGate
 import run.nuri.getagrip.store.PermissionGate
 import run.nuri.getagrip.store.Profiles
+import run.nuri.getagrip.store.ReminderAlarms
 import run.nuri.getagrip.store.TemplateStore
 import run.nuri.getagrip.engine.RoutineShare
+import run.nuri.getagrip.ui.LocalProfiles
 import run.nuri.getagrip.ui.ProfileRoot
 import run.nuri.getagrip.ui.RootTabView
 import run.nuri.getagrip.ui.theme.GetAGripTheme
@@ -128,6 +130,9 @@ class MainActivity : ComponentActivity() {
         device.permissionGate = gate
         // Same loan, same reason.
         ownTemplates.notificationPermissionGate = notificationGate
+        // Before the stores start: a launch from a reminder opens on you, not on whoever was
+        // on screen last. On a FRESH start only, as the link below.
+        if (savedInstanceState == null) receiveReminderTap(intent)
         // Seeders first, then the first derived publish — see `startStores`.
         app.startStores(intent)
         // A shared routine that COLD-LAUNCHED the app: queued before the first composition,
@@ -145,8 +150,11 @@ class MainActivity : ComponentActivity() {
                     LocalDeviceStore provides device,
                     LocalSettingsStore provides app.settings,
                     LocalDayClock provides clock,
+                    LocalProfiles provides profiles,
                 ) {
-                    ProfileRoot(app.profiles.active) {
+                    if (profiles.isOpening) return@CompositionLocalProvider
+                    val world = profiles.active
+                    ProfileRoot(world, extraName = if (world.id.isOwn) null else profiles.name(world.id)) {
                         val preview = androidx.compose.runtime.remember {
                             androidx.compose.runtime.mutableStateOf(BuildConfig.DEBUG && intent.getBooleanExtra("previewSummary", false))
                         }
@@ -177,7 +185,17 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        receiveReminderTap(intent)
         receiveShareLink(intent)
+    }
+
+    /// Asks for your own screens, and like a link never changes any itself: a max test or a
+    /// sheet may be up. The root answers when nothing is. Read once, for `receiveShareLink`'s
+    /// reason.
+    private fun receiveReminderTap(intent: Intent?) {
+        if (!ReminderAlarms.isTap(intent?.action, intent?.flags ?: 0)) return
+        profiles.askForYou()
+        intent?.action = Intent.ACTION_MAIN
     }
 
     /// **The URL handler NEVER presents anything.** It queues the link in the store's
@@ -197,8 +215,13 @@ class MainActivity : ComponentActivity() {
             data = intent?.data?.toString(),
             flags = intent?.flags ?: 0,
         ) ?: return
-        profiles.active.templates.receiveShareLink(url)
         intent?.data = null
+        // For whoever is on screen, once that is settled: a cold launch may still be opening
+        // somebody else.
+        (application as GetAGripApplication).storeScope.launch {
+            profiles.settled()
+            profiles.active.templates.receiveShareLink(url)
+        }
     }
 
     /// **Refresh the clock, THEN ask the store to recompute.** A phone open past midnight

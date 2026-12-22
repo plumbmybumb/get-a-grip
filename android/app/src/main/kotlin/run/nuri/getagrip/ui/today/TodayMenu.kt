@@ -4,6 +4,7 @@
 package run.nuri.getagrip.ui.today
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -93,37 +94,40 @@ fun TodayMenu(
         containerColor = palette.card,
     ) {
         if (showingDelete) {
-            Item(tr("Back"), Icons.AutoMirrored.Outlined.ArrowBack) { showingDelete = false }
+            MenuItem(tr("Back"), Icons.AutoMirrored.Outlined.ArrowBack) { showingDelete = false }
             HorizontalDivider(Modifier.padding(vertical = 4.dp), color = palette.inkTertiary.copy(alpha = 0.22f))
-            Item(tr("Delete routine"), Icons.Outlined.Delete, tint = palette.alarm) {
+            MenuItem(tr("Delete routine"), Icons.Outlined.Delete, tint = palette.alarm) {
                 onDismiss()
                 onDelete()
             }
             return@DropdownMenu
         }
 
-        Item(tr("Edit routine"), Icons.Outlined.Tune) { onDismiss(); onEdit() }
-        Item(tr("Duplicate"), Icons.Outlined.ContentCopy) { onDismiss(); onDuplicate() }
-        Item(tr("New routine…"), Icons.Outlined.Add) { onDismiss(); onNew() }
-        Item(tr("Make this the one Today opens on"), Icons.Outlined.VerticalAlignTop) {
+        MenuItem(tr("Edit routine"), Icons.Outlined.Tune) { onDismiss(); onEdit() }
+        MenuItem(tr("Duplicate"), Icons.Outlined.ContentCopy) { onDismiss(); onDuplicate() }
+        MenuItem(tr("New routine…"), Icons.Outlined.Add) { onDismiss(); onNew() }
+        MenuItem(tr("Make this the one Today opens on"), Icons.Outlined.VerticalAlignTop) {
             onDismiss(); onMakePrimary()
         }
         // The always-available door. The card only offers it in front when there is no gauge
         // connected, but choosing to train unmeasured is legitimate at any time — a weight
         // belt, someone else's board, a session you just don't want logged in kg.
-        Item(tr("Start without a gauge"), Icons.Outlined.Timer) { onDismiss(); onStartTimerOnly() }
-        Item(tr("Share routine…"), Icons.Outlined.QrCode) { onDismiss(); onShare() }
-        Item(tr("Scan a routine"), Icons.Outlined.QrCodeScanner) { onDismiss(); onScan() }
-        Item(tr("Create with AI"), Icons.Outlined.AutoAwesome) { onDismiss(); onCreateWithAI() }
+        MenuItem(tr("Start without a gauge"), Icons.Outlined.Timer) { onDismiss(); onStartTimerOnly() }
+        MenuItem(tr("Share routine…"), Icons.Outlined.QrCode) { onDismiss(); onShare() }
+        MenuItem(tr("Scan a routine"), Icons.Outlined.QrCodeScanner) { onDismiss(); onScan() }
+        MenuItem(tr("Create with AI"), Icons.Outlined.AutoAwesome) { onDismiss(); onCreateWithAI() }
         HorizontalDivider(Modifier.padding(vertical = 4.dp), color = palette.inkTertiary.copy(alpha = 0.22f))
-        Item(tr("Delete routine…"), Icons.Outlined.Delete) { showingDelete = true }
+        MenuItem(tr("Delete routine…"), Icons.Outlined.Delete) { showingDelete = true }
     }
 }
 
+/// One row of Today's two menus: a routine's, and the one that changes who is training.
 @Composable
-private fun Item(
+internal fun MenuItem(
     title: String,
-    icon: ImageVector,
+    /// Null keeps the space, so a row without one lines up with its neighbours.
+    icon: ImageVector?,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     tint: androidx.compose.ui.graphics.Color? = null,
     onClick: () -> Unit,
@@ -132,7 +136,11 @@ private fun Item(
     val ink = tint ?: palette.inkPrimary
     DropdownMenuItem(
         text = { Text(title) },
-        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)) },
+        modifier = modifier,
+        leadingIcon = {
+            if (icon == null) Spacer(Modifier.size(20.dp))
+            else Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        },
         enabled = enabled,
         onClick = onClick,
         // Vertical air of its own: Material's item pads only the sides, so at large text a

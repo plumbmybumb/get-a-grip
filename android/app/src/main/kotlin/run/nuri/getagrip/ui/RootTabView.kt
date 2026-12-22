@@ -48,6 +48,8 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -174,6 +176,19 @@ fun RootTabView() {
         }
     }
 
+    // DEBUG `--ez previewGauge true`: the gauge opened directly, for headless screenshots.
+    val gaugeRequested = BuildConfig.DEBUG &&
+        LocalActivity.current?.intent?.getBooleanExtra("previewGauge", false) == true
+    var liveGauge by rememberSaveable { mutableStateOf(gaugeRequested) }
+    // Which screen the root is presenting survives a rotation — see `RootPresentation`.
+    val presentation: RootPresentation = viewModel { RootPresentation() }
+
+    /// Nothing is up that belongs to whoever is on screen. A change of person would hand it
+    /// to the next one: a workout would be saved to them.
+    val isFree = { workouts.active == null && !presentation.isPresenting && !liveGauge }
+    val profiles = LocalProfiles.current
+    AnswerWhenFree(profiles, isFree)
+
     val request = workouts.active
     // ABOVE the early return: the rating ask compares the save counter across the runner.
     val review = rememberReviewRequest(runnerOpen = request != null)
@@ -209,17 +224,10 @@ fun RootTabView() {
     // THE BUILDER IS A FULL-SCREEN COVER, never a sheet or push: nothing touches the store until
     // Save, Cancel IS undo, and a back chevron would promise save-as-you-go.
     // The live gauge replaces the root like the runner: the graph wants the whole screen.
-    // DEBUG `--ez previewGauge true`: the gauge opened directly, for headless screenshots.
-    val gaugeRequested = BuildConfig.DEBUG &&
-        LocalActivity.current?.intent?.getBooleanExtra("previewGauge", false) == true
-    var liveGauge by rememberSaveable { mutableStateOf(gaugeRequested) }
     if (liveGauge) {
         LiveGaugeHost(onClose = { liveGauge = false })
         return
     }
-
-    // Which screen the root is presenting survives a rotation — see `RootPresentation`.
-    val presentation: RootPresentation = viewModel { RootPresentation() }
 
     // THE CRITICAL FORCE TEST replaces the root like the max test: the phone is on a bench
     // and both hands are on the edge. Its session lives in `RootPresentation`, so a
@@ -330,8 +338,12 @@ fun RootTabView() {
     // set of rules about what settles a day.
     var loggingSession by presentation::loggingSession
 
+    val peopleSnackbar = remember { SnackbarHostState() }
+
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        // Over every tab, unlike a screen's own: the change that raised it may land on any.
+        snackbarHost = { SnackbarHost(peopleSnackbar) },
         bottomBar = {
             Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center) {
@@ -435,6 +447,7 @@ fun RootTabView() {
                     // The two presentations Today cannot see (both hosted here, Today composed beneath), so the
                     // guard has to be told.
                     canPresentImport = !loggingSession,
+                    canChangePerson = isFree,
                 )
                 Tab.History -> HistoryScreen(onLogSession = { loggingSession = true })
                 Tab.Maxes -> MaxesTabScreen(
@@ -457,7 +470,10 @@ fun RootTabView() {
     // Below the runner's early return, so it never appears over a workout still going.
     UnsavedSessionPrompt()
     ReviewRequestDialog(review)
-
+    if (profiles != null) {
+        ProfileUndo(profiles, peopleSnackbar, isFree)
+        ProfileProblemAlert(profiles)
+    }
 }
 
 /// Material 3's `NavigationBarItemHorizontalPadding`: the gap NavigationBar leaves between items.
