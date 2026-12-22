@@ -39,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -65,6 +64,7 @@ import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.components.RowOrStack
 import run.nuri.getagrip.ui.components.SecondaryButton
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.InstrumentSurface
 import run.nuri.getagrip.ui.theme.LocalGripPalette

@@ -11,11 +11,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import org.junit.After
 import org.junit.Rule
@@ -35,6 +39,9 @@ import run.nuri.getagrip.engine.*
 import run.nuri.getagrip.inertScope
 import run.nuri.getagrip.runner.*
 import run.nuri.getagrip.store.*
+import run.nuri.getagrip.ui.components.PrimaryButton
+import run.nuri.getagrip.ui.components.SecondaryButton
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.maxes.MaxMeasureScreen
 import run.nuri.getagrip.ui.runner.SessionSummaryScreen
@@ -193,6 +200,31 @@ class SmallScreenTests {
                 assertEquals(1, compose.lines(hasText(words)), "$look: $words")
             }
             compose.picture(activity, "small/4-review-$look")
+        }
+    }
+
+    /// A capsule around several lines is an oval, and its ends cut the first letter of each.
+    @Test fun roundedEndsNeverReachTheLettersOfALongLabel() {
+        val marks = listOf("text", "primary", "secondary")
+        show(Look(Phone.Small, text = 2f)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = {}, Modifier.fillMaxWidth().testTag(marks[0]), contentPadding = PaddingValues(vertical = 8.dp)) {
+                    Box(Modifier.fillMaxWidth().height(180.dp).background(Color.Red))
+                }
+                val label = "Import into the longest name anybody could have given to one"
+                PrimaryButton(label, Modifier.testTag(marks[1])) {}
+                SecondaryButton(label, Modifier.testTag(marks[2])) {}
+            }
+        }
+        val drawn = compose.onNodeWithTag(marks[0]).captureToImage().asAndroidBitmap()
+        // Two points in from the edge, where a first letter starts, on the first line's own height.
+        assertEquals(android.graphics.Color.RED, drawn.getPixel(4, 2 * 14), "the first letter of a text button")
+        for (tag in marks.subList(1, 3)) {
+            val button = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
+            assertTrue(button.height > 2 * 120, "several lines")
+            // On the first line, where its text may start.
+            val (x, y) = 2 * 16 to 2 * 12
+            assertEquals(button.getPixel(button.width / 2, y / 2), button.getPixel(x, y), tag)
         }
     }
 }

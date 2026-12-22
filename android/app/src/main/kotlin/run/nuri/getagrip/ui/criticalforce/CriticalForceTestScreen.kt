@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.key
 import run.nuri.getagrip.ui.components.BodyWeightField
 import androidx.compose.runtime.remember
@@ -137,6 +136,7 @@ import run.nuri.getagrip.ui.components.rememberStageGeometry
 import run.nuri.getagrip.ui.components.HoldToStopTestButton
 import run.nuri.getagrip.ui.components.IntValueRow
 import run.nuri.getagrip.ui.components.PositionChipRow
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.components.rememberUsedExercises
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.maxes.GaugeZeroButton

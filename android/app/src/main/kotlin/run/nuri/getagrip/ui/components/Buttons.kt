@@ -22,8 +22,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -113,6 +115,27 @@ fun Modifier.pressFeedback(
 private const val PRESS_SCALE = 0.975f
 private const val PRESS_ALPHA = 0.92f
 
+/// A capsule around one line of a label, at every text size. **The corners stop growing there**:
+/// a true capsule around several lines is an oval, and its ends cut the first letter of each.
+internal val CapsuleShape = RoundedCornerShape(32.dp)
+
+/// Material's text button in the app's own corners. Its own shape is that same oval, and here it
+/// is not even drawn: the letters simply went missing. Smaller than `CapsuleShape`, because these
+/// labels can start at the very edge.
+@Composable
+fun TextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: ButtonColors = ButtonDefaults.textButtonColors(),
+    contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable RowScope.() -> Unit,
+) = androidx.compose.material3.TextButton(onClick, modifier, enabled, shape = textButtonShape, colors = colors,
+    contentPadding = contentPadding, interactionSource = interactionSource, content = content)
+
+private val textButtonShape = RoundedCornerShape(Metrics.radiusInner)
+
 /// The filled primary action.
 ///
 /// **The label ink is EXPLICIT and it has to be.** `palette.graphite` inverts with the
@@ -136,7 +159,7 @@ fun PrimaryButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
-        shape = CircleShape,
+        shape = CapsuleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = tint,
             contentColor = palette.graphiteInverse,
@@ -183,7 +206,7 @@ fun SecondaryButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
-        shape = CircleShape,
+        shape = CapsuleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = palette.card,
             contentColor = contentColor,

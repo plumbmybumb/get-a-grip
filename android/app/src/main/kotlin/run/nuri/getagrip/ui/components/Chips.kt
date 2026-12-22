@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -89,7 +88,7 @@ fun Chip(
                 onClick = onClick,
             )
             .pressFeedback(interactionSource),
-        shape = CircleShape,
+        shape = CapsuleShape,
         color = if (isSelected) palette.graphite.copy(alpha = 0.20f) else Color.Transparent,
         border = if (isSelected) null else BorderStroke(1.dp, palette.inkTertiary.copy(alpha = 0.35f)),
     ) {

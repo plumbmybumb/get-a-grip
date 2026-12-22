@@ -20,6 +20,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import run.nuri.getagrip.store.LegalAgreementStore
 import run.nuri.getagrip.store.LegalBundle
+import run.nuri.getagrip.ui.components.TextButton
 import run.nuri.getagrip.ui.theme.LocalGripPalette
 
 @Composable
