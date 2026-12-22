@@ -80,9 +80,9 @@ import run.nuri.getagrip.ui.theme.rememberReduceMotion
 /// exactly when a percentage could not work.
 ///
 /// **A percentage of CRITICAL FORCE too** (2026-10-31, `docs/TARGET_BASIS.md`): the unit is
-/// three chips — "% of max" · "% of critical force" · kilograms — shown whenever the set has
-/// a target (or Custom is open), so a preset can become a percentage of critical force
-/// without opening Custom. Neither reference ever stands in for the other.
+/// chips — "% of max" · "% of critical force" · kilograms — shown under Custom, and beside a
+/// preset once this grip has a critical force to be a percentage of. Neither reference ever
+/// stands in for the other.
 ///
 /// **SHUT BY DEFAULT — and its warning is not.** The editor measured ~293 pt, a third of an
 /// expanded set row, on a screen where most sets carry no target.
@@ -122,6 +122,9 @@ fun TargetBandRow(
     val hasTarget = kgBand != null || percentBand != null
     /// The percentage is of CRITICAL FORCE, not of a max. See `TargetBasis`.
     val ofCriticalForce = set.targetBasis == TargetBasis.criticalForce
+    /// Offered once this grip has been tested, or while the set already uses it, so a saved
+    /// choice never vanishes.
+    val offersCriticalForce = ofCriticalForce || criticalForces.hasAny(set.grip.key)
     /// Which max the percentage is of — null is the peak. See `SetPlan.targetMaxSeconds`.
     /// Never read for a percentage of critical force, which has no length.
     val basis = if (ofCriticalForce) null else set.targetMaxSeconds
@@ -444,9 +447,9 @@ fun TargetBandRow(
 
                 // WHICH UNIT: what the load is expressed in. Chips, because the choice is
                 // categorical (a two-way segmented row inside Custom until critical force made it
-                // three). Shown whenever a target exists, so a preset can be made a percentage of
-                // critical force without opening Custom first.
-                if (editingCustom || hasTarget) {
+                // three). Shown under Custom, where kilograms are a choice, and beside a preset once
+                // critical force is one.
+                if (editingCustom || (hasTarget && offersCriticalForce)) {
                     Column(
                         Modifier.semantics { contentDescription = L10n.tr("Target load unit") },
                     ) {
@@ -454,7 +457,7 @@ fun TargetBandRow(
                             base = 3,
                             content = buildList {
                                 Unit_.entries.forEach { option ->
-                                    add { cell: Modifier ->
+                                    if (option != Unit_.CriticalForce || offersCriticalForce) add { cell: Modifier ->
                                         Chip(option.label, currentUnit == option,
                                             cell.testTag("target.unit.${option.name}")) { selectUnit(option) }
                                     }

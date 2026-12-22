@@ -79,6 +79,17 @@ class BuilderTargetChoicesTests {
         compose.waitForIdle()
     }
 
+    /// A critical force test on file for one hand of `on`.
+    private fun recordCriticalForce(on: GripSpec) {
+        val result = CriticalForceResult(protocolUsed = CriticalForceProtocol.standard, criticalForceKg = 16.0,
+            wPrimeKgS = 1000.0, peakKg = 38.0, endForceKg = 16.0, criticalForceReps = 19..24,
+            reps = (0 until 24).map {
+                CriticalForceRep(index = it, meanKg = 16.0, peakKg = 38.0, endKg = 16.0, impulseKgS = 112.0,
+                    coverage = 1.0, restLoadSeconds = if (it == 23) null else 0.2)
+            })
+        runBlocking { store.recordCriticalForce(result, ByteArray(0), on, Side.left, null) }
+    }
+
     private fun tr(text: String) = RuntimeEnvironment.getApplication().tr(text)
 
     private fun openFirstSet() {
@@ -153,5 +164,107 @@ class BuilderTargetChoicesTests {
         openTarget()
         targetRow().performScrollTo()
         capture("routine-french-largest")
+    }
+
+    // MARK: - Critical force, only where there is one
+
+    private val percentOfMax get() = tr("% of max")
+    private val percentOfCriticalForce get() = tr("% of critical force")
+
+    @Test fun aSetsTargetIsOfTheMaxUntilItsGripHasACriticalForce() {
+        val other = GripSpec(15, FingerSet.frontTwo, GripPosition.openHand)
+        recordCriticalForce(other)
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip, targetLoPercent = 0.2, targetHiPercent = 0.3),
+            SetPlan(grip = other, targetLoPercent = 0.4, targetHiPercent = 0.6))))
+        openFirstSet()
+        openTarget()
+        // A preset has nothing to choose between.
+        compose.onNodeWithText(percentOfMax).assertDoesNotExist()
+        compose.onNodeWithText("Kilograms").assertDoesNotExist()
+        capture("no-critical-force-preset")
+        // Under Custom kilograms are a choice, and critical force still is not.
+        chip("Custom").performScrollTo().performClick()
+        compose.waitForIdle()
+        chip(percentOfMax).performScrollTo().assertIsSelected()
+        chip("Kilograms").assertExists()
+        compose.onNodeWithText(percentOfCriticalForce).assertDoesNotExist()
+        capture("no-critical-force-custom")
+    }
+
+    @Test fun aGripWithACriticalForceOffersItBesideAPreset() {
+        recordCriticalForce(grip)
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip, targetLoPercent = 0.2, targetHiPercent = 0.3))))
+        openFirstSet()
+        // The one set's own band opens as the routine's, so the set gets one of its own first.
+        openTarget()
+        compose.onNodeWithText(percentOfMax).assertDoesNotExist()
+        chip("40–60 %").performScrollTo().performClick()
+        chip(percentOfMax).performScrollTo().assertIsSelected()
+        chip(percentOfCriticalForce).performClick()
+        chip(percentOfCriticalForce).assertIsSelected()
+        capture("critical-force-preset")
+    }
+
+    /// A saved choice never vanishes with the test it was made from.
+    @Test fun aTargetThatUsesCriticalForceKeepsItsChipWithoutATest() {
+        val set = SetPlan(grip = grip, targetLoPercent = 0.4, targetHiPercent = 0.6).withTargetBasis(TargetBasis.criticalForce)
+        show(SessionPlan(sets = listOf(set, SetPlan(grip = grip, targetLoPercent = 0.2, targetHiPercent = 0.3))))
+        openFirstSet()
+        openTarget()
+        chip(percentOfCriticalForce).performScrollTo().assertIsSelected()
+        chip(percentOfMax).assertExists()
+    }
+
+    private fun openRoutineTarget() {
+        compose.onNodeWithContentDescription(tr("Target load"), substring = true).performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+    }
+
+    @Test fun theRoutinesTargetIsOfTheMaxWithoutACriticalForce() {
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip)), targetLoPercent = 0.2, targetHiPercent = 0.3))
+        openRoutineTarget()
+        compose.onNodeWithTag("routine.basis.max").assertDoesNotExist()
+        compose.onNodeWithTag("routine.basis.criticalForce").assertDoesNotExist()
+        capture("no-critical-force-routine")
+    }
+
+    @Test fun oneTestedGripOffersCriticalForceForTheRoutine() {
+        val other = GripSpec(15, FingerSet.frontTwo, GripPosition.openHand)
+        recordCriticalForce(other)
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip), SetPlan(grip = other)), targetLoPercent = 0.2,
+            targetHiPercent = 0.3))
+        openRoutineTarget()
+        compose.onNodeWithTag("routine.basis.max").performScrollTo().assertIsSelected()
+        compose.onNodeWithTag("routine.basis.criticalForce").performScrollTo().performClick()
+        compose.onNodeWithTag("routine.basis.criticalForce").assertIsSelected()
+        capture("critical-force-routine")
+    }
+
+    @Test fun aRoutineThatUsesCriticalForceKeepsItsChipWithoutATest() {
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip)), targetLoPercent = 0.2, targetHiPercent = 0.3,
+            targetBasisRaw = TargetBasis.criticalForce.name))
+        openRoutineTarget()
+        compose.onNodeWithTag("routine.basis.criticalForce").performScrollTo().assertIsSelected()
+    }
+
+    @Config(sdk = [35], qualifiers = "fr-w411dp-h891dp-xhdpi")
+    @Test fun customWithoutACriticalForceInFrenchInTheDark() {
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip))), dark = true)
+        openFirstSet()
+        openTarget()
+        chip(tr("Custom")).performScrollTo().performClick()
+        chip(percentOfMax).performScrollTo()
+        capture("no-critical-force-custom-french-dark")
+    }
+
+    @Config(sdk = [35], qualifiers = "fr-w360dp-h740dp-xhdpi")
+    @Test fun customWithoutACriticalForceInFrenchAtTheLargestText() {
+        show(SessionPlan(sets = listOf(SetPlan(grip = grip))), fontScale = 2f)
+        openFirstSet()
+        openTarget()
+        chip(tr("Custom")).performScrollTo().performClick()
+        chip(percentOfMax).performScrollTo()
+        capture("no-critical-force-custom-french-largest")
     }
 }

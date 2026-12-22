@@ -150,15 +150,16 @@ session's `startedAt`. Markdown rep table: `| … | Target kg | % max | % CF | O
 ## 5. UI (iOS) and copy
 
 **Set row** (`TargetBandRow`): the old two-way segmented "% of max | kg" picker inside Custom
-became a three-chip UNIT row — **"% of max" · "% of critical force" · "kg"/"lb"** — shown
-whenever the set has a target (or Custom is open), so a preset can be made a percentage of CF
-without opening Custom. Presets keep the current basis. Choosing "% of critical force" keeps
+became a UNIT row — **"% of max" · "% of critical force" · "kg"/"lb"** — shown under Custom,
+and beside a preset once CF is a choice. The CF chip appears only when a CF is on file for the
+grip (any hand) or the target already uses it. Presets keep the current basis. Choosing "% of critical force" keeps
 the percentage numbers (the kilograms on screen move) and clears any timed length; choosing kg
 seeds from the kilograms on screen; clearing the target clears the basis. The timed-max chips
 ("Peak max · 10 s max") show only under "% of max".
 
 **Routine row** (`RoutineTargetRow`, Rhythm page): two chips under the presets, "% of max" ·
-"% of critical force" (kilograms stay per set). Under a CF band the page names every grip and
+"% of critical force" (kilograms stay per set), shown only when some grip in the routine has a
+CF on file or the band already uses it. Under a CF band the page names every grip and
 hand with no test, two at most.
 
 | Where | English | French |
@@ -229,8 +230,8 @@ rule change.
   always passes the tests: a single-workout export prints none but still looks them up
   (`criticalForceLookupOnly` skips their pull blobs), exactly like iOS.
 - **Builder**: `TargetBandRow`'s segmented "% of max | kg" became three chips ("% of max",
-  "% of critical force", "Kilograms"/"Pounds"), shown whenever the set has a target or Custom is
-  open; the timed-max chips only under "% of max". `RoutineTargetRow` gained the two basis chips;
+  "% of critical force", "Kilograms"/"Pounds"), under the same conditions as on iOS
+  (`CriticalForceTable.hasAny`); the timed-max chips only under "% of max". `RoutineTargetRow` gained the two basis chips;
   under a CF band the Rhythm page names up to two grip/hand pairs with no test, then
   "and N more…", then the footer. `BuilderDraft.editable`/`promotingUniformBand`/
   `withRoutineBand` carry or clear the basis with the band; `withRoutineTargetBasis` clears a

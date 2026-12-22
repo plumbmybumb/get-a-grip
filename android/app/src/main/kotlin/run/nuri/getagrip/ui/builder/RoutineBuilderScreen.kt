@@ -406,6 +406,9 @@ fun RoutineBuilderHost(
                                         hi = draft.plan.targetHiPercent,
                                         basis = draft.plan.targetMaxSeconds,
                                         targetBasis = draft.plan.targetBasis,
+                                        hasCriticalForce = draft.plan.sets.any {
+                                            templates.currentCriticalForces.hasAny(it.grip.key)
+                                        },
                                         // Under a band of critical force: which grips and hands have no test.
                                         missingCriticalForce = if (draft.plan.targetPercentBand != null &&
                                             draft.plan.targetBasis == TargetBasis.criticalForce) {
@@ -573,6 +576,7 @@ private fun RoutineLoadBlock(
     hi: Double?,
     basis: Int?,
     targetBasis: TargetBasis,
+    hasCriticalForce: Boolean,
     missingCriticalForce: List<PlanMath.MissingReference>,
     basisOptions: List<Int>,
     setsVary: Boolean,
@@ -591,6 +595,7 @@ private fun RoutineLoadBlock(
                 basisOptions = basisOptions,
                 onBasisChange = { seconds -> update { BuilderDraft.withRoutineBasis(it, seconds) } },
                 targetBasis = targetBasis,
+                hasCriticalForce = hasCriticalForce,
                 onTargetBasisChange = { new -> update { BuilderDraft.withRoutineTargetBasis(it, new) } },
             ) { band -> update { BuilderDraft.withRoutineBand(it, band) } }
         }

@@ -37,6 +37,9 @@ class CriticalForceTable private constructor(private val table: MaxTable) {
     /// What is on file for exactly this hand, with NO fallback.
     fun exact(grip: String, side: Side): Double? = table.exact(grip, side)
 
+    /// Whether any hand has a critical force on this grip.
+    fun hasAny(grip: String): Boolean = Side.entries.any { exact(grip, it) != null }
+
     val isEmpty: Boolean get() = table.isEmpty
 
     fun copy(): CriticalForceTable = CriticalForceTable(table.copy())
