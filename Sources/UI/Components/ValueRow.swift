@@ -35,9 +35,9 @@ extension FocusedValues {
 }
 
 /// The titles a row can take, when its title names a choice (which rest the number is).
-struct TitleMenu {
+struct TitleMenu: Sendable {
     let choices: [String]
-    let choose: (String) -> Void
+    let choose: @MainActor (String) -> Void
 
     func otherChoices(than title: String) -> [String] { choices.filter { $0 != title } }
 }

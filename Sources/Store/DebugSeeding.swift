@@ -25,6 +25,11 @@ enum DebugSeeding {
     /// leaves two identical routines that read as a sync bug.
     static func applyLaunchSeeding(context: ModelContext) {
         let args = ProcessInfo.processInfo.arguments
+        // A UI test starts without whatever session the one before it was stopped in; its
+        // prompt would cover the screen under test.
+        if args.contains("-discardUnsaved") {
+            try? FileManager.default.removeItem(at: UnsavedSessionDraftStore.standard.directory)
+        }
         // Mutually exclusive, and "no routines" wins: a run that asks for the empty
         // first-run state must never get a seeded one because both flags were passed.
         if args.contains("-seedNoRoutines") {
