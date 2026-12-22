@@ -25,9 +25,10 @@ enum TwoHandsPlacement {
 struct HandDigits: Equatable {
     private(set) var used: [CGRect] = []
     private(set) var unused: [CGRect] = []
+    /// The box of the pull handle an exercise is drawn as, whose bar is then the one digit.
+    private(set) var handle: CGRect?
     let size: CGSize
-    /// Half a finger's width: a finger is a full capsule, and the block an exercise is drawn
-    /// as keeps the same corners.
+    /// Half a finger's width: a finger is a full capsule.
     let radius: CGFloat
 
     /// `reservesThumb` keeps the height of a session that pinches in any set, so nothing
@@ -37,9 +38,11 @@ struct HandDigits: Equatable {
         let knuckles = dot * HandGeometry.barAspect
         let width = dot * 4 + gap * 3
         radius = dot / 2
-        // An exercise has no fingers: each side is one plain mark, and it fills the same way.
+        // An exercise has no fingers: each side is the same handle, and its bar is what fills.
         if fingers.isEmpty {
-            used.append(CGRect(origin: .zero, size: HandGeometry.plainMark(finger: dot, gap: gap)))
+            let box = CGRect(origin: .zero, size: HandGeometry.handleBox(finger: dot, gap: gap))
+            handle = box
+            used.append(HandGeometry.handleBar(in: box))
         }
         for slot in 0..<4 where !fingers.isEmpty {
             let finger = mirrored ? 3 - slot : slot
@@ -78,10 +81,12 @@ private struct DigitsShape: Shape {
 }
 
 /// The level inside the digits. Each one fills by the same share of its OWN height, so a
-/// half-recovered little finger is as half full as the middle one.
+/// half-recovered little finger is as half full as the middle one. A handle's bar lies down,
+/// and fills from left to right.
 private struct DigitsLevel: Shape {
     var digits: [CGRect]
     var fraction: Double
+    var sideways = false
 
     var animatableData: Double {
         get { fraction }
@@ -90,9 +95,12 @@ private struct DigitsLevel: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
+        let share = max(0, min(1, fraction))
         for digit in digits {
-            let height = digit.height * max(0, min(1, fraction))
-            path.addRect(CGRect(x: digit.minX, y: digit.maxY - height, width: digit.width, height: height))
+            let height = digit.height * share
+            path.addRect(sideways
+                ? CGRect(x: digit.minX, y: digit.minY, width: digit.width * share, height: digit.height)
+                : CGRect(x: digit.minX, y: digit.maxY - height, width: digit.width, height: height))
         }
         return path
     }
@@ -127,11 +135,13 @@ struct RecoveringHand: View {
         let hand = HandDigits(fingers: grip.fingers, side: side, dot: size.dot * scale,
                               gap: size.gap * scale, reservesThumb: reservesThumb)
         ZStack {
+            // The cords keep the hand's colour however empty its bar is.
+            if let handle = hand.handle { HandleMark.cords(in: handle).fill(tint) }
             // Outlined, as in `FingerGlyph`: which fingers stay off is half the grip.
             DigitsShape(digits: hand.unused, radius: hand.radius, inset: 0.5).stroke(Ink.tertiary, lineWidth: 1)
             // The time bar's own track.
             DigitsShape(digits: hand.used, radius: hand.radius).fill(Color(uiColor: .systemFill))
-            DigitsLevel(digits: hand.used, fraction: fraction)
+            DigitsLevel(digits: hand.used, fraction: fraction, sideways: hand.handle != nil)
                 .fill(tint)
                 .animation(reduceMotion ? nil : Motion.measuredProgress, value: fraction)
                 .clipShape(DigitsShape(digits: hand.used, radius: hand.radius))

@@ -26,7 +26,7 @@ extension PlanMath.IntensityBand {
 /// rung is the one place bleu appears at rest: the icon's one accent, the edge the force
 /// passes through.
 struct EdgeMark: View {
-    /// Empty for an exercise somebody named, which is drawn as one plain block.
+    /// Empty for an exercise somebody named, which is drawn as a pull handle.
     var fingers: FingerSet = .four
     /// The rung doubles as the INTENSITY signal (Nuri, 2026-08-17) — see
     /// `RoutineCard.rungTint`. The caller maps the band; the mark wears it.
@@ -48,10 +48,10 @@ struct EdgeMark: View {
             // Bottom-aligned at a common fingertip line: the tips are what is ON the edge.
             HStack(alignment: .bottom, spacing: gap) {
                 if fingers.isEmpty {
-                    let mark = HandGeometry.plainMark(finger: barWidth, gap: gap, aspect: Self.smallMarkAspect)
-                    RoundedRectangle(cornerRadius: barWidth / 2, style: .continuous)
+                    let box = HandGeometry.handleBox(finger: barWidth, gap: gap, aspect: Self.smallMarkAspect)
+                    HandleMark()
                         .fill(Accent.graphite)
-                        .frame(width: mark.width, height: mark.height)
+                        .frame(width: box.width, height: box.height)
                 } else {
                     ForEach(Array(fingers.occupied.indices), id: \.self) { index in
                         bar(on: fingers.occupied[index], index: index)
