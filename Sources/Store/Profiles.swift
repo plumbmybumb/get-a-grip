@@ -23,18 +23,21 @@ final class Profile: Identifiable {
     let container: ModelContainer
     let personal: PersonalSettings
     let templates: TemplateStore
+    /// Yours alone syncs, so an import into anybody else has nothing to wait for.
+    let iCloud: ICloudArrival?
 
     private init(id: ID, container: ModelContainer, personal: PersonalSettings,
-                 templates: TemplateStore) {
+                 templates: TemplateStore, iCloud: ICloudArrival? = nil) {
         self.id = id
         self.container = container
         self.personal = personal
         self.templates = templates
+        self.iCloud = iCloud
     }
 
     /// You: the database that syncs, the reminders, and every key and file the app used
     /// before there was anybody else.
-    static func own(container: ModelContainer, storageMode: StorageMode,
+    static func own(container: ModelContainer, storageMode: StorageMode, iCloud: ICloudArrival,
                     clock: DayClock, settings: SettingsStore, personal: PersonalSettings,
                     reminders: ReminderPlanner,
                     unsavedSessions: UnsavedSessionDraftStore) -> Profile {
@@ -42,7 +45,8 @@ final class Profile: Identifiable {
                 templates: TemplateStore(context: container.mainContext, clock: clock,
                                          settings: settings, personal: personal,
                                          storageMode: storageMode, reminders: reminders,
-                                         unsavedSessions: unsavedSessions))
+                                         unsavedSessions: unsavedSessions),
+                iCloud: iCloud)
     }
 
     /// Somebody else, wholly inside `folder`. There is no planner to pass: only your
@@ -132,6 +136,9 @@ final class Profiles {
 
     var naming: Naming?
     var problem: Problem?
+    /// A backup is being written, with the share sheet still to come. Nothing may take the
+    /// screen it belongs to away.
+    var isExporting = false
 
     // MARK: - Who is on screen
 
