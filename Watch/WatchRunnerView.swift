@@ -246,8 +246,7 @@ struct WatchRunnerView: View {
     /// numbers.
     private func positionLine(_ session: RunnerSession) -> String {
         let snapshot = session.snapshot
-        guard let rep = snapshot.repInSet else { return "" }
-        guard let set = snapshot.setNumber else { return String(localized: "Rep \(rep.number) of \(rep.count)") }
+        guard let set = snapshot.setNumber, let rep = snapshot.repInSet else { return "" }
         return String(localized: "Set \(set) of \(snapshot.setCount) · Rep \(rep.number) of \(rep.count)")
     }
 

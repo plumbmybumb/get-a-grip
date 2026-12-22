@@ -1463,9 +1463,11 @@ private fun setLine(snapshot: RunnerSnapshot): String {
 }
 
 private fun spokenState(snapshot: RunnerSnapshot): String {
-    val grip = snapshot.grip ?: return L10n.tr("Session finished")
     val set = snapshot.setNumber ?: return L10n.tr("Session finished")
     val rep = snapshot.rep ?: return L10n.tr("Session finished")
+    // While it connects the counters stand but no grip is on screen yet.
+    val grip = snapshot.grip
+        ?: return setLine(snapshot) + ", " + L10n.tr("Rep %d of %d", rep.number, rep.count)
     return L10n.tr(
         "Set %d of %d, rep %d of %d, %s hand, %s",
         set,

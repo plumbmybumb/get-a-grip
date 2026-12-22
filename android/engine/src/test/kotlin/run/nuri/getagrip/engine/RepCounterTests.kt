@@ -53,6 +53,7 @@ class RepCounterTests {
     fun itLooksForwardInARestAndNotAtLetGo() {
         val session = SessionDriver(plan(HandMode.alternateRounds, sets = 2))
         assertEquals(RepInSet(1, 3), session.runner.repInSet, "connecting")
+        assertEquals(1, session.runner.setNumber, "and the set beside it")
         session.send(RunnerEvent.Start)
         assertEquals(RepInSet(1, 3), session.runner.repInSet, "lead-in")
         session.wait(1.0)
@@ -70,10 +71,12 @@ class RepCounterTests {
         assertEquals(RepInSet(1, 2), session.runner.repInSet)
         session.send(RunnerEvent.Abort)
         assertNull(session.runner.repInSet, "nothing left to count")
+        assertNull(session.runner.setNumber)
     }
 
     @Test
     fun anEmptyRoutineHasNoRep() {
         assertNull(SessionRunner(plan = SessionPlan(sets = emptyList())).repInSet)
+        assertNull(SessionRunner(plan = SessionPlan(sets = emptyList())).setNumber)
     }
 }

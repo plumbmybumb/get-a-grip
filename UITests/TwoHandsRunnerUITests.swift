@@ -73,6 +73,17 @@ final class TwoHandsRunnerUITests: XCTestCase {
         }
     }
 
+    /// Until the gauge answers, SET and REP both stand on the first pull, in figures and in words.
+    func testTheCountersAgreeWhileTheGaugeConnects() {
+        for extra in [[], ["-previewRunnerPlainHands"]] {
+            let app = launch("connecting", extra: extra)
+            let counters = element("runner.counters", in: app).label
+            XCTAssertTrue(counters.hasPrefix("Set 1 of 2, rep 1 of 6, Left hand"), counters)
+            attachScreenshot(app, name: "Two hands — connecting\(extra.isEmpty ? "" : ", ordinary")")
+            app.terminate()
+        }
+    }
+
     /// A phone on its side: two small hands beside the word in every moment, in a panel no
     /// taller than the ordinary runner's, which is the one that has to leave the dock its room.
     func testOnAPhoneOnItsSideThePanelIsNoTallerThanTheOrdinaryOne() {
