@@ -7,6 +7,7 @@ import run.nuri.getagrip.data.CriticalForceRecordEntity
 import run.nuri.getagrip.data.LogDayStamp
 import run.nuri.getagrip.data.MaxRecordEntity
 import run.nuri.getagrip.data.SessionTemplateEntity
+import run.nuri.getagrip.data.StoredRows
 import run.nuri.getagrip.data.WorkoutLogEntity
 import run.nuri.getagrip.store.StoreGateway
 import run.nuri.getagrip.store.StoreWriter
@@ -40,6 +41,8 @@ internal open class MemoryStoreGateway : StoreGateway, StoreWriter {
         logs.filter { it.startedAt.isBefore(before) }.map {
             LogDayStamp(it.id, it.startedAt, it.finishedAt, it.dayKey, it.kindRaw)
         }
+    override suspend fun everything(): StoredRows? =
+        StoredRows(routines.toList(), logs.toList(), maxes.toList(), criticalForce.toList())
     final override var writeRevision = 0L
         private set
 
@@ -67,4 +70,8 @@ internal open class MemoryStoreGateway : StoreGateway, StoreWriter {
         criticalForce.removeAll { it.id == row.id }; criticalForce.add(row)
     }
     override suspend fun removeCriticalForce(id: UUID) { criticalForce.removeAll { it.id == id } }
+    override suspend fun addLog(row: WorkoutLogEntity) = logs.none { it.id == row.id } && logs.add(row)
+    override suspend fun addMax(row: MaxRecordEntity) = maxes.none { it.id == row.id } && maxes.add(row)
+    override suspend fun addCriticalForce(row: CriticalForceRecordEntity) =
+        criticalForce.none { it.id == row.id } && criticalForce.add(row)
 }

@@ -82,6 +82,10 @@ interface WorkoutLogDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(row: WorkoutLogEntity)
 
+    /// -1 when the id is here already, and the row that has it stays as it is.
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(row: WorkoutLogEntity): Long
+
     @Query("DELETE FROM WorkoutLog WHERE id = :id")
     suspend fun delete(id: UUID)
 
@@ -126,6 +130,10 @@ interface MaxRecordDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(row: MaxRecordEntity)
 
+    /// -1 when the id is here already, and the row that has it stays as it is.
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(row: MaxRecordEntity): Long
+
     @Query("DELETE FROM MaxRecord WHERE id = :id")
     suspend fun delete(id: UUID)
 
@@ -141,6 +149,10 @@ interface CriticalForceRecordDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(row: CriticalForceRecordEntity)
+
+    /// -1 when the id is here already, and the row that has it stays as it is.
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(row: CriticalForceRecordEntity): Long
 
     @Query("DELETE FROM CriticalForceRecord WHERE id = :id")
     suspend fun delete(id: UUID)
