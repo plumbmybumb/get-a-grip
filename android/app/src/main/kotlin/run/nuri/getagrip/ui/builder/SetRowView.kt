@@ -341,7 +341,9 @@ private fun CustomTiming(set: SetPlan, plan: SessionPlan, onSetChange: (SetPlan)
                 // `null` on a set means "follow the routine": each row READS the resolved value and
                 // WRITES this set's override.
                 TimingStepper(TimingKind.Hold, PlanMath.hold(set, plan)) { onSetChange(set.copy(holdSeconds = it)) }
-                TimingStepper(TimingKind.Rest, PlanMath.rest(set, plan)) { onSetChange(set.copy(restSeconds = it)) }
+                TimingStepper(TimingKind.Rest, PlanMath.rest(set, plan), handMode = plan.handMode) {
+                    onSetChange(set.copy(restSeconds = it))
+                }
             }
         }
     }

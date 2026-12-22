@@ -17,6 +17,7 @@ import run.nuri.getagrip.engine.SetPlan
 import run.nuri.getagrip.engine.Side
 import run.nuri.getagrip.inertScope
 import run.nuri.getagrip.store.DeviceStore
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -115,6 +116,83 @@ class RestFocusPresentationTests {
         }
     }
 
+    /// The break AND the lead-in it absorbed are one countdown, so the bar and the ring keep one
+    /// identity and the fraction never refills on the way.
+    @Test fun aBreakAndItsLeadInAreOneCountdownAndAnyOtherLeadInIsItsOwn() {
+        Harness(rest = 3, setBreak = 12, reps = 1, leadIn = 5).use { h ->
+            assertTrue(h.session.snapshot.phase is RunnerPhase.LeadIn)
+            val first = h.session.snapshot.clockIdentity
+            assertEquals(1.0, h.session.phaseRemainingFraction)
+            h.tick(5.1)
+            assertTrue(h.session.snapshot.phase is RunnerPhase.Working)
+            assertFalse(h.session.snapshot.clockIdentity == first)
+            h.tick(1.1)
+            assertTrue(h.session.snapshot.isSetBreak)
+            // Seven of its twelve seconds run as REST; the layout goes by the twelve.
+            assertEquals(12, h.session.snapshot.scheduledRestSeconds)
+            assertTrue(h.session.snapshot.showsRestFocus)
+            val breakIdentity = h.session.snapshot.clockIdentity
+            var last = h.session.phaseRemainingFraction!!
+            while (h.session.snapshot.phase !is RunnerPhase.Working) {
+                assertEquals(breakIdentity, h.session.snapshot.clockIdentity, "${h.session.snapshot.phase}")
+                assertTrue(h.session.phaseRemainingFraction!! <= last, "the fill never goes back up")
+                last = h.session.phaseRemainingFraction!!
+                h.tick(0.1)
+            }
+            assertTrue(last < 0.02, "one fill, from the start of the break to the pull: $last")
+        }
+        Harness(rest = 3, setBreak = 12, reps = 1, leadIn = 5).use { h ->
+            h.tick(5.1)
+            val pull = h.session.snapshot.clockIdentity
+            h.session.send(RunnerEvent.SkipSet)
+            assertTrue(h.session.snapshot.phase is RunnerPhase.LeadIn)
+            assertFalse(h.session.snapshot.isBreakLeadIn)
+            assertFalse(h.session.snapshot.clockIdentity == pull)
+            assertEquals(1.0, h.session.phaseRemainingFraction!!, 1e-9, "a lead-in of its own starts full")
+        }
+    }
+
+    /// Resting after both hands, the 10 s threshold does not apply: the summary is up for every
+    /// gap and every count-in, and gone while a pull is due.
+    @Test fun withBothHandsOnScreenEveryGapAndCountInUsesTheSummary() {
+        Harness(rest = 6, setBreak = 9, reps = 2, leadIn = 5, mode = HandMode.alternateRounds).use { h ->
+            val seen = mutableListOf<Pair<String, Boolean>>()
+            repeat(500) {
+                val shown = h.session.snapshot
+                if (!shown.isFinished) {
+                    val name = if (shown.isHandSwitch) "switch" else if (shown.isSetBreak) "break"
+                        else shown.phase::class.simpleName!!
+                    if (seen.lastOrNull()?.first != name) seen += name to shown.showsRestFocus
+                    h.tick(0.1)
+                }
+            }
+            assertEquals(listOf("LeadIn", "Working", "switch", "Working", "Resting", "Working", "switch", "Working",
+                "break", "LeadIn", "Working", "switch"), seen.map { it.first }.take(12))
+            for ((name, summary) in seen) assertEquals(name != "Working", summary, name)
+        }
+    }
+
+    /// The two fills are the engine's, one per hand, and stay full in a routine that has none.
+    @Test fun eachHandsFillFollowsItsOwnRecovery() {
+        Harness(rest = 20, reps = 2, hold = 10, mode = HandMode.alternateRounds).use { h ->
+            assertEquals(1f to 1f, h.session.leftRecovery to h.session.rightRecovery)
+            h.tick(10.1)
+            assertTrue(h.session.snapshot.isHandSwitch)
+            assertTrue(h.session.leftRecovery < 0.02f)
+            assertEquals(1f, h.session.rightRecovery, "it has not pulled yet")
+            h.tick(15.0)
+            assertTrue(h.session.snapshot.phase is RunnerPhase.Resting && !h.session.snapshot.isHandSwitch)
+            // Left waits 5 + 10 + 20 s, right the same after its own pull.
+            assertEquals(15f / 35, h.session.leftRecovery, 0.01f)
+            assertTrue(h.session.rightRecovery < 0.02f)
+        }
+        Harness(mode = HandMode.alternateEachRep).use { h ->
+            h.tick(1.5)
+            assertEquals(1f to 1f, h.session.leftRecovery to h.session.rightRecovery)
+            assertFalse(h.session.snapshot.showsBothHands)
+        }
+    }
+
     @Test fun aLingeringDurationCannotShowRestFocusOutsideRest() {
         for (phase in listOf(RunnerPhase.Idle, RunnerPhase.LeadIn(0), RunnerPhase.Armed(0),
             RunnerPhase.Working(0), RunnerPhase.Releasing(0),
@@ -127,7 +205,7 @@ class RestFocusPresentationTests {
 
     private class Harness(rest: Int = 10, setBreak: Int = 30, firstRest: Int? = null,
         nextRest: Int? = null, reps: Int = 2, mode: HandMode = HandMode.bothHands,
-        timerOnly: Boolean = true) : AutoCloseable {
+        timerOnly: Boolean = true, leadIn: Int = 0, hold: Int = 1) : AutoCloseable {
         val clock = FakeClock()
         private val scope = inertScope()
         private val client = RecordingProgressorClient()
@@ -136,8 +214,8 @@ class RestFocusPresentationTests {
             plan = SessionPlan(name = "Rest presentation", sets = listOf(
                 SetPlan(grip = GripSpec(edgeMM = 20), repsPerSide = reps, restSeconds = firstRest),
                 SetPlan(grip = GripSpec(edgeMM = 15), repsPerSide = reps, restSeconds = nextRest),
-            ), handMode = mode, holdSeconds = 1, restSeconds = rest, setBreakSeconds = setBreak,
-                leadInSeconds = 0, waitForReleaseBeforeRest = true),
+            ), handMode = mode, holdSeconds = hold, restSeconds = rest, setBreakSeconds = setBreak,
+                leadInSeconds = leadIn, waitForReleaseBeforeRest = true),
             routineName = "Rest presentation", device = device, scope = scope, clock = clock,
             timerOnly = timerOnly,
         ).also { it.begin() }
@@ -148,6 +226,7 @@ class RestFocusPresentationTests {
             client.emit(ProgressorEvent.Sample(ForceSample(kg, micros)))
             session.tickNow()
         }
+        fun tick(seconds: Double) = repeat((seconds * 10).roundToInt()) { clock.uptime += 0.1; session.tickNow() }
         override fun close() { session.end(); scope.cancel() }
     }
 }

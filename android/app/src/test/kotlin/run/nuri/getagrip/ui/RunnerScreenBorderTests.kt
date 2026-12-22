@@ -67,6 +67,15 @@ class RunnerScreenBorderTests {
         assertEquals(3, RunnerBorderCue.Rest.thicknessDp)
     }
 
+    @Test fun theSwitchBetweenTwoHandsIsAQuietAmberRest() {
+        val switch = working.copy(phase = RunnerPhase.Resting(0), isHandSwitch = true)
+        assertEquals(RunnerBorderCue.Switch, runnerBorderCue(switch, false, false))
+        assertEquals(RunnerBorderCue.Switch, runnerBorderCue(switch, true, false))
+        assertEquals(RunnerBorderCue.Rest.thicknessDp, RunnerBorderCue.Switch.thicknessDp)
+        assertEquals(RunnerBorderCue.None,
+            runnerBorderCue(switch.copy(phase = RunnerPhase.Paused(switch.phase)), false, false))
+    }
+
     @Test fun releaseGateStaysOrangeUntilItsPhaseActuallyChanges() {
         val release = working.copy(phase = RunnerPhase.Releasing(0), isDropped = true,
             isOverTarget = true, hasSignal = false, linkIsDown = true)

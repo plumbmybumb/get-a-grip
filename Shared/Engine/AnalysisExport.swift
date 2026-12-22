@@ -197,6 +197,11 @@ enum AnalysisExport {
             out.append("- \(line)")
         }
         out.append("")
+        if allGrips(sessions: sessions, maxes: input.maxes, tests: input.criticalForceTests)
+            .contains(where: \.position.isExercise) {
+            out.append("A grip written as anything else is an exercise the climber named: it has no edge, no fingers and no hand position, and its name is its identity.")
+            out.append("")
+        }
 
         out.append("**The two effort axes** are graded by hand after a session and are optional — either or both may be blank. They are stored as 1–5 integers, not as a Borg CR-10 score:")
         out.append("")
@@ -211,7 +216,7 @@ enum AnalysisExport {
     private static func fingerCodeLegend(sessions: [Session], maxes: [MaxEntry]) -> [String] {
         var seen: Set<String> = []
         var used: [FingerSet] = []
-        for grip in allGrips(sessions: sessions, maxes: maxes) {
+        for grip in allGrips(sessions: sessions, maxes: maxes) where !grip.position.isExercise {
             let code = fingerCode(grip.fingers)
             if seen.insert(code).inserted { used.append(grip.fingers) }
         }
@@ -225,7 +230,7 @@ enum AnalysisExport {
     private static func positionCodeLegend(sessions: [Session], maxes: [MaxEntry]) -> [String] {
         var seen: Set<String> = []
         var used: [GripPosition] = []
-        for grip in allGrips(sessions: sessions, maxes: maxes) {
+        for grip in allGrips(sessions: sessions, maxes: maxes) where !grip.position.isExercise {
             let code = positionCode(grip.position)
             if seen.insert(code).inserted { used.append(grip.position) }
         }
@@ -236,13 +241,15 @@ enum AnalysisExport {
             .map { "`\($0.code)` — \($0.text)" }
     }
 
-    private static func allGrips(sessions: [Session], maxes: [MaxEntry]) -> [GripSpec] {
+    private static func allGrips(sessions: [Session], maxes: [MaxEntry],
+                                 tests: [CriticalForceEntry] = []) -> [GripSpec] {
         // Deterministic: sessions in their given order, then reps in theirs, then maxes.
         var grips: [GripSpec] = []
         for session in sessions.sorted(by: newestFirst) {
             grips.append(contentsOf: session.reps.map(\.grip))
         }
         grips.append(contentsOf: maxes.sorted(by: oldestFirst).map(\.grip))
+        grips.append(contentsOf: tests.map(\.grip))
         return grips
     }
 
@@ -575,7 +582,8 @@ enum AnalysisExport {
     static let blank = "—"
 
     static func gripCode(_ grip: GripSpec) -> String {
-        "\(grip.edgeMM)mm \(fingerCode(grip.fingers)) \(positionCode(grip.position))"
+        if let exercise = grip.position.exerciseName { return singleLine(exercise) }
+        return "\(grip.edgeMM)mm \(fingerCode(grip.fingers)) \(positionCode(grip.position))"
     }
 
     /// The same shapes `FingerSet.shortName` produces, spelled out here so a French
@@ -633,7 +641,7 @@ enum AnalysisExport {
         case .drag:      return "DR"
         case .pinch:     return "PN"
         case .fingerCurl: return "CURL"
-        default:         return position.rawValue.uppercased()
+        default:         return position.exerciseName ?? position.rawValue.uppercased()
         }
     }
 
@@ -645,7 +653,9 @@ enum AnalysisExport {
         case .drag:      return "drag"
         case .pinch:     return "pinch (the thumb is always on a pinch)"
         case .fingerCurl: return "finger curl (isometric, starting in half crimp)"
-        default:         return "\(position.rawValue) — a position this build does not name"
+        default:
+            if position.isExercise { return "an exercise the climber named" }
+            return "\(position.rawValue) — a position this build does not name"
         }
     }
 
@@ -771,6 +781,11 @@ extension AnalysisExport {
         let maxes = scope == .workout ? [] : input.maxes.filter {
             scope != .recent || $0.day >= cutoff
         }.sorted(by: oldestFirst)
+        let tests = scope == .workout ? [] : input.criticalForceTests.filter {
+            scope != .recent || $0.day >= cutoff
+        }.sorted { a, b in
+            a.recordedAt != b.recordedAt ? a.recordedAt < b.recordedAt : a.id.uuidString < b.id.uuidString
+        }
         let tables = tablesAtSessionTime(sessions, maxes: input.maxes)
         let cfTables = criticalForceTablesAtSessionTime(sessions, tests: input.criticalForceTests)
         let headers = "record,workout,date,started_utc,routine,kind,timing,minutes,effort_1_5,finger_strain_1_5,daily_target,completed,planned,set,pull,edge_mm,fingers,position,hand,planned_s,held_s,peak_kg,avg_kg,target_low_kg,target_high_kg,max_at_start_kg,outcome,source,notes,ended_utc,time_source,max_reference,started_elapsed_s,ended_elapsed_s,gap_before_s,planned_rest_s,planned_lead_in_s,recorded,critical_force_kg,w_prime_kg_s,end_force_kg,body_mass_kg,rests_kept,rest_on_edge_s,protocol,max_basis,target_basis,cf_at_start_kg,cf_reference".components(separatedBy: ",")
@@ -779,8 +794,12 @@ extension AnalysisExport {
             rows.append(headers.map { csvCell(fields[$0] ?? "") }.joined(separator: ","))
         }
         let span = scope == .recent ? "since \(isoDay(cutoff))" : scope.rawValue
+        // Said only where there is one, so every other file reads as it always did.
+        let exercises = (sessions.flatMap { $0.reps.map(\.grip) } + maxes.map(\.grip) + tests.map(\.grip))
+            .contains(where: \.position.isExercise)
+            ? " A row with a position and no edge_mm or fingers is an exercise the climber named; position is that name." : ""
         row(["record": "guide", "date": isoDay(input.generatedOn),
-             "notes": "Get a Grip CSV v5. workout is a permanent UUID; (workout,pull) identifies a recorded pull. record=workout contains totals; set or pull rows describe the same work: do not add them to workout totals. Summary groups recorded pulls by set, grip, hand and identical prescription. recorded counts outcomes, including skips; completed counts completed outcomes only. Summary planned_s and held_s are sums, peak_kg is the maximum, avg_kg is weighted by credited held_s; outcome lists counts. Workbook planned is the full planned pull count, including unattempted pulls. Dates are local training days; UTC timestamps are absolute. Blank is unavailable, never zero. ended_utc is the stored finish: runner_completion for newly timed sessions; legacy_save_or_end may include time on an old save screen. Manual logs have no known end instant. started_elapsed_s and ended_elapsed_s are host-monotonic observations from session start, including pauses and waiting; ended marks outcome recording, not necessarily physical release. Old timing is not_recorded; not_started means no engagement before an outcome. Summary offsets span the group only when all performed pulls have timing. gap_before_s includes pauses and waiting, not just rest. planned_rest_s and planned_lead_in_s are saved prescriptions (sums on set rows); rest includes set breaks. kg is force in kilograms; held_s is credited time above threshold. timing is inferred: gauge if any pull has positive force, timerOnly otherwise; logged means manual or no surviving detail. Skips and timer-only pulls have no force values. Target bounds are frozen prescriptions. max_at_start_kg uses only records at or before start; max_reference distinguishes hand_specific, both_hands, both_hands_fallback and no_recorded_max_at_start. Missing does not prove a grip was never benchmarked. Never add hand maxes. max_basis names the kind of max: peak (the hardest single reading) or Ns, a timed max that is the average force held over N seconds; on a pull it is the max max_at_start_kg and max_reference describe, the one its percentage target was set against. target_basis on pull and set rows is max or critical_force, what the percentage target was a percentage of (max for kg bands and untargeted pulls). For critical_force, max_at_start_kg, max_reference and max_basis are blank, and cf_at_start_kg is the critical force on file at or before start (newest standard 7:3x24 test, same hand rules) with cf_reference hand_specific, both_hands, both_hands_fallback or no_recorded_cf_at_start; for max, the cf columns are blank. Effort and strain are 1-5, not Borg CR10. Fingers: I=index M=middle R=ring L=little T=thumb. fingerCurl starts in half crimp. Formula-like text is apostrophe-protected. record=cf_test is a critical force test (24 all-out pulls, 7 s on and 3 s off on a fixed clock); workout carries the test's UUID, critical_force_kg is the mean force of the final six pulls, w_prime_kg_s the impulse above it inside the pull windows, end_force_kg the mean of the last second of the final three pulls, completed the pulls run, planned the protocol's pulls, rests_kept the rests with at most 1 s still on the edge, max_at_start_kg and body_mass_kg the values on file when tested. Pulls detail adds record=cf_pull rows: avg_kg is the mean force inside that pull's 7 s window and rest_on_edge_s the seconds still on the edge after its bell. Force after the bell is never counted. The export carries no raw force trace or gauge model. Scope: \(span); detail: \(detail.rawValue)."])
+             "notes": "Get a Grip CSV v5. workout is a permanent UUID; (workout,pull) identifies a recorded pull. record=workout contains totals; set or pull rows describe the same work: do not add them to workout totals. Summary groups recorded pulls by set, grip, hand and identical prescription. recorded counts outcomes, including skips; completed counts completed outcomes only. Summary planned_s and held_s are sums, peak_kg is the maximum, avg_kg is weighted by credited held_s; outcome lists counts. Workbook planned is the full planned pull count, including unattempted pulls. Dates are local training days; UTC timestamps are absolute. Blank is unavailable, never zero. ended_utc is the stored finish: runner_completion for newly timed sessions; legacy_save_or_end may include time on an old save screen. Manual logs have no known end instant. started_elapsed_s and ended_elapsed_s are host-monotonic observations from session start, including pauses and waiting; ended marks outcome recording, not necessarily physical release. Old timing is not_recorded; not_started means no engagement before an outcome. Summary offsets span the group only when all performed pulls have timing. gap_before_s includes pauses and waiting, not just rest. planned_rest_s and planned_lead_in_s are saved prescriptions (sums on set rows); rest includes set breaks. kg is force in kilograms; held_s is credited time above threshold. timing is inferred: gauge if any pull has positive force, timerOnly otherwise; logged means manual or no surviving detail. Skips and timer-only pulls have no force values. Target bounds are frozen prescriptions. max_at_start_kg uses only records at or before start; max_reference distinguishes hand_specific, both_hands, both_hands_fallback and no_recorded_max_at_start. Missing does not prove a grip was never benchmarked. Never add hand maxes. max_basis names the kind of max: peak (the hardest single reading) or Ns, a timed max that is the average force held over N seconds; on a pull it is the max max_at_start_kg and max_reference describe, the one its percentage target was set against. target_basis on pull and set rows is max or critical_force, what the percentage target was a percentage of (max for kg bands and untargeted pulls). For critical_force, max_at_start_kg, max_reference and max_basis are blank, and cf_at_start_kg is the critical force on file at or before start (newest standard 7:3x24 test, same hand rules) with cf_reference hand_specific, both_hands, both_hands_fallback or no_recorded_cf_at_start; for max, the cf columns are blank. Effort and strain are 1-5, not Borg CR10. Fingers: I=index M=middle R=ring L=little T=thumb. fingerCurl starts in half crimp. Formula-like text is apostrophe-protected. record=cf_test is a critical force test (24 all-out pulls, 7 s on and 3 s off on a fixed clock); workout carries the test's UUID, critical_force_kg is the mean force of the final six pulls, w_prime_kg_s the impulse above it inside the pull windows, end_force_kg the mean of the last second of the final three pulls, completed the pulls run, planned the protocol's pulls, rests_kept the rests with at most 1 s still on the edge, max_at_start_kg and body_mass_kg the values on file when tested. Pulls detail adds record=cf_pull rows: avg_kg is the mean force inside that pull's 7 s window and rest_on_edge_s the seconds still on the edge after its bell. Force after the bell is never counted. The export carries no raw force trace or gauge model.\(exercises) Scope: \(span); detail: \(detail.rawValue)."])
         let instant = ISO8601DateFormatter()
         instant.formatOptions = [.withInternetDateTime]
         var pullCount = 0
@@ -859,7 +878,10 @@ extension AnalysisExport {
                 if start != nil { previousEnd = end }
                 else if end == nil { previousEnd = nil }
                 if let slot = slots.first(where: { $0.setIndex == rep.setIndex && $0.repIndex == rep.repIndex && $0.side == rep.side && $0.grip == rep.grip }) {
-                    fields["planned_rest_s"] = String(slot.restAfter)
+                    // The break as the routine states it: the lead-in inside it has its own column.
+                    fields["planned_rest_s"] = executable.map {
+                        String(PlanMath.gapAfter(rep: rep.repIndex, set: rep.setIndex, plan: $0))
+                    }
                     fields["planned_lead_in_s"] = String(slot.leadInBefore)
                 }
                 pullRows.append(fields)
@@ -875,11 +897,6 @@ extension AnalysisExport {
                           "peak_kg": csvNumber(entry.kg), "source": entry.source.rawValue,
                           "max_basis": basisText(entry.seconds)]) { _, new in new }
             row(fields)
-        }
-        let tests = scope == .workout ? [] : input.criticalForceTests.filter {
-            scope != .recent || $0.day >= cutoff
-        }.sorted { a, b in
-            a.recordedAt != b.recordedAt ? a.recordedAt < b.recordedAt : a.id.uuidString < b.id.uuidString
         }
         for test in tests {
             let key = test.id.uuidString.lowercased()
@@ -972,7 +989,11 @@ extension AnalysisExport {
     }
 
     private static func csvGrip(_ grip: GripSpec, side: Side) -> [String: String] {
-        ["edge_mm": String(grip.edgeMM), "fingers": grip.fingers.token,
+        // The stored 20 mm is not a measurement of anything on an exercise.
+        if let exercise = grip.position.exerciseName {
+            return ["position": exercise, "hand": side.rawValue]
+        }
+        return ["edge_mm": String(grip.edgeMM), "fingers": grip.fingers.token,
          "position": grip.position.rawValue, "hand": side.rawValue]
     }
 

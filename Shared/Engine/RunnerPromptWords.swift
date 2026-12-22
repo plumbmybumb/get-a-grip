@@ -5,8 +5,8 @@ import Foundation
 
 /// **The one decision-critical word on the runner**, for every screen that draws one.
 ///
-/// PULL · RE-GRIP · EASE OFF · LET GO · REST · SET BREAK · PAUSED — the word you act on
-/// with chalk on your hands, on the phone, the watch and the gauge-free dial. Two
+/// PULL · RE-GRIP · EASE OFF · LET GO · SWITCH · REST · SET BREAK · PAUSED — the word you
+/// act on with chalk on your hands, on the phone, the watch and the gauge-free dial. Two
 /// hand-written copies drifted (the phone said CONNECTING in a gauge-free session), so
 /// there is now one. It sits beside `WatchFaceMood`: the COLOUR ladder and the WORD
 /// ladder are the same state read two ways, and neither may reach for a view or store.
@@ -43,6 +43,7 @@ enum RunnerPromptWords {
         case .releasing:
             return String(localized: "LET GO")
         case .resting:
+            if isHandSwitch { return String(localized: "SWITCH") }
             return isSetBreak ? String(localized: "SET BREAK") : String(localized: "REST")
         case .paused:
             return String(localized: "PAUSED")

@@ -5,6 +5,8 @@ package run.nuri.getagrip.engine
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /// The next set's lead-in counts down inside the break between sets, and the break's
@@ -124,5 +126,80 @@ class LeadInBreakTests {
         runner.handle(RunnerEvent.Pause, t + 2)
         assertEquals(10, runner.secondsRemaining(t + 30), "a paused break holds its reading")
         assertEquals(10.0, runner.countdownRemainingInterval(t + 30)!!, 1e-9)
+    }
+
+    // MARK: - One countdown, one length
+
+    /// Two sets of one pull per side, so the break comes early.
+    private fun onePullSets(setBreak: Int, leadIn: Int) =
+        plan(setBreak = setBreak, leadIn = leadIn).copy(sets = List(2) { SetPlan(repsPerSide = 1) })
+
+    @Test
+    fun theBreakAndItsLeadInKeepOneLength() {
+        val session = SessionDriver(onePullSets(setBreak = 60, leadIn = 5), timerOnly = true)
+        session.send(RunnerEvent.Start)
+        session.wait(15.0)
+        assertTrue(session.runner.isSetBreak)
+        assertEquals(60, session.runner.countdownTotalSeconds)
+        assertEquals(1.0, session.runner.phaseRemainingFraction(session.now))
+        session.wait(54.75)
+        assertEquals(RunnerPhase.Resting(0), session.runner.phase)
+        assertEquals(5.25 / 60, session.runner.phaseRemainingFraction(session.now)!!, 1e-9)
+        session.wait(0.25)
+        assertEquals(RunnerPhase.LeadIn(1), session.runner.phase)
+        assertTrue(session.runner.isBreakLeadIn)
+        assertEquals(60, session.runner.countdownTotalSeconds, "the bar does not start again")
+        assertEquals(5.0 / 60, session.runner.phaseRemainingFraction(session.now)!!, 1e-9)
+        session.wait(4.0)
+        session.send(RunnerEvent.Pause)
+        session.wait(9.0)
+        assertTrue(session.runner.isBreakLeadIn, "also while paused")
+        assertEquals(60, session.runner.countdownTotalSeconds)
+        assertEquals(1.0 / 60, session.runner.phaseRemainingFraction(session.now)!!, 1e-9)
+    }
+
+    @Test
+    fun aBreakShorterThanItsLeadInIsAsLongAsTheLeadIn() {
+        val session = SessionDriver(onePullSets(setBreak = 3, leadIn = 5), timerOnly = true)
+        session.send(RunnerEvent.Start)
+        session.wait(15.0)
+        assertEquals(RunnerPhase.LeadIn(1), session.runner.phase)
+        assertTrue(session.runner.isBreakLeadIn)
+        assertEquals(5, session.runner.countdownTotalSeconds)
+        assertEquals(1.0, session.runner.phaseRemainingFraction(session.now))
+    }
+
+    /// The first lead-in, the one after Skip set and the one with no break to sit in.
+    @Test
+    fun aLeadInOfItsOwnStartsFull() {
+        val session = SessionDriver(onePullSets(setBreak = 60, leadIn = 5), timerOnly = true)
+        session.send(RunnerEvent.Start)
+        repeat(2) {
+            assertTrue(session.runner.phase.isCountingDown)
+            assertFalse(session.runner.isBreakLeadIn)
+            assertEquals(5, session.runner.countdownTotalSeconds)
+            assertEquals(1.0, session.runner.phaseRemainingFraction(session.now))
+            session.send(RunnerEvent.SkipSet)
+        }
+
+        val noBreak = SessionDriver(onePullSets(setBreak = 0, leadIn = 5), timerOnly = true)
+        noBreak.send(RunnerEvent.Start)
+        noBreak.wait(15.0)
+        assertEquals(RunnerPhase.LeadIn(1), noBreak.runner.phase)
+        assertFalse(noBreak.runner.isBreakLeadIn)
+        assertEquals(5, noBreak.runner.countdownTotalSeconds)
+    }
+
+    @Test
+    fun anOrdinaryRestHasItsOwnLengthAndAPullHasNone() {
+        val session = SessionDriver(plan(setBreak = 60, leadIn = 5, sets = 1), timerOnly = true)
+        assertNull(session.runner.countdownTotalSeconds)
+        session.send(RunnerEvent.Start)
+        session.wait(5.0)
+        assertNull(session.runner.countdownTotalSeconds, "pulling")
+        session.wait(10.0)
+        assertEquals(20, session.runner.countdownTotalSeconds)
+        session.wait(5.0)
+        assertEquals(0.75, session.runner.phaseRemainingFraction(session.now))
     }
 }

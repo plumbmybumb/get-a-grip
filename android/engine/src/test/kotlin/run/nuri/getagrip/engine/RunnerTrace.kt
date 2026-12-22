@@ -77,6 +77,12 @@ class RunnerTrace(
         return cues
     }
 
+    /// Pin what the runner screen reads after the last step, not only its cues.
+    fun show() {
+        val last = steps.removeLast()
+        steps.add(JsonObject(last + ("shows" to shows(runner, now))))
+    }
+
     fun start() {
         send(RunnerEvent.Start, at = now)
     }
@@ -226,6 +232,24 @@ class RunnerTrace(
             RunnerPhase.Finished -> "finished"
         }
 
+        /// The readouts a `show()` pins. The four hand fields are null outside
+        /// `alternateRounds`, the countdown ones while nothing counts down.
+        fun shows(runner: SessionRunner, at: Double): JsonObject = JsonObject(
+            linkedMapOf(
+                "phase" to JsonPrimitive(phaseText(runner.phase)),
+                "left" to JsonPrimitive(runner.handRecovery(Side.left, at = at)),
+                "right" to JsonPrimitive(runner.handRecovery(Side.right, at = at)),
+                "leftGrip" to JsonPrimitive(runner.handGrip(Side.left)?.key),
+                "rightGrip" to JsonPrimitive(runner.handGrip(Side.right)?.key),
+                "handSwitch" to JsonPrimitive(runner.isHandSwitch),
+                "breakLeadIn" to JsonPrimitive(runner.isBreakLeadIn),
+                "rep" to JsonPrimitive(runner.repInSet?.let { "${it.number}/${it.count}" }),
+                "seconds" to JsonPrimitive(runner.secondsRemaining(at)),
+                "total" to JsonPrimitive(runner.countdownTotalSeconds),
+                "fraction" to JsonPrimitive(runner.phaseRemainingFraction(at)),
+            ),
+        )
+
         // MARK: - Layout
 
         /// Two-space indent to match every other fixture, with any object or array whose
@@ -339,6 +363,13 @@ object RunnerScenarios {
         coalescedAdvertisement(),
         deviceClockDropsTheWholeGap(),
         perHandMaxFreeze(),
+        noRestWaitsForTheOtherHand(),
+        lightBandLetsGoBelowItsOwnStart(),
+        breakAndItsLeadInAreOneCountdown(),
+        breakTheLeadInSwallows(),
+        restAfterBothHands(),
+        restAfterBothHandsRightFirstWithSkips(),
+        customExercise(),
     )
 
     /// A rep held cleanly to its target, banked and closed.
@@ -822,6 +853,176 @@ object RunnerScenarios {
         letGo()
         wait(1.2)
         hold(10.0, 3.5)
+    }
+
+    /// An exercise somebody named runs like any grip: its own max sets its target, and a
+    /// max of the same hand on an ordinary grip never does.
+    private fun customExercise(): RunnerTrace {
+        val wrist = GripSpec(position = GripPosition.exercise("Wrist flexion")!!)
+        return RunnerTrace(
+            "custom-exercise",
+            plan(sets = 2, hold = 2, rest = 1, setBreak = 2, mode = HandMode.alternateEachRep).let { p ->
+                p.copy(
+                    sets = listOf(p.sets[0].copy(grip = wrist), p.sets[1]),
+                    targetLoPercent = 0.4,
+                    targetHiPercent = 0.6,
+                )
+            },
+            maxes = listOf(Triple(wrist.key, Side.both, 20.0), Triple(fourFinger.key, Side.left, 40.0)),
+        ).apply {
+            start()
+            show()
+            repeat(4) {
+                hold(if (it < 2) 10.0 else pulling, 2.4)
+                show()
+                letGo()
+                wait(2.2)
+                show()
+            }
+        }
+    }
+
+    // MARK: - LET GO, the break and the rest after both hands
+
+    /// 0 s to the other hand: LET GO whatever the routine says about its rests, and for as
+    /// long as the hand holds on. Without it the second pull starts on the first one's load.
+    private fun noRestWaitsForTheOtherHand() = RunnerTrace(
+        "no-rest-waits-for-the-other-hand",
+        plan(reps = 1, sets = 2, hold = 2, rest = 0, setBreak = 0, mode = HandMode.alternateEachRep)
+            .copy(waitForReleaseBeforeRest = false),
+    ).apply {
+        start()
+        hold(pulling, 4.0)
+        show()
+        letGo()
+        show()
+        hold(pulling, 2.4)
+        // The link dies on the edge, behind a pause: the next pull, never a 0 s countdown.
+        send(RunnerEvent.Pause)
+        send(RunnerEvent.ConnectionLost)
+        show()
+        send(RunnerEvent.ConnectionRestored)
+        send(RunnerEvent.Resume)
+        show()
+        hold(pulling, 2.4)
+        letGo()
+        hold(pulling, 2.4)
+    }
+
+    /// A 1.0–1.5 kg band sits under the session's own release line of 1.5 kg.
+    private fun lightBandLetsGoBelowItsOwnStart() = RunnerTrace(
+        "light-band-lets-go-below-its-own-start",
+        plan(reps = 1, hold = 2, rest = 0, mode = HandMode.alternateEachRep)
+            .let { p -> p.copy(sets = p.sets.map { it.copy(targetLoKg = 1.0, targetHiKg = 1.5) }) },
+    ).apply {
+        start()
+        hold(1.2, 3.0)
+        show()
+        hold(0.9, 0.2)
+        show()
+        hold(1.2, 2.4)
+    }
+
+    /// 12 s with a 4 s lead-in is one countdown of 12, paused in either half; then a lead-in
+    /// after Skip set, which is its own.
+    private fun breakAndItsLeadInAreOneCountdown() = RunnerTrace(
+        "break-and-its-lead-in-are-one-countdown",
+        plan(reps = 1, sets = 3, hold = 2, setBreak = 12, leadIn = 4),
+        timerOnly = true,
+    ).apply {
+        start()
+        show()
+        wait(6.2)
+        show()
+        wait(3.0)
+        send(RunnerEvent.Pause)
+        wait(5.0)
+        show()
+        send(RunnerEvent.Resume)
+        wait(6.0)
+        send(RunnerEvent.Pause)
+        wait(5.0)
+        show()
+        send(RunnerEvent.Resume)
+        wait(1.0)
+        send(RunnerEvent.SkipSet)
+        show()
+        wait(6.4)
+    }
+
+    /// 3 s with a 5 s lead-in: nothing is left of the break, and the lead-in still waits.
+    private fun breakTheLeadInSwallows() = RunnerTrace(
+        "break-the-lead-in-swallows",
+        plan(reps = 1, sets = 2, hold = 2, setBreak = 3, leadIn = 5),
+    ).apply {
+        start()
+        wait(5.2)
+        hold(pulling, 2.4)
+        show()
+        letGo()
+        show()
+        wait(5.2)
+        hold(pulling, 2.4)
+    }
+
+    private val frontTwo = GripSpec(15, FingerSet.frontTwo, GripPosition.halfCrimp)
+
+    /// Two reps, then one on another grip, so each hand has its own next grip to show.
+    private fun rounds(startingHand: Side = Side.left): SessionPlan = plan(
+        reps = 2, sets = 2, hold = 2, rest = 6, setBreak = 9, leadIn = 3,
+        mode = HandMode.alternateRounds, startingHand = startingHand,
+    ).let { p -> p.copy(sets = listOf(p.sets[0], p.sets[1].copy(grip = frontTwo, repsPerSide = 1))) }
+
+    /// Left, a 5 s switch, right, the rest: 5 + 2 + 6 = 13 s of rest for each hand.
+    private fun restAfterBothHands() = RunnerTrace("rest-after-both-hands", rounds()).apply {
+        start()
+        show()
+        wait(3.2)
+        show()
+        repeat(6) {
+            hold(pulling, 1.0)
+            show()
+            hold(pulling, 1.4)
+            show()
+            letGo()
+            show()
+            wait(2.5)
+            show()
+            wait(7.0)
+            show()
+        }
+    }
+
+    /// The same, right hand first, through every kind of skip.
+    private fun restAfterBothHandsRightFirstWithSkips() = RunnerTrace(
+        "rest-after-both-hands-right-first-with-skips",
+        rounds(startingHand = Side.right),
+    ).apply {
+        start()
+        wait(3.2)
+        // Skipped while it runs: the full rest, not the switch.
+        hold(pulling, 1.0)
+        letGo()
+        send(RunnerEvent.SkipRep)
+        show()
+        wait(6.2)
+        hold(pulling, 2.4)
+        show()
+        // Skipped at LET GO: the left hand is still the one on the edge.
+        send(RunnerEvent.SkipRep)
+        show()
+        letGo()
+        show()
+        wait(3.0)
+        // The rest of the set, from the rest screen: the next set's own lead-in.
+        send(RunnerEvent.SkipSet)
+        show()
+        wait(3.2)
+        hold(pulling, 2.4)
+        letGo()
+        show()
+        send(RunnerEvent.Abort)
+        show()
     }
 }
 

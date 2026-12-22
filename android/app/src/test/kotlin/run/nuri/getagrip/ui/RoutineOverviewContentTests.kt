@@ -13,6 +13,8 @@ import run.nuri.getagrip.engine.HandMode
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.SessionPlan
 import run.nuri.getagrip.engine.SetPlan
+import run.nuri.getagrip.engine.Side
+import run.nuri.getagrip.ui.today.overviewHandOrder
 import run.nuri.getagrip.ui.today.overviewPullCount
 import run.nuri.getagrip.ui.today.overviewTarget
 import run.nuri.getagrip.ui.units.WeightUnit
@@ -41,6 +43,14 @@ class RoutineOverviewContentTests {
         assertEquals("36 per side · 72 pulls total", overviewPullCount(set, SessionPlan(handMode = HandMode.alternateEachSet)))
         assertEquals("36 pulls total", overviewPullCount(set, SessionPlan(handMode = HandMode.bothHands)))
         assertEquals("1 pull total", overviewPullCount(set.copy(repsPerSide = 1), SessionPlan(handMode = HandMode.bothHands)))
+    }
+
+    /// Somebody reading a shared routine can tell the two alternating rests apart.
+    @Test fun eachWayOfAlternatingIsItsOwnSentence() {
+        assertEquals("Hands swap every pull, left first.", overviewHandOrder(HandMode.alternateEachRep))
+        assertEquals("Left, right, then rest.", overviewHandOrder(HandMode.alternateRounds))
+        assertEquals("Right, left, then rest.", overviewHandOrder(HandMode.alternateRounds, Side.right))
+        assertEquals("Alternate, rest after both hands", HandMode.alternateRounds.displayName)
     }
 
     @Test fun inheritedFractionalPercentStaysThePrescriptionWithoutAMaxLookup() {

@@ -127,4 +127,78 @@ final class LeadInBreakTests: XCTestCase {
         XCTAssertEqual(runner.secondsRemaining(at: t + 30), 10, "a paused break holds its reading")
         XCTAssertEqual(runner.countdownRemainingInterval(at: t + 30) ?? 0, 10, accuracy: 1e-9)
     }
+
+    // MARK: - One countdown, one length
+
+    /// Two sets of one pull per side, so the break comes early.
+    private func onePullSets(setBreak: Int, leadIn: Int) -> SessionPlan {
+        var p = plan(setBreak: setBreak, leadIn: leadIn, sets: 2)
+        p.sets = [SetPlan(repsPerSide: 1), SetPlan(repsPerSide: 1)]
+        return p
+    }
+
+    func testTheBreakAndItsLeadInKeepOneLength() {
+        var session = SessionDriver(onePullSets(setBreak: 60, leadIn: 5), timerOnly: true)
+        session.send(.start)
+        session.wait(15)
+        XCTAssertTrue(session.runner.isSetBreak)
+        XCTAssertEqual(session.runner.countdownTotalSeconds, 60)
+        XCTAssertEqual(session.runner.phaseRemainingFraction(at: session.now), 1)
+        session.wait(54.75)
+        XCTAssertEqual(session.runner.phase, .resting(slot: 0))
+        XCTAssertEqual(session.runner.phaseRemainingFraction(at: session.now) ?? 0, 5.25 / 60, accuracy: 1e-9)
+        session.wait(0.25)
+        XCTAssertEqual(session.runner.phase, .leadIn(slot: 1))
+        XCTAssertTrue(session.runner.isBreakLeadIn)
+        XCTAssertEqual(session.runner.countdownTotalSeconds, 60, "the bar does not start again")
+        XCTAssertEqual(session.runner.phaseRemainingFraction(at: session.now) ?? 0, 5.0 / 60, accuracy: 1e-9)
+        session.wait(4)
+        session.send(.pause)
+        session.wait(9)
+        XCTAssertTrue(session.runner.isBreakLeadIn, "also while paused")
+        XCTAssertEqual(session.runner.countdownTotalSeconds, 60)
+        XCTAssertEqual(session.runner.phaseRemainingFraction(at: session.now) ?? 0, 1.0 / 60, accuracy: 1e-9)
+    }
+
+    func testABreakShorterThanItsLeadInIsAsLongAsTheLeadIn() {
+        var session = SessionDriver(onePullSets(setBreak: 3, leadIn: 5), timerOnly: true)
+        session.send(.start)
+        session.wait(15)
+        XCTAssertEqual(session.runner.phase, .leadIn(slot: 1))
+        XCTAssertTrue(session.runner.isBreakLeadIn)
+        XCTAssertEqual(session.runner.countdownTotalSeconds, 5)
+        XCTAssertEqual(session.runner.phaseRemainingFraction(at: session.now), 1)
+    }
+
+    /// The first lead-in, the one after Skip set and the one with no break to sit in.
+    func testALeadInOfItsOwnStartsFull() {
+        var session = SessionDriver(onePullSets(setBreak: 60, leadIn: 5), timerOnly: true)
+        session.send(.start)
+        for _ in 0..<2 {
+            XCTAssertTrue(session.runner.phase.isCountingDown)
+            XCTAssertFalse(session.runner.isBreakLeadIn)
+            XCTAssertEqual(session.runner.countdownTotalSeconds, 5)
+            XCTAssertEqual(session.runner.phaseRemainingFraction(at: session.now), 1)
+            session.send(.skipSet)
+        }
+
+        var noBreak = SessionDriver(onePullSets(setBreak: 0, leadIn: 5), timerOnly: true)
+        noBreak.send(.start)
+        noBreak.wait(15)
+        XCTAssertEqual(noBreak.runner.phase, .leadIn(slot: 1))
+        XCTAssertFalse(noBreak.runner.isBreakLeadIn)
+        XCTAssertEqual(noBreak.runner.countdownTotalSeconds, 5)
+    }
+
+    func testAnOrdinaryRestHasItsOwnLengthAndAPullHasNone() {
+        var session = SessionDriver(plan(setBreak: 60, leadIn: 5, sets: 1), timerOnly: true)
+        XCTAssertNil(session.runner.countdownTotalSeconds)
+        session.send(.start)
+        session.wait(5)
+        XCTAssertNil(session.runner.countdownTotalSeconds, "pulling")
+        session.wait(10)
+        XCTAssertEqual(session.runner.countdownTotalSeconds, 20)
+        session.wait(5)
+        XCTAssertEqual(session.runner.phaseRemainingFraction(at: session.now), 0.75)
+    }
 }

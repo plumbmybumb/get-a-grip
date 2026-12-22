@@ -188,6 +188,35 @@ object PlanMath {
             )
         }
 
+    // MARK: - Rests
+
+    /// The switch between the two hands of one rep under `alternateRounds`: long enough to
+    /// change hands, never longer than the rest itself.
+    const val handSwitchSeconds = 5
+
+    /// The rest after one pull, exactly as the routine states it. `rep` and `set` count the
+    /// sets that run (`SessionPlan.executable`), like `RepSlot` and `RepSummary`.
+    ///
+    /// The last pull of a set is followed by the WHOLE set break, and the last pull of the
+    /// session by nothing. `RepSlot.restAfter` is what is left of a break once the next
+    /// set's lead-in is counted inside it (`breakRest`).
+    fun gapAfter(rep: Int, set: Int, plan: SessionPlan): Int {
+        val live = plan.executable
+        val setPlan = live.sets.getOrNull(set) ?: return 0
+        val reps = repCount(setPlan, live.handMode)
+        if (rep !in 0 until reps) return 0
+        if (rep != reps - 1) return restWithin(setPlan, afterRep = rep, plan = live)
+        return if (set == live.sets.size - 1) 0 else live.setBreakSeconds
+    }
+
+    /// The rest between two pulls of one set. Under `alternateRounds` a rep is one pull on
+    /// each hand and its rest comes after the second, so the first is followed by the switch.
+    private fun restWithin(set: SetPlan, afterRep: Int, plan: SessionPlan): Int {
+        val full = rest(set, plan)
+        if (plan.handMode != HandMode.alternateRounds || afterRep % 2 != 0) return full
+        return minOf(handSwitchSeconds, full)
+    }
+
     // MARK: - The sequence
 
     /// The whole session, rep by rep. Zero-rep sets are dropped ENTIRELY (no lead-in, no
@@ -207,7 +236,6 @@ object PlanMath {
             val reps = repCount(set, live.handMode)
             if (reps <= 0) continue
             val holdSeconds = hold(set, live)
-            val restSeconds = rest(set, live)
             val isLastSet = setIndex == live.sets.size - 1
             for (repIndex in 0 until reps) {
                 val isFirst = repIndex == 0
@@ -231,7 +259,8 @@ object PlanMath {
                         // fresh lookup. Otherwise resolve for THIS hand.
                         targetBand = set.targetBand
                             ?: targetBand(set, live, repSide, maxes, criticalForces),
-                        restAfter = if (isLast) (if (isLastSet) 0 else breakRest(live)) else restSeconds,
+                        restAfter = if (isLast) (if (isLastSet) 0 else breakRest(live))
+                        else restWithin(set, afterRep = repIndex, plan = live),
                         isFirstOfSet = isFirst,
                         isLastOfSet = isLast,
                     )
@@ -248,13 +277,14 @@ object PlanMath {
     /// than the break runs in full.
     fun breakRest(plan: SessionPlan): Int = maxOf(0, plan.setBreakSeconds - plan.leadInSeconds)
 
-    /// One set, EXCLUDING its trailing break: `leadIn + reps·hold + (reps−1)·rest`.
+    /// One set, EXCLUDING its trailing break: `leadIn + reps·hold + the rests between them`.
     /// The break belongs to the gap between two sets, not to either of them, which is
     /// what makes the last set's row clock honest.
     fun setSeconds(set: SetPlan, plan: SessionPlan): Int {
         val reps = repCount(set, plan.handMode)
         if (reps <= 0) return 0
-        return plan.leadInSeconds + reps * hold(set, plan) + (reps - 1) * rest(set, plan)
+        return plan.leadInSeconds + reps * hold(set, plan) +
+            (0 until reps - 1).sumOf { restWithin(set, afterRep = it, plan = plan) }
     }
 
     /// Fold the same resolved set timing used by `sequence`, without allocating every
@@ -298,9 +328,9 @@ object PlanMath {
     }
 
     /// The edge, only when every set agrees on one. null → the meta line omits it rather
-    /// than naming one of several.
+    /// than naming one of several. A custom exercise has no edge and no say in it.
     fun sharedEdgeMM(plan: SessionPlan): Int? {
-        val edges = plan.executable.sets.map { it.grip.edgeMM }
+        val edges = plan.executable.sets.filter { !it.grip.position.isExercise }.map { it.grip.edgeMM }
         val first = edges.firstOrNull() ?: return null
         return if (edges.all { it == first }) first else null
     }

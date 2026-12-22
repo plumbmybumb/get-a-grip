@@ -1,0 +1,146 @@
+[
+    {
+        "envelope": "{\"isOnDemand\":false,\"plan\":{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":0,\"name\":\"Forearms\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":6},{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Wrist flexion\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":5,\"targetHiPercent\":0.5,\"targetLoPercent\":0.4},{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Front\\/back\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":2}],\"startingHand\":\"left\",\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true},\"sessionsPerDay\":1,\"v\":2}",
+        "name": "exercise",
+        "outcome": "ok",
+        "url": "getagrip://routine#lVLBTsJAEP0VM-dVEZVDbyISiDSYYuLBeFjotN3Q7jY7A2pI_XZnARslJIY9NM2bnXlv9r0NGJraAVbaphBluiRUUJfaQrSBQsDYpQgR6JLRW834oBdFgjUoKFyZznDhbEoQXXUUlKjTsW0hQayuQvPQedS-Immq9YqQ7uZujc_a58j9LTH7Ff4Upysmkx4peyRup3dlPEldJi9bsLcD5e91A7k3ddgC0xzjeNeRGZujlzqM42QS9DgybJysK9uW2b03VQ2NAiOs0Nmf8yOf_bmCoKumJ_QzE16q16j_qP_Sfr14Q3yWlfgRgBO4u4fctwp4-2ojI9gCLYsLFy06cb_Qm5N1Dr2zfDnXi-UpIq8PRXabNzFJFLEQjbb2SnIylntciMUhVo-53FPwrg1LdhKUZBH2MZMcJRKCXSCa4DWRqAvDB_pTUqhgHRi-AQ"
+    },
+    {
+        "envelope": "{\"isOnDemand\":false,\"plan\":{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":0,\"name\":\"Names\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Fléchisseurs du poignet\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":3},{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~éééééééééééééééééééééééééééééééé\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":3},{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~💪🏽 🇫🇷 👨‍👩‍👧\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":3},{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~כפיפת שורש\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":3},{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~~=SUM(\\\"A1\\\") \\\\ 4\\/5\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":3}],\"startingHand\":\"left\",\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true},\"sessionsPerDay\":2,\"v\":2}",
+        "name": "exerciseNames",
+        "outcome": "ok",
+        "url": "getagrip://routine#pZPBSgMxEIZfZZmTworWth4KHiwqilSl1ZP1ELvT3eA2WTLZipSKN08iCh7EQy-CbX0AT576EHv3CfoIzrbai70sTUgmzGQmX0L-Dkg6UtvYEsqDUlOEhC5EoVBQ6kDAzor2EEogQotGCYs7ohFUMQIXAh16NWxo5RGUcmsuhCi8fTVzsUeJVpp8yIY4IxIxIW1d6DaeCOOjLU9OtSbGv-BRbEl6c8IGyc5Kr3Nt4rhBcTlzbkydvDrrgG9klF4BPR8rlWlGUyofDcchZdEkrdR8T7jZDUeDRiCJMDbkeLETaekrtNB1QTIBrP22lTnTb8tByhjRMZqaTJ8s33UzYowGi_UsuOuL4457T8Nx7-HLGffuPnh88uKx_317z2YwNe9ZkPKLIyWvyVvywmPoJIPkOeknmR6lsDjBzWbttLJUh61cHZadet0prBazIBT_I5zzt7bCWD5ybyIIFlrT8j4bsChSFR74TOXClZB2V5sqshAJy9jUBqssm6mEuqk6iJgzLb4tric5bZ67Pw"
+    },
+    {
+        "envelope": "{\"isOnDemand\":false,\"plan\":{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":5,\"name\":\"Daily no-hangs\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Wrist flexion\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":3}],\"startingHand\":\"left\",\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true},\"sessionsPerDay\":2,\"v\":2}",
+        "name": "exerciseIsRead",
+        "outcome": "ok",
+        "url": "getagrip://routine#FYu_CoAgEIdfJX6zQ9TmOwhBQ0M0BF1yECp3EoHYs2fr96fghh0M0rUH2AKlrLBrgRdOP6DDk3Ot6Q1ODp6keaAdUTlzbBfeRVhzd170_KAaCCWdSGY-CHasW60f"
+    },
+    {
+        "envelope": "{\"isOnDemand\":false,\"plan\":{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":5,\"name\":\"Daily no-hangs\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Wrist flexion\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":3}],\"startingHand\":\"left\",\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true},\"sessionsPerDay\":2,\"v\":2}",
+        "name": "exerciseWithAnEdgeAndFourFingersIsHealed",
+        "outcome": "ok",
+        "url": "getagrip://routine#FcsxCoQwEEbhq8hfp1JscgPBgGixhVgIGcOAaJgJy0KIZ9_YvseX8YVtDeK5X7AZSklh14wgHN9APpBzsF1vcPAVSOrH4OYRVd3Kie8q8XyENTXHSb83FAOhqBPJwp4qL1spfw"
+    },
+    {
+        "envelope": "{\"isOnDemand\":false,\"plan\":{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":5,\"name\":\"Daily no-hangs\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Wrist flexion\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":3}],\"startingHand\":\"left\",\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true},\"sessionsPerDay\":2,\"v\":2}",
+        "name": "exerciseUnderVersionOneIsRead",
+        "outcome": "ok",
+        "url": "getagrip://routine#Fcs7CoAwEEXRrcirU_jpZg-CYGEhFoJjGBANM0GEENdubM_lJtygxiEc6wlKMI4GmhO8SviBN899D2prh11Oz1o6UI7LJMpVLryTisVqP_j5ITsoBxtYR9kY1OUl5w8"
+    },
+    {
+        "envelope": "{\"isOnDemand\":false,\"plan\":{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":5,\"name\":\"Daily no-hangs\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"IMRL\",\"position\":\"halfCrimp\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":3}],\"startingHand\":\"left\",\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true},\"sessionsPerDay\":2,\"v\":1}",
+        "name": "versionTwoWithoutAnExerciseIsRead",
+        "outcome": "ok",
+        "url": "getagrip://routine#FYu9CoAgFEbf5ZsdojbXpiAhaowGwZtdKJNrtIjvnq3nJ-OFbhXiaQN0RqInQa8ZXjj-gJwnY2rTKOwcPEn1GMw8ol534ofveuKw594LXxFFQSimiWRhR9Bd2Ur5AA"
+    },
+    {
+        "envelope": null,
+        "name": "versionThree",
+        "outcome": "newerVersion",
+        "url": "getagrip://routine#FYwxCoAwEAS_IlunEO3yh4BgYSEWgmc4kCTcBRFCfLuxnWGm4IYdDdK1B9gCpaywa4EXTj-gw5NzsENvcHLwJM0DrYjKmWOr8C7CmrvzoucH1UAo6UQy80FtX7daPw"
+    },
+    {
+        "envelope": "{\"isOnDemand\":false,\"plan\":{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":5,\"name\":\"Daily no-hangs\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":3}],\"startingHand\":\"left\",\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true},\"sessionsPerDay\":2,\"v\":2}",
+        "name": "nameThirtyTwoLong",
+        "outcome": "ok",
+        "url": "getagrip://routine#hYsxCoAwEAT_snUK0e7-EBAsxSKQMxxIEi7BJsS3G1_glDs7DTdoNsiXi6CGwrWA9oagkr-BfWBrx2cyOCUG1uGBUaQiVdKo8Lgf0A2Uc1lZN_EMWvrR-ws"
+    },
+    {
+        "envelope": null,
+        "name": "nameThirtyThreeLong",
+        "outcome": "unreadable",
+        "url": "getagrip://routine#hYsxCoAwEAT_snUK0e7-EBAsxSKQMxxIEi7BJsS3G1_glDs7DTdoNsiXi6CGwrWA9oagkr-BfWBrx2cyOCUG1uGBUaQiVdKo8Lg_0A2Uc1lZN_EMWvrR-ws"
+    },
+    {
+        "envelope": null,
+        "name": "nameFiveThousandLong",
+        "outcome": "unreadable",
+        "url": "getagrip://routine#7cu9CsIwGIXhezlzBqlb7qEgOBaHQj_DB9KGpLiEeO3Gi3B7n_H8NL0Vp6D8WnfFpmpnVVyaUvH8C2xLNs9jcwl6-p6sjF4aj6P66cd46bMCAAAAAAAA-Dv1oGK53qzcfTPFa3_0_gU"
+    },
+    {
+        "envelope": null,
+        "name": "nameThatIsEmpty",
+        "outcome": "unreadable",
+        "url": "getagrip://routine#FYs9CoAwDEbv8s0dRLfeoSA4ioPQWALSlqS4lHh26_p-Oh742aHeZ4bvUGoKv3ck4foDiolCGM3kcHFOJMMD4yjKjcu48MIchKquJBtHgl_sMPsA"
+    },
+    {
+        "envelope": null,
+        "name": "nameOfOnlySpaces",
+        "outcome": "unreadable",
+        "url": "getagrip://routine#FYu_CoAgEIdfRX6zQ9TmOwhBYzQEXnIQKp60yPXs2fr96XjgZotynwmuQ6gJ3N4RK5cfUIjk_Wgmi4tTpDo8MI4s3DiPC68xBmpRqchKdeNAcIseqh8"
+    },
+    {
+        "envelope": null,
+        "name": "nameWithAPipe",
+        "outcome": "unreadable",
+        "url": "getagrip://routine#FYu7CoAgFIbf5Z8dojYfoE0IGqOhy0kOhcpRWsyePVu_S8YN3SqEa3HQGZFShJ4yrHD4Ae2WjKlNo3CwsyTVA_XwkRP7euHtxbv0rMt2oigIhTiQjLwTdFfmUj4"
+    },
+    {
+        "envelope": null,
+        "name": "nameWithASpaceAtTheEnd",
+        "outcome": "unreadable",
+        "url": "getagrip://routine#FYu_CoAgEIdfJX6zQ9TmOwhBQ0M0BF5yECp30iL27Nn6_al4YCeDfJ8RtkKpKOxeEYTzD8gHcq43o8HFMZB0D_QjKRdO_cK7CWsZ0AyEsi4kK3uCndvR2gc"
+    },
+    {
+        "envelope": null,
+        "name": "nameWithTwoSpaces",
+        "outcome": "unreadable",
+        "url": "getagrip://routine#FYu_CoAgEIdfJX6zQ9TmOwhBQ0M0BF1yECp3EoHYs2fr96fghh0M0rUH2AKlrLBrgRdOP6DDk3Ot6Q1ODp6keaAdUTlzbBfeRVhz150XPT-pBkJJJ5KZD4Id61brBw"
+    },
+    {
+        "envelope": null,
+        "name": "nameWithALineBreak",
+        "outcome": "unreadable",
+        "url": "getagrip://routine#FYu_CoAgEIff5Tc7RG2-QxA0NFRD0CUHoXInEYg9e7p-fzIe2N4g3oeHzVBKCrtmOOHYAJ2OxrE2ncHF3pFUD9QjKCcO9cK3CGva_HXT20gxEIo6kcx8EuxQ9lJ-"
+    },
+    {
+        "envelope": null,
+        "name": "nameWithANoBreakSpace",
+        "outcome": "unreadable",
+        "url": "getagrip://routine#FYs9CoAwDEbv8s0dim69gyA4OKiDYFoCoiWpIpR6duv6fjJuuMYg7usBl6GUFG7KCMLxB7QF6rraWAPPRyCpHqjHqZz4rBfeUVjTfFm7Wr_T89NiIBS1Jxl4I7i2LKV8"
+    },
+    {
+        "envelope": null,
+        "name": "nameWithARightToLeftMark",
+        "outcome": "unreadable",
+        "url": "getagrip://routine#FYs7CoUwEEW3IrdOEbTLHgTBwkItBCdhQDTMRBFC3tpfbM8n44FrDeKxnXAZSknh5owgHD9Ae6C-r4018HwGkuqBelzKia964TcJa1ru1lrf-IPeDxcDoagDycg7wXVlLeUP"
+    },
+    {
+        "envelope": null,
+        "name": "nameWithAnOverride",
+        "outcome": "unreadable",
+        "url": "getagrip://routine#FYu9CoAgFIXf5cwOYZvvEASN1RB0kguiohWB2LNn6_dTcMNoheg2D1OQeWaYucAmiT_gbjkMrekUDvGWqXmgHSHLKaFdeJdLd5o-yEN3oCokxjwyTbITpq9rrR8"
+    },
+    {
+        "envelope": null,
+        "name": "nameWithAZeroWidthSpace",
+        "outcome": "unreadable",
+        "url": "getagrip://routine#FYs9CoAwDEbv8s0dim69gyA4OKiDYiwB0ZJUEUo9u3V9Pwk3XGUQ9vmAS1CKCjckeOHwA1o9NU1prMHGhycpHijHqRz5LBfeXljjeFXWLttOz0-zgVDQlqTjleDqPOX8AQ"
+    },
+    {
+        "envelope": null,
+        "name": "nameWithItsAccentInTwoScalars",
+        "outcome": "unreadable",
+        "url": "getagrip://routine#FYs7DoMwEETvMrULEzofIB0SUspAEcFgVkJgeSGN5ZydTfs-BV-Eh0PaPjtCgfJUhHdBzJL-gHNk11njHRbZI7N5wI5D5ZTDLvyeG4fLt76ZVlHlZU11yEzaM79kJkJbx1pv"
+    },
+    {
+        "envelope": "{\"isOnDemand\":false,\"plan\":{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":5,\"name\":\"Daily no-hangs\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~Fléchisseurs\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":3}],\"startingHand\":\"left\",\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true},\"sessionsPerDay\":2,\"v\":2}",
+        "name": "nameWithItsAccentInOneScalar",
+        "outcome": "ok",
+        "url": "getagrip://routine#FYu9CoMwFIXf5cwZQp2aB3ATBEftUPQ0vSAacrVLiM_u7fr9FPwQHg5pfW8IBcpDEcaCmCX9AZfIrrPGO3xki8zmATt2lUN2u3C163R6z-f8FVWellSHzKQ98yALEZr6qvUG"
+    },
+    {
+        "envelope": "{\"isOnDemand\":false,\"plan\":{\"handMode\":\"alternateEachRep\",\"holdSeconds\":10,\"leadInSeconds\":5,\"name\":\"Daily no-hangs\",\"pausesAboveTargetBand\":true,\"pausesOutsideTargetBand\":true,\"restSeconds\":20,\"setBreakSeconds\":60,\"sets\":[{\"grip\":{\"edgeMM\":20,\"fingers\":\"\",\"position\":\"~́abc\"},\"id\":\"00000000-0000-0000-0000-000000000000\",\"repsPerSide\":3}],\"startingHand\":\"left\",\"thresholdKg\":2,\"waitForReleaseBeforeRest\":true},\"sessionsPerDay\":2,\"v\":2}",
+        "name": "tildeUnderAMark",
+        "outcome": "ok",
+        "url": "getagrip://routine#FYu9CoAgFEbf5ZsdrLb7DkLQWA1WN7kQJWotYs-erecn4wG1Cv6wJygjcoqgMcMF8T_gzbExtdEKu5yOQ_VAPa4oSa564Z1u3enGLiuKQmAfew6DbAzqylzKBw"
+    },
+    {
+        "envelope": null,
+        "name": "tildeThatIsNotFirst",
+        "outcome": "unreadable",
+        "url": "getagrip://routine#FYsxCoAwEAT_snUK0S5_EAQLC7EQvISDoOEuiBDOtxvL2dmpuOF7h5z2E75CqSj8WhGF8z_QEWkc26dzCHxGkuaBVlzKha9WYRHW8oZEz8_mIJR1Ipn5IPjBNrMP"
+    }
+]

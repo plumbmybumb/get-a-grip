@@ -119,8 +119,7 @@ class RunnerReleaseRestCueTests {
     @Test fun noRestAndUnspecifiedHandDoNotInventAnUpcomingHand() {
         Harness(rest = 0).use { h ->
             repeat(20) { h.sample(12.0) }
-            assertTrue(h.session.snapshot.phase !is RunnerPhase.Releasing)
-            assertTrue(h.session.snapshot.phase !is RunnerPhase.Resting)
+            assertEquals(RunnerPhase.Releasing(0), h.session.snapshot.phase)
             assertNull(nextHandText(h.session.snapshot))
         }
         val rest = RunnerSnapshot(phase = RunnerPhase.Resting(0))
@@ -193,9 +192,9 @@ class RunnerReleaseRestCueTests {
             label.assertTextEquals("REST").assertIsDisplayed()
             val rest = label.fetchSemanticsNode().boundsInRoot
             val set = compose.onNodeWithTag("runner-set-count", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            val pull = compose.onNodeWithTag("runner-pull-count", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val rep = compose.onNodeWithTag("runner-rep-count", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             val counters = compose.onNodeWithTag("runner-counters").fetchSemanticsNode().boundsInRoot
-            assertTrue(rest.left > set.right && rest.right < pull.left)
+            assertTrue(rest.left > set.right && rest.right < rep.left)
             assertEquals(counters.center.x, rest.center.x, 1f)
             assertTrue(rest.top >= counters.top && rest.bottom <= counters.bottom)
             val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()

@@ -40,12 +40,15 @@ class ShareFixtureTests {
     private fun envelopeText(draft: RoutineDraft): String? =
         BlobCodec.encode(
             RoutineShare.Envelope(
-                v = RoutineShare.currentVersion,
+                v = RoutineShare.version(draft.plan),
                 plan = withoutSetIDs(draft.plan),
                 sessionsPerDay = draft.sessionsPerDay,
                 isOnDemand = draft.isOnDemand,
             )
         )
+
+    /// The routines every build reads, and the ones holding an exercise somebody named.
+    private val families = listOf("", "exercise-")
 
     private data class Verdict(val outcome: String, val envelope: String?)
 
@@ -72,7 +75,7 @@ class ShareFixtureTests {
 
     @Test
     fun everyOracleURLDecodesToItsRecordedOutcome() {
-        val rows = urlRows("share/urls.json")
+        val rows = families.flatMap { urlRows("share/${it}urls.json") }
         assertTrue(rows.isNotEmpty(), "share/urls.json is empty — run `oracle share generate`")
         for (row in rows) {
             val name = row.text("name")
@@ -88,7 +91,7 @@ class ShareFixtureTests {
 
     @Test
     fun theRoundtripDraftsSurviveThisEnginesEncoder() {
-        for (row in urlRows("share/roundtrip.json")) {
+        for (row in families.flatMap { urlRows("share/${it}roundtrip.json") }) {
             val name = row.text("name")
             val draft = draftFrom(row.getValue("draft").jsonObject, name)
 
@@ -119,11 +122,13 @@ class ShareFixtureTests {
     /// its own verdict on every hand-built case. `oracle share verify` reads it back, so
     /// the two engines are checked in BOTH directions rather than each against itself.
     @Test
-    fun writeTheAndroidURLsForTheOracleToVerify() {
-        val encoderNames = urlRows("share/roundtrip.json").map { it.text("name") }.toSet()
+    fun writeTheAndroidURLsForTheOracleToVerify() = families.forEach { writeAndroidURLs(it) }
+
+    private fun writeAndroidURLs(family: String) {
+        val encoderNames = urlRows("share/${family}roundtrip.json").map { it.text("name") }.toSet()
         val rows = ArrayList<JsonElement>()
 
-        for (row in urlRows("share/roundtrip.json")) {
+        for (row in urlRows("share/${family}roundtrip.json")) {
             val name = row.text("name")
             val draft = draftFrom(row.getValue("draft").jsonObject, name)
             val url = assertNotNull(RoutineShare.url(draft), "$name: the encoder refused it")
@@ -131,7 +136,7 @@ class ShareFixtureTests {
         }
         // The hand-built cases are strings, so they are the same on both sides; what this
         // side contributes is its own VERDICT on each, which the oracle then re-checks.
-        for (row in urlRows("share/urls.json")) {
+        for (row in urlRows("share/${family}urls.json")) {
             val name = row.text("name")
             if (name in encoderNames) continue
             val url = row.text("url")
@@ -139,7 +144,7 @@ class ShareFixtureTests {
         }
 
         val text = Json { prettyPrint = true }.encodeToString(JsonArray.serializer(), JsonArray(rows))
-        File(Fixtures.root, "share/urls-android.json").writeText(text + "\n")
+        File(Fixtures.root, "share/${family}urls-android.json").writeText(text + "\n")
         assertTrue(rows.size >= encoderNames.size, "every draft and every hand-built case")
     }
 

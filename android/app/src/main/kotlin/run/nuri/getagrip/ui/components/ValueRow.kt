@@ -15,9 +15,15 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -83,6 +89,9 @@ sealed interface ValueControl {
     data object None : ValueControl
 }
 
+/// The titles a row can take, when its title names a choice (which rest the number is).
+class TitleMenu(val titles: List<String>, val choose: (Int) -> Unit)
+
 /// A number you can drag, tap or type — the app's control for every quantity: the dial (or
 /// slider) for the coarse move, at most four presets (more is a menu again), and **tap the
 /// number to type an exact one**.
@@ -106,6 +115,8 @@ fun ValueRow(
     control: ValueControl = ValueControl.Slider,
     /// The unit as SPOKEN ("seconds" for "s"); the ladder row's state description.
     spokenUnit: String? = null,
+    /// Makes a ladder row's title the button for choosing between a few titles.
+    titleMenu: TitleMenu? = null,
     onValueChange: (Double) -> Unit,
 ) {
     val palette = LocalGripPalette.current
@@ -120,6 +131,7 @@ fun ValueRow(
             unit = unit,
             spokenUnit = spokenUnit ?: unit,
             decimals = decimals,
+            titleMenu = titleMenu,
             modifier = modifier,
             onValueChange = onValueChange,
         )
@@ -317,6 +329,7 @@ fun IntValueRow(
     /// could never reach 12.
     stepBy: Int? = null,
     spokenUnit: String? = null,
+    titleMenu: TitleMenu? = null,
     onValueChange: (Int) -> Unit,
 ) {
     ValueRow(
@@ -332,6 +345,7 @@ fun IntValueRow(
         caption = caption,
         control = control,
         spokenUnit = spokenUnit,
+        titleMenu = titleMenu,
     ) { onValueChange(it.roundToIntSaturating()) }
 }
 
@@ -361,6 +375,7 @@ private fun LadderStepperRow(
     unit: String,
     spokenUnit: String,
     decimals: Int,
+    titleMenu: TitleMenu?,
     modifier: Modifier,
     onValueChange: (Double) -> Unit,
 ) {
@@ -397,17 +412,42 @@ private fun LadderStepperRow(
             CustomAccessibilityAction(increase) { step(true) },
             CustomAccessibilityAction(decrease) { step(false) },
             CustomAccessibilityAction(typeAValue) { isTyping = true; true },
-        )
+        ) + titleMenu?.titles.orEmpty().mapIndexedNotNull { index, choice ->
+            // The other title, in its own words: "Rest after both hands".
+            if (choice == title) null
+            else CustomAccessibilityAction(choice) { titleMenu?.choose(index); true }
+        }
     }
 
     val titleText: @Composable (Modifier) -> Unit = { m ->
-        Text(
-            title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = palette.inkPrimary,
-            modifier = m,
-        )
+        val name: @Composable (Modifier) -> Unit = {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = palette.inkPrimary,
+                modifier = it,
+            )
+        }
+        if (titleMenu == null) name(m) else Box(m) {
+            var open by remember { mutableStateOf(false) }
+            name(Modifier.heightIn(min = 46.dp).clickable(role = Role.DropdownList) { open = true }
+                .wrapContentHeight(Alignment.CenterVertically))
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                titleMenu.titles.forEachIndexed { index, choice ->
+                    DropdownMenuItem(
+                        text = { Text(choice) },
+                        onClick = {
+                            open = false
+                            if (choice != title) titleMenu.choose(index)
+                        },
+                        trailingIcon = if (choice == title) {
+                            { Icon(Icons.Filled.Check, contentDescription = null) }
+                        } else null,
+                    )
+                }
+            }
+        }
     }
     val controls: @Composable RowScope.() -> Unit = {
         if (isTyping) {

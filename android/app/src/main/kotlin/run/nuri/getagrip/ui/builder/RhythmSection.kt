@@ -41,6 +41,7 @@ import run.nuri.getagrip.ui.components.HandOrderStrip
 import run.nuri.getagrip.ui.components.HandsHeader
 import run.nuri.getagrip.ui.components.HouseSegmentedRow
 import run.nuri.getagrip.ui.components.IntValueRow
+import run.nuri.getagrip.ui.components.TitleMenu
 import run.nuri.getagrip.ui.components.ValueControl
 import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.GetAGripTheme
@@ -71,7 +72,14 @@ fun RhythmSection(
                     update { it.copy(plan = it.plan.copy(holdSeconds = v)) }
                 }
                 RowDivider()
-                TimingStepper(TimingKind.Rest, rhythm.restSeconds) { v ->
+                // Alternating hands can rest after every pull or after both hands. The row's own
+                // name says which, so the name is where it is chosen.
+                TimingStepper(
+                    TimingKind.Rest, rhythm.restSeconds, handMode = rhythm.handMode,
+                    onHandModeChange = if (rhythm.handMode in REST_CHOICES) {
+                        { mode -> update { it.copy(plan = it.plan.copy(handMode = mode)) } }
+                    } else null,
+                ) { v ->
                     update { it.copy(plan = it.plan.copy(restSeconds = v)) }
                 }
                 RowDivider()
@@ -143,7 +151,17 @@ enum class TimingKind { Hold, Rest, SetBreak }
 /// a set's Custom timing, so the two cannot drift. Every parameter is a value, so an unchanged
 /// row is skipped.
 @Composable
-fun TimingStepper(kind: TimingKind, value: Int, modifier: Modifier = Modifier, onValueChange: (Int) -> Unit) {
+fun TimingStepper(
+    kind: TimingKind,
+    value: Int,
+    modifier: Modifier = Modifier,
+    /// Names the rest row (`restTitle`). An INPUT: a name the row looked up for itself would go
+    /// stale when only the hands changed.
+    handMode: HandMode = HandMode.alternateEachRep,
+    /// Makes that name the button choosing between `REST_CHOICES`.
+    onHandModeChange: ((HandMode) -> Unit)? = null,
+    onValueChange: (Int) -> Unit,
+) {
     val seconds = tr("s")
     val spoken = tr("seconds")
     when (kind) {
@@ -152,8 +170,12 @@ fun TimingStepper(kind: TimingKind, value: Int, modifier: Modifier = Modifier, o
             limit = SetPlan.holdRange, control = HOLD_LADDER, spokenUnit = spoken, onValueChange = onValueChange,
         )
         TimingKind.Rest -> IntValueRow(
-            title = tr("Rest between pulls"), value = value, range = 0..60, unit = seconds, modifier = modifier,
-            limit = SetPlan.restRange, control = REST_LADDER, spokenUnit = spoken, onValueChange = onValueChange,
+            title = handMode.restTitle, value = value, range = 0..60, unit = seconds, modifier = modifier,
+            limit = SetPlan.restRange, control = REST_LADDER, spokenUnit = spoken,
+            titleMenu = onHandModeChange?.let { choose ->
+                TitleMenu(REST_CHOICES.map { it.restTitle }) { choose(REST_CHOICES[it]) }
+            },
+            onValueChange = onValueChange,
         )
         TimingKind.SetBreak -> IntValueRow(
             title = tr("Break between sets"), value = value, range = 0..240, unit = seconds, modifier = modifier,
@@ -161,6 +183,13 @@ fun TimingStepper(kind: TimingKind, value: Int, modifier: Modifier = Modifier, o
         )
     }
 }
+
+/// Which rest the typed number is.
+private val HandMode.restTitle: String
+    get() = L10n.tr(if (this == HandMode.alternateRounds) "Rest after both hands" else "Rest between pulls")
+
+/// Both are "Alternate" in the hands control under them.
+private val REST_CHOICES = listOf(HandMode.alternateEachRep, HandMode.alternateRounds)
 
 /// Every detent the shipping protocols use (3 s C4 holds, 5/7/10/12 s repeaters, 15–60 s
 /// rests). Hold and rest differ only at the floor: a 0 s rest is a cadence, a 0 s hold is not

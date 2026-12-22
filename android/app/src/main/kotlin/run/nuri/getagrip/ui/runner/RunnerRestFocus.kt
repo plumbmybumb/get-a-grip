@@ -98,7 +98,7 @@ internal fun RestFocusHeaderFrame(
  */
 ///
 /// At ordinary sizes it covers only the block above the time bar, which keeps its own counters
-/// row beneath. At accessibility sizes it stands alone: the Set / Pull counts come back, with
+/// row beneath. At accessibility sizes it stands alone: the Set / Rep counts come back, with
 /// `routineRow` (the routine's pills) riding above them.
 @Composable
 internal fun RunnerRestFocus(
@@ -157,12 +157,7 @@ internal fun RunnerRestFocus(
         PhaseBadge(phase, paused)
         if (largeText) {
             routineRow?.invoke()
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RestCount("Set", snapshot.setNumber ?: 1, snapshot.setCount,
-                    "runner.restFocus.setCount", Modifier.weight(1f))
-                RestCount("Pull", nextPull(snapshot), snapshot.plannedRepCount,
-                    "runner.restFocus.pullCount", Modifier.weight(1f))
-            }
+            RestCounts(snapshot)
         }
     }
 }
@@ -202,6 +197,7 @@ internal fun AmbientRestCountdown(snapshot: RunnerSnapshot, modifier: Modifier =
     val phase = L10n.tr(when {
         snapshot.phase is RunnerPhase.Paused -> "PAUSED"
         snapshot.phase is RunnerPhase.LeadIn -> "GET READY"
+        snapshot.isHandSwitch -> "SWITCH"
         snapshot.isSetBreak -> "SET BREAK"
         else -> "REST"
     })
@@ -238,16 +234,28 @@ internal fun showsAmbientCountdown(phase: RunnerPhase): Boolean = when (phase) {
     else -> false
 }
 
-private fun nextPull(snapshot: RunnerSnapshot) =
-    (snapshot.completedRepCount + 1).coerceAtMost(snapshot.plannedRepCount)
+/// The counters a large-text rest carries inside itself, about the pull it leads to.
+@Composable
+internal fun RestCounts(snapshot: RunnerSnapshot) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val set = snapshot.setNumber ?: 1
+        RestCount(tr("Set"), tr("Set %d of %d", set, snapshot.setCount), set, snapshot.setCount,
+            "runner.restFocus.setCount", Modifier.weight(1f))
+        snapshot.rep?.let {
+            // The counters' caps word, in this column's sentence case.
+            RestCount(tr("REP").lowercase().replaceFirstChar(Char::uppercase),
+                tr("Rep %d of %d", it.number, it.count), it.number, it.count,
+                "runner.restFocus.repCount", Modifier.weight(1f))
+        }
+    }
+}
 
 @Composable
-private fun RestCount(label: String, current: Int, total: Int, tag: String, modifier: Modifier) {
+private fun RestCount(label: String, spoken: String, current: Int, total: Int, tag: String, modifier: Modifier) {
     val palette = LocalGripPalette.current
-    Column(modifier.testTag(tag).semantics(mergeDescendants = true) {
-        contentDescription = L10n.tr(if (label == "Set") "Set %d of %d" else "Pull %d of %d", current, total)
-    }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(tr(label), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+    Column(modifier.testTag(tag).semantics(mergeDescendants = true) { contentDescription = spoken },
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
             color = palette.inkSecondary, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth())
         BasicText("$current / $total", maxLines = 1,

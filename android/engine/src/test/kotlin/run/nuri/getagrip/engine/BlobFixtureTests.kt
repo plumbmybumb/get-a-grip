@@ -47,6 +47,12 @@ class BlobFixtureTests {
         BlobCodec.decode(text) { GripSpec.fromJson(it) }
     }
 
+    /// An exercise somebody named: no edge and no fingers, whatever an older build wrote.
+    @Test
+    fun exerciseGripFixtures() = runCases("blob/ExerciseGrip.json") { text ->
+        BlobCodec.decode(text) { GripSpec.fromJson(it) }
+    }
+
     @Test
     fun setPlanFixtures() = runCases("blob/SetPlan.json") { text ->
         BlobCodec.decode(text) { SetPlan.fromJson(it) }
