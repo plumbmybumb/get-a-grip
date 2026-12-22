@@ -47,10 +47,11 @@ final class CuePlayer {
 
     // MARK: Haptics
 
-    /// False on every Simulator; everything haptic short-circuits on it.
-    private let hapticsSupported = CHHapticEngine.capabilitiesForHardware().supportsHaptics
     private var hapticEngine: CHHapticEngine?
     private var hapticEngineRunning = false
+    /// What feels a cue instead of this phone's motor. A test counts here, because the
+    /// Simulator has no motor to ask.
+    private let motor: ((CueHaptic) -> Void)?
 
     // MARK: Lifecycle
 
@@ -65,13 +66,14 @@ final class CuePlayer {
     private var onDiagnostic: ((String) -> Void)?
 
     /// Where Settings' Sound card writes (`SettingsStore`'s own defaults). Read on every
-    /// tone, so the level is whatever was last chosen — see `CueSoundLevel`.
+    /// cue, so it is whatever was last chosen — see `CueSoundLevel` and `SessionVibration`.
     private let preferences: UserDefaults
     /// Which Settings preview is the current one; an older one neither plays nor ends.
     private var previewGeneration = 0
 
-    init(preferences: UserDefaults? = nil) {
+    init(preferences: UserDefaults? = nil, motor: ((CueHaptic) -> Void)? = nil) {
         self.preferences = preferences ?? AppGroup.defaults ?? .standard
+        self.motor = motor
     }
 
     /// Activate the audio session and prepare both engines, ONCE per session: starting
@@ -88,9 +90,9 @@ final class CuePlayer {
         // an engine under the default `.soloAmbient` category creates it non-mixable.
         installObservers()
         // Sound off: no audio session at all, so nothing of ours ever sits beside the
-        // climber's own audio. The haptics below are untouched by the setting.
+        // climber's own audio. Vibration off, likewise: no haptic engine.
         if CueSoundLevel.read(from: preferences).gain > 0 { startAudio() }
-        guard haptics else { return }
+        guard haptics, SessionVibration.isOn(in: preferences) else { return }
         prepareHaptics()
         // ASYNC here: the synchronous `start()` blocks the main thread on the haptic
         // server. A lazy restart from `haptic(_:)` stays synchronous, because the cue
@@ -275,7 +277,7 @@ final class CuePlayer {
     private func sound(_ tone: CueTone) {
         guard isRunning else { return }
         // Settings' Sound card, read per tone. Off (or a level of zero) renders nothing and
-        // never wakes the audio session; the haptic beside each cue is a separate call.
+        // never wakes the audio session; the haptic beside each cue has a switch of its own.
         let gain = CueSoundLevel.read(from: preferences).gain
         guard gain > 0 else { return }
         guard audioReady, engine.isRunning else {
@@ -397,7 +399,7 @@ final class CuePlayer {
 
     private func prepareHaptics() {
         // No haptic hardware (every Simulator) is a silent no-op.
-        guard hapticsSupported, hapticEngine == nil else { return }
+        guard SessionVibration.hasMotor, hapticEngine == nil else { return }
         hapticEngine = try? CHHapticEngine()
         // LOAD-BEARING for "never interrupt what the user is listening to".
         // `CHHapticEngine` by default participates in the audio session and can take it
@@ -416,7 +418,7 @@ final class CuePlayer {
     }
 
     private func startHapticEngine() {
-        guard hapticsSupported, let hapticEngine else { return }
+        guard let hapticEngine else { return }
         do {
             try hapticEngine.start()
             hapticEngineRunning = true
@@ -426,7 +428,7 @@ final class CuePlayer {
     }
 
     private func startHapticEngineAsync() {
-        guard hapticsSupported, let hapticEngine else { return }
+        guard let hapticEngine else { return }
         hapticEngine.start { [weak self] error in
             Task { @MainActor in
                 guard let self, self.isRunning else { return }
@@ -444,7 +446,10 @@ final class CuePlayer {
     }
 
     private func haptic(_ kind: CueHaptic) {
-        guard hapticsSupported, let hapticEngine else { return }
+        // Settings' Vibration switch, read per cue. Off asks nothing of the motor.
+        guard SessionVibration.isOn(in: preferences) else { return }
+        if let motor { return motor(kind) }
+        guard let hapticEngine else { return }
         if !hapticEngineRunning { startHapticEngine() }
         guard hapticEngineRunning else { return }
         do {
@@ -556,7 +561,7 @@ private func renderCue(_ notes: [CueNote], format: AVAudioFormat) -> AVAudioPCMB
 
 // MARK: - Haptics
 
-private enum CueHaptic {
+enum CueHaptic {
     case crisp, crispStrong, soft, ramp, buzz, buzzSoft, heavyDouble
 
     var events: [CHHapticEvent] {
