@@ -68,4 +68,29 @@ final class RunnerWideColumnTests: XCTestCase {
         XCTAssertEqual(RunnerView.phoneScale(columnHeight: 600, typeSize: .large), 1.2)
         XCTAssertEqual(RunnerView.phoneScale(columnHeight: 600, typeSize: .xLarge), 1)
     }
+
+    /// Below 1.0 the numbers give way until the dock is wholly on screen: the column heights
+    /// of a 17, an SE and a 13 mini on their side, at the default text size and the largest
+    /// ordinary one, with the dock on two rows and on three.
+    func testAShortPhoneOnItsSideKeepsTheDockOnScreen() {
+        for height: CGFloat in [362, 355, 334] {
+            for (growth, size) in [(1, DynamicTypeSize.large), (1.18, .xxxLarge)] as [(CGFloat, DynamicTypeSize)] {
+                let scale = RunnerView.phoneScale(columnHeight: height, typeSize: size, typeGrowth: growth)
+                XCTAssertLessThan(scale, 1)
+                XCTAssertGreaterThan(scale, 0.5, "\(height) pt has room for more than the floor")
+                let panel = RunnerLayout.panelNames + RunnerLayout.panelNamesGrowth * (growth - 1)
+                    + RunnerLayout.panelNumbers * growth * scale
+                XCTAssertLessThanOrEqual(panel + RunnerLayout.shortGap + RunnerLayout.measuredDock,
+                                         height + 0.01)
+            }
+        }
+        XCTAssertEqual(RunnerView.phoneScale(columnHeight: 334, typeSize: .large, dock: 176), 0.5,
+                       "never below half: past that the column scrolls")
+    }
+
+    /// Upright, the phones whose numbers and dock keep the default size at larger text.
+    func testWhichUprightPhonesAreShort() {
+        XCTAssertTrue(RunnerView.isShort(647), "an SE")
+        for height: CGFloat in [728, 763, 778, 860] { XCTAssertFalse(RunnerView.isShort(height)) }
+    }
 }

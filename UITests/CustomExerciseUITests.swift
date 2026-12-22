@@ -57,12 +57,6 @@ final class CustomExerciseUITests: XCTestCase {
         app = launchApp(arguments: ["-mockDevice", "-weightUnit", "kg"])
         let start = app.buttons["routine.start"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 8))
-        // Other suites may have been stopped mid-session on this simulator.
-        let unsaved = app.buttons["Discard"].firstMatch
-        for _ in 0..<4 where unsaved.waitForExistence(timeout: 2) {
-            unsaved.tap()
-            _ = unsaved.waitForNonExistence(timeout: 3)
-        }
         attachScreenshot(app, name: "Today with an exercise routine")
         start.tap()
         let prompt = element("runner.prompt", in: app)
@@ -81,7 +75,9 @@ final class CustomExerciseUITests: XCTestCase {
         // An iPad's tabs are ordinary buttons along the top.
         let tabs = app.tabBars.firstMatch
         (tabs.exists ? tabs.buttons["History"] : app.buttons["History"]).firstMatch.tap()
-        let row = app.descendants(matching: .any).matching(identifier: "history.session").firstMatch
+        // Not simply the first row: the seeded evening session sorts above one saved earlier in the day.
+        let row = app.buttons.matching(identifier: "history.session")
+            .matching(NSPredicate(format: "label CONTAINS %@", "1 of 12 pulls")).firstMatch
         reveal(row, in: app)
         row.tap()
         let named = app.descendants(matching: .any).matching(
