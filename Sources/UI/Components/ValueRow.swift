@@ -34,6 +34,14 @@ extension FocusedValues {
     }
 }
 
+/// The titles a row can take, when its title names a choice (which rest the number is).
+struct TitleMenu {
+    let choices: [String]
+    let choose: (String) -> Void
+
+    func otherChoices(than title: String) -> [String] { choices.filter { $0 != title } }
+}
+
 /// A number you can drag, tap or type — the app's control for every quantity.
 ///
 /// Replaces chip grids: chips suit a handful of CATEGORICAL choices, not numbers — a
@@ -71,6 +79,8 @@ struct ValueRow: View {
     var control: ValueControl = .slider
     /// What VoiceOver says after the number ("seconds" for "s"). Defaults to `unit`.
     var spokenUnit: String? = nil
+    /// Makes a ladder row's title the button for choosing between a few titles.
+    var titleMenu: TitleMenu? = nil
 
     /// Whether the number has become a field. Two changes per edit, so it lives here; the
     /// DRAFT STRING changes per keypress and does not (see `ValueField`).
@@ -185,10 +195,7 @@ struct ValueRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 0))
         let row = layout {
-            Text(title)
-                .font(.system(.subheadline, weight: .medium))
-                .foregroundStyle(Ink.primary)
-                .fixedSize(horizontal: false, vertical: true)
+            ladderTitle
             HStack(spacing: 0) {
                 Spacer(minLength: 8)
                 if isTyping {
@@ -224,6 +231,37 @@ struct ValueRow: View {
                 .accessibilityAction(named: Text("Type a value")) {
                     isTyping = true
                 }
+                .accessibilityActions {
+                    if let titleMenu {
+                        ForEach(titleMenu.otherChoices(than: title), id: \.self) { choice in
+                            Button(choice) { titleMenu.choose(choice) }
+                        }
+                    }
+                }
+        }
+    }
+
+    @ViewBuilder
+    private var ladderTitle: some View {
+        let name = Text(title)
+            .font(.system(.subheadline, weight: .medium))
+            .foregroundStyle(Ink.primary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+        if let titleMenu {
+            Menu {
+                Picker(title, selection: Binding(get: { title }, set: titleMenu.choose)) {
+                    ForEach(titleMenu.choices, id: \.self) { Text($0).tag($0) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
+                name
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+        } else {
+            name
         }
     }
 
@@ -590,6 +628,7 @@ struct IntValueRow: View {
     /// slider's fives could never reach 12.
     var stepBy: Int?
     var spokenUnit: String? = nil
+    var titleMenu: TitleMenu? = nil
 
     var body: some View {
         ValueRow(
@@ -604,7 +643,8 @@ struct IntValueRow: View {
             decimals: 0,
             caption: caption,
             control: control,
-            spokenUnit: spokenUnit
+            spokenUnit: spokenUnit,
+            titleMenu: titleMenu
         )
     }
 }
