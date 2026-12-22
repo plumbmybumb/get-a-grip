@@ -318,6 +318,47 @@ final class MaxesFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["maxEdit.cancel"].isHittable)
     }
 
+    /// The seed's front-three grip: left 19.0 then 20.5 kg, right 21.0 then 21.8 kg, three
+    /// weeks apart.
+    func testChartReadsTheNearestDayAndLeavesVerticalScrollingToThePage() {
+        let app = launch()
+        defer { app.terminate() }
+        openCard(splitGrip, in: app)
+        // The card above it too, or the page fits the screen and has nothing to scroll.
+        openCard(sharedGrip, in: app)
+        let chart = element("maxes.chart.\(splitGrip)", in: app)
+        reveal(chart, in: app)
+        XCTAssertTrue(chart.label.contains("Left, Best 20.5 kg · up 1.5 kg since"), chart.label)
+        XCTAssertTrue(chart.label.contains("Right, Best 21.8 kg · up 0.8 kg since"), chart.label)
+        func at(_ x: CGFloat, _ y: CGFloat = 0.5) -> XCUICoordinate {
+            chart.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+        }
+        func assertReads(_ values: String) {
+            waitFor(chart, NSPredicate(format: "value CONTAINS %@", values), timeout: 3)
+        }
+
+        // Down the page across the chart: the page moves and no day is picked.
+        let top = chart.frame.minY
+        at(0.5, 0.1).press(forDuration: 0.05, thenDragTo: at(0.5, 0.9))
+        XCTAssertGreaterThan(chart.frame.minY, top + 20, "The page scrolls from a touch on the chart")
+        XCTAssertEqual(chart.value as? String ?? "", "")
+        reveal(chart, in: app)
+
+        let height = chart.frame.height
+        at(0.15).tap()
+        assertReads("Left 19.0 kg, Right 21.0 kg")
+        attachScreenshot(app, name: "A day read off the max chart")
+        XCTAssertEqual(chart.frame.height, height, accuracy: 1,
+                       "The reading stands in space the card already had")
+        let still = chart.frame.minY
+        at(0.15).press(forDuration: 0.05, thenDragTo: at(0.8))
+        assertReads("Left 20.5 kg, Right 21.8 kg")
+        XCTAssertEqual(chart.frame.minY, still, accuracy: 1, "A sideways drag does not scroll the page")
+        // The picked day again puts the reading away.
+        at(0.8).tap()
+        waitFor(chart, NSPredicate(format: "value == nil OR value == ''"), timeout: 3)
+    }
+
     private func launch(language: String = "en", largeText: Bool = false,
                         withTargetRoutines: Bool = false) -> XCUIApplication {
         // seedHistory also resets and seeds maxes: shared 30.5 kg on the four-finger
