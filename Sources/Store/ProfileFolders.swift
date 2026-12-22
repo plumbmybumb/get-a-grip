@@ -40,11 +40,13 @@ struct ProfileFolders {
 
     // MARK: - Who there is
 
-    /// Everybody with a folder, in the order they were added.
+    /// Everybody with a folder, in the order they were added. An EMPTY folder is nobody: a run
+    /// killed while adding somebody, or while taking them away, can leave one behind.
     func everybody() -> [(id: UUID, card: Card)] {
         let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         return folders
             .compactMap { UUID(uuidString: $0.lastPathComponent) }
+            .filter { (try? FileManager.default.contentsOfDirectory(atPath: folder(of: $0).path))?.isEmpty != true }
             .map { ($0, card(of: $0)) }
             .sorted {
                 let (a, b) = ($0.1.addedAt ?? .distantFuture, $1.1.addedAt ?? .distantFuture)

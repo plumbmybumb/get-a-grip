@@ -229,18 +229,40 @@ final class ProfileSwitchUITests: XCTestCase {
         let done = app.buttons["gauge.done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
 
-        XCUIDevice.shared.press(.home)
-        let banner = springboard.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "Reminder under test")).firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 30))
-        banner.tap()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        tapReminder(in: app)
         // Several looks' worth of time, and still nobody has moved.
         sleep(3)
         XCTAssertTrue(done.isHittable, "the cover is still up")
         done.tap()
         waitFor(menu(in: app), NSPredicate(format: "value == %@", "Me"), timeout: 10)
         XCTAssertTrue(routineCard(yours, in: app).waitForExistence(timeout: 5))
+    }
+
+    /// The tap that must cost nobody their pulls: it arrives while the sheet before a max test
+    /// is up, and that sheet closes only to open the test. The test stays until it is left,
+    /// and leaving it brings you back on the tab you were on.
+    func testAReminderTapNeverTakesAwayAMaxTest() {
+        let app = launch(["-seedRoutine", "-seedProfile", "Alex", "-showProfile", "-tab", "2", "-remindIn", "16"])
+        defer { app.terminate() }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 4) { allow.tap() }
+        app.buttons["maxes.measure.15|IMRL|openHand"].firstMatch.tap()
+        let begin = app.buttons["max.mode.both"]
+        XCTAssertTrue(begin.waitForExistence(timeout: 5))
+
+        tapReminder(in: app)
+        XCTAssertTrue(begin.waitForExistence(timeout: 5))
+        begin.tap()
+        let cancel = app.buttons["max.measure.cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        sleep(4)
+        XCTAssertTrue(cancel.isHittable, "the test is still up")
+        attachScreenshot(app, name: "reminder-during-max-test")
+        cancel.tap()
+        checkBenchmarks(in: app, theirs: false)
+        tab("Today", in: app)
+        XCTAssertEqual(menu(in: app).value as? String, "Me")
     }
 
     // MARK: - Steps
@@ -261,6 +283,16 @@ final class ProfileSwitchUITests: XCTestCase {
         for _ in 0..<2 where !button.exists { app.swipeDown() }
         if !button.exists { bar.buttons.firstMatch.tap() }
         button.tap()
+    }
+
+    /// Leaves the app, waits for `-remindIn` and comes back through the banner.
+    private func tapReminder(in app: XCUIApplication) {
+        XCUIDevice.shared.press(.home)
+        let banner = XCUIApplication(bundleIdentifier: "com.apple.springboard").descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Reminder under test")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 30))
+        banner.tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
     }
 
     private func menu(in app: XCUIApplication) -> XCUIElement { app.buttons["today.profiles"].firstMatch }

@@ -305,6 +305,16 @@ final class ProfilesTests: XCTestCase {
         XCTAssertFalse(exists(folder))
     }
 
+    /// Adding somebody and taking them away both end between two file system calls, and what
+    /// a kill leaves there is a folder with nothing in it. That is nobody, not "Profile".
+    func testAnEmptyFolderLeftByAKillIsNobody() throws {
+        try FileManager.default.createDirectory(at: folders.folder(of: UUID()), withIntermediateDirectories: true)
+        let profiles = launch()
+        XCTAssertEqual(profiles.people.map(\.id), [.own])
+        profiles.add("Mia")
+        XCTAssertEqual(launch().people.map(\.name), ["Me", "Mia"])
+    }
+
     func testUndoBringsThemBackWholeAndOnScreen() throws {
         let profiles = launch()
         let id = try addAlex(to: profiles)
@@ -342,6 +352,96 @@ final class ProfilesTests: XCTestCase {
         XCTAssertNil(profiles.lastDeleted)
         XCTAssertEqual(launch().people.map(\.id), [.own])
         XCTAssertEqual(try routineNames(own), ["Mine"])
+    }
+
+    // MARK: - Any order
+
+    /// What somebody has, as the test remembers it.
+    private struct Theirs: Equatable {
+        var name: String
+        var routines: Set<String> = []
+        var hangs = 0
+        var weight: Double?
+        var isDeleted = false
+    }
+
+    /// Everything that can happen to the people on a device, in no particular order, and
+    /// killed at any point: nobody ever loses, gains or sees anything of somebody else's.
+    func testInAnyOrderNobodysTrainingMovesOrGoesMissing() async throws {
+        for seed in 1...6 {
+            // Yours starts empty every time, and stays open across every kill in a round.
+            try await tearDown()
+            try await setUp()
+            var random = SplitMix(state: UInt64(seed))
+            var profiles = launch()
+            var known: [Profile.ID: Theirs] = [.own: Theirs(name: "Me")]
+            var order: [Profile.ID] = [.own]
+            var shown = Profile.ID.own
+            var undoable: Profile.ID?
+
+            for step in 0..<70 {
+                let who = "seed \(seed), step \(step)"
+                let listed = order.filter { known[$0]?.isDeleted == false }
+                switch Int.random(in: 0..<12, using: &random) {
+                case 0 where order.count < 6:
+                    profiles.add("P\(step)")
+                    shown = profiles.active.id
+                    XCTAssertNil(known[shown], who)
+                    known[shown] = Theirs(name: "P\(step)")
+                    order.append(shown)
+                case 1, 2:
+                    shown = try XCTUnwrap(listed.randomElement(using: &random))
+                    XCTAssertTrue(profiles.show(shown), who)
+                case 3:
+                    profiles.rename("R\(step)")
+                    known[shown]?.name = "R\(step)"
+                case 4:
+                    profiles.deleteActive()
+                    guard shown != .own else { break }
+                    known[shown]?.isDeleted = true
+                    undoable = shown
+                    shown = .own
+                case 5, 6:
+                    profiles.undoDelete()
+                    guard let back = undoable else { break }
+                    known[back]?.isDeleted = false
+                    (shown, undoable) = (back, nil)
+                case 7:
+                    XCTAssertNotNil(profiles.active.templates.create(routine("Routine \(step)", reminding: true)), who)
+                    known[shown]?.routines.insert("Routine \(step)")
+                case 8:
+                    XCTAssertNotNil(profiles.active.templates.recordLoggedSession(.hangManual), who)
+                    known[shown]?.hangs += 1
+                case 9:
+                    profiles.active.personal.bodyWeightKg = Double(40 + step)
+                    known[shown]?.weight = Double(40 + step)
+                case 10:
+                    // iCloud, or the watch: yours is written whoever is on screen.
+                    XCTAssertNotNil(profiles.own.templates.recordLoggedSession(.hangManual), who)
+                    known[.own]?.hangs += 1
+                default:
+                    profiles = launch()
+                    for id in order where known[id]?.isDeleted == true {
+                        known[id] = nil
+                        XCTAssertFalse(exists(folders.folder(of: try XCTUnwrap(id.extra))), who)
+                    }
+                    order.removeAll { known[$0] == nil }
+                    undoable = nil
+                }
+                XCTAssertNil(profiles.problem, who)
+                XCTAssertEqual(profiles.active.id, shown, who)
+                XCTAssertEqual(profiles.lastDeleted?.id, undoable, who)
+                XCTAssertEqual(profiles.people.map(\.id), order.filter { known[$0]?.isDeleted == false }, who)
+                XCTAssertEqual(profiles.people.map(\.name), profiles.people.compactMap { known[$0.id]?.name }, who)
+                XCTAssertEqual(profiles.extraName, shown == .own ? nil : known[shown]?.name, who)
+                XCTAssertEqual(folders.notes().lastShown, shown.extra, who)
+                let expected = try XCTUnwrap(known[shown], who)
+                XCTAssertEqual(try Set(routineNames(profiles.active)), expected.routines, who)
+                XCTAssertEqual(profiles.active.templates.unattributedHangsToday, expected.hangs, who)
+                XCTAssertEqual(profiles.active.personal.bodyWeightKg, expected.weight, who)
+                XCTAssertEqual(profiles.own.templates.unattributedHangsToday, known[.own]?.hangs, who)
+            }
+        }
     }
 
     // MARK: - A reminder tap
@@ -412,5 +512,18 @@ final class ProfilesTests: XCTestCase {
         let long = ExportFileName.name("get-a-grip-5-weeks.png", for: String(repeating: "界", count: 60))
         XCTAssertEqual(long, "get-a-grip-\(String(repeating: "界", count: 40))-5-weeks.png")
         XCTAssertLessThan(long.utf8.count, 255)
+    }
+}
+
+/// Splitmix64, so a failing seed can be run again.
+private struct SplitMix: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
     }
 }
