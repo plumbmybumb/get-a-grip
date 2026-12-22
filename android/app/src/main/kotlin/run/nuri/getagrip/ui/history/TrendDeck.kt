@@ -55,8 +55,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
-import run.nuri.getagrip.data.WorkoutLogEntity
-import run.nuri.getagrip.engine.RepSummary
+import run.nuri.getagrip.store.HistoryFeed
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.Chip
 import run.nuri.getagrip.ui.l10n.tr
@@ -80,21 +79,22 @@ import java.util.UUID
 ///   and only when the feed publishes a DIFFERENT list — keyed on its identity, never on its
 ///   contents, because comparing two histories is itself a pass over every blob. Reps come
 ///   from the feed's write-once cache (`HistoryFeed.reps`), which the feed's own fold has
-///   already filled, so a rebuild after a save decodes one session. A same-height
-///   placeholder stands in for the first build; after that the stale model keeps drawing
-///   while its replacement builds, so nothing jumps.
+///   already filled, so a rebuild after a save decodes one session. The feed also keeps the
+///   finished model, so coming back to the tab builds nothing. A same-height placeholder
+///   stands in for the first build; after that the stale model keeps drawing while its
+///   replacement builds, so nothing jumps.
 @Composable
 fun TrendDeck(
-    logs: List<WorkoutLogEntity>,
+    feed: HistoryFeed,
     routineNames: Map<UUID, String>,
-    reps: (WorkoutLogEntity) -> List<RepSummary>,
     modifier: Modifier = Modifier,
 ) {
-    val input = ByIdentity(logs)
-    val model by produceState<TrendModel?>(null, input, routineNames) {
-        value = withContext(Dispatchers.Default) {
-            TrendModel.build(input.value, routineNames, reps) { !isActive }
-        }
+    val input = ByIdentity(feed.logs)
+    val model by produceState(feed.trends(input.value, routineNames), input, routineNames) {
+        // Kept only after `withContext` returned, which a cancelled build never does.
+        value = feed.trends(input.value, routineNames) ?: withContext(Dispatchers.Default) {
+            TrendModel.build(input.value, routineNames, feed::reps) { !isActive }
+        }.also { feed.keepTrends(input.value, routineNames, it) }
     }
     // Which grip's trend is on screen; null means the most-trained one. ONE selection shared
     // across the deck, so a grip picked on one routine stays picked as you swipe — how you
