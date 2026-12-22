@@ -322,6 +322,10 @@ class SessionRunner(
     /// The last pull each hand actually STARTED, for `handRecovery` and `handGrip`.
     private var lastStartedLeft: Int? = null
     private var lastStartedRight: Int? = null
+    /// Seconds each hand has rested since then with no clock running: see `countWaiting`.
+    private var waitedLeft = 0.0
+    private var waitedRight = 0.0
+    private var waitCountedAt: Double? = null
 
     /// Skip set owes no rest and no break: what follows the last recorded pull is the next
     /// set itself. Holds until that set's first pull is recorded.
@@ -386,6 +390,7 @@ class SessionRunner(
 
     fun handle(event: RunnerEvent, at: Double, recordedAt: Double? = null): List<RunnerCue> {
         recordingNow = recordedAt ?: at
+        countWaiting(at)
         try { return when (event) {
         RunnerEvent.Start -> start(at)
         is RunnerEvent.Sample -> receive(event.sample, at)
@@ -445,9 +450,32 @@ class SessionRunner(
 
     private fun noteStarted(index: Int) {
         when (slots[index].side) {
-            Side.left -> lastStartedLeft = index
-            Side.right -> lastStartedRight = index
+            Side.left -> { lastStartedLeft = index; waitedLeft = 0.0 }
+            Side.right -> { lastStartedRight = index; waitedRight = 0.0 }
             Side.both -> Unit
+        }
+    }
+
+    /// The session waits as long as it takes for somebody to take the load, to get back into it
+    /// or to let go. No clock runs, but a hand that is off the edge rests all the same. Read
+    /// before an event moves the phase, so each stretch counts as what it was.
+    private fun countWaiting(until: Double) {
+        if (isWaiting(Side.left)) waitedLeft += sinceWaitCounted(until)
+        if (isWaiting(Side.right)) waitedRight += sinceWaitCounted(until)
+        waitCountedAt = until
+    }
+
+    private fun sinceWaitCounted(at: Double): Double = max(0.0, at - (waitCountedAt ?: at))
+
+    /// Whether a hand is off the edge while no clock runs. Never while paused.
+    private fun isWaiting(side: Side): Boolean {
+        if (plan.handMode != HandMode.alternateRounds || isOnEdge(side)) return false
+        return when (phase) {
+            // Nobody has seen `edgeSlot`'s hand let go.
+            is RunnerPhase.Armed -> !(releaseUnseen && edgeSlot?.let { slots[it].side } == side)
+            is RunnerPhase.Working -> isDropped || isOverTarget || linkIsDown
+            is RunnerPhase.Releasing -> true
+            else -> false
         }
     }
 
@@ -1192,8 +1220,9 @@ class SessionRunner(
     ///
     /// The rest is measured from the hand's last pull that actually STARTED to its next
     /// unrecorded one: the gaps, the lead-ins and the other hand's holds between them, never
-    /// its own skipped holds. So a pull skipped before it began empties nothing, and nothing
-    /// moves while no clock does: paused, armed, slipped, LET GO.
+    /// its own skipped holds. So a pull skipped before it began empties nothing. Time the session
+    /// spends waiting for the other hand is rest on top of that, so a hand may be full before
+    /// its next pull is due. Only Pause stops it.
     fun handRecovery(side: Side, at: Double): Double? {
         if (plan.handMode != HandMode.alternateRounds || side == Side.both) return null
         // By phase, never by force: a hand still gripping when its countdown starts rests.
@@ -1219,6 +1248,8 @@ class SessionRunner(
         }
         for (index in _results.size until next) remaining += hold(index) + countdowns(index)
         if (current is RunnerPhase.Working) remaining -= min(heldSeconds, hold(_results.size))
+        remaining -= if (side == Side.left) waitedLeft else waitedRight
+        if (isWaiting(side)) remaining -= sinceWaitCounted(at)
         return max(0.0, min(1.0, 1 - remaining / total))
     }
 

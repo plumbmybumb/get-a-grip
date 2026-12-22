@@ -248,7 +248,7 @@
         "leftGrip": "20|IMRL|halfCrimp",
         "phase": "releasing:1",
         "rep": "1\/2",
-        "right": 0.5714285714285714,
+        "right": 0.6071428571428565,
         "rightGrip": "20|IMRL|halfCrimp",
         "seconds": null,
         "total": null
@@ -266,7 +266,7 @@
         "leftGrip": "20|IMRL|halfCrimp",
         "phase": "releasing:2",
         "rep": "2\/2",
-        "right": 0.4516129032258065,
+        "right": 0.4677419354838708,
         "rightGrip": "15|IM|halfCrimp",
         "seconds": null,
         "total": null
@@ -292,7 +292,7 @@
         "leftGrip": "20|IMRL|halfCrimp",
         "phase": "resting:2",
         "rep": "2\/2",
-        "right": 0.456774193548387,
+        "right": 0.4741935483870964,
         "rightGrip": "15|IM|halfCrimp",
         "seconds": 6,
         "total": 6
@@ -340,7 +340,7 @@
         "leftGrip": "15|IM|halfCrimp",
         "phase": "leadIn:4",
         "rep": "1\/1",
-        "right": 0.9032258064516129,
+        "right": 0.9206451612903223,
         "rightGrip": "15|IM|halfCrimp",
         "seconds": 3,
         "total": 3
@@ -466,7 +466,7 @@
         "breakLeadIn": false,
         "fraction": 0.9680000000000006,
         "handSwitch": true,
-        "left": 0.8386666666666666,
+        "left": 0.8599999999999997,
         "leftGrip": "15|IM|halfCrimp",
         "phase": "resting:4",
         "rep": "1\/1",

@@ -15,6 +15,11 @@ import kotlin.test.assertTrue
 /// Translated from Tests/RestAfterBothHandsTests.swift.
 class RestAfterBothHandsTests {
 
+    /// What the driver takes to load the edge, and then to let go of it. No clock runs, and the
+    /// other hand rests.
+    private val taking = 0.15625
+    private val handover = 0.1875
+
     private val grips = listOf(GripSpec(edgeMM = 20), GripSpec(edgeMM = 15, fingers = FingerSet.frontTwo))
 
     /// 10 s holds and a 20 s rest, so each hand rests 5 + 10 + 20 = 35 s.
@@ -223,22 +228,69 @@ class RestAfterBothHandsTests {
         assertFill(session, 2.5 / 35, 1.0)
         session.wait(2.5)
         assertFill(session, 5.0 / 35, 1.0, "right armed")
-        session.wait(30.0)
-        assertFill(session, 5.0 / 35, 1.0, "armed waits as long as it takes")
 
         session.pull()
-        assertFill(session, 15.0 / 35, 1.0, "right at let go")
+        assertFill(session, (15 + taking) / 35, 1.0, "right at let go")
         session.letGo()
-        assertFill(session, 15.0 / 35, 0.0, "the rest starts")
+        assertFill(session, (15 + handover) / 35, 0.0, "the rest starts")
         session.wait(10.0)
-        assertFill(session, 25.0 / 35, 10.0 / 35)
+        assertFill(session, (25 + handover) / 35, 10.0 / 35)
         session.wait(10.0)
         assertFill(session, 1.0, 20.0 / 35, "left armed")
 
         session.pull(); session.letGo()
-        assertFill(session, 0.0, 30.0 / 35, "the second switch: full only as it ends")
+        assertFill(session, 0.0, (30 + handover) / 35, "the second switch")
         session.wait(5.0)
         assertFill(session, 5.0 / 35, 1.0)
+    }
+
+    /// However long somebody takes to load the right hand, the left one is resting.
+    @Test
+    fun theUnloadedHandGoesOnRestingWhileTheOtherIsAwaited() {
+        val session = SessionDriver(rounds())
+        session.send(RunnerEvent.Start)
+        session.pull(); session.letGo(); session.wait(5.0)
+        assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+        session.wait(12.0)
+        assertFill(session, 17.0 / 35, 1.0)
+        session.send(RunnerEvent.Pause)
+        session.wait(9.0)
+        assertFill(session, 17.0 / 35, 1.0, "only Pause stops it")
+        session.send(RunnerEvent.Resume)
+        session.wait(3.0)
+        assertFill(session, 20.0 / 35, 1.0)
+        session.wait(60.0)
+        assertFill(session, 1.0, 1.0, "rested enough, however late the pull")
+
+        session.pull()
+        assertFill(session, 1.0, 1.0)
+        session.letGo()
+        assertEquals(20, session.runner.secondsRemaining(session.now), "the rest is still the one typed")
+        assertFill(session, 1.0, 0.0)
+        session.wait(20.0)
+        session.pull(); session.letGo()
+        assertFill(session, 0.0, (30 + handover) / 35, "and the next round starts over")
+    }
+
+    @Test
+    fun itAlsoRestsWhileTheOtherSlipsHoldsOnOrLosesTheGauge() {
+        val session = SessionDriver(rounds())
+        session.send(RunnerEvent.Start)
+        session.pull(); session.letGo(); session.wait(5.0)
+        session.hold(20.0, 2.0)
+        val before = session.recovery(Side.left)
+        session.sample(0.2)
+        session.wait(3.0)
+        assertEquals(before + 3.0 / 35, session.recovery(Side.left), 1e-6, "slipped")
+        session.send(RunnerEvent.ConnectionLost)
+        session.wait(2.0)
+        assertEquals(before + 5.0 / 35, session.recovery(Side.left), 1e-6, "no gauge")
+        session.send(RunnerEvent.ConnectionRestored)
+        session.pull()
+        val atLetGo = session.recovery(Side.left)
+        session.hold(20.0, 4.0)
+        assertEquals(atLetGo + 4.0 / 35, session.recovery(Side.left), 1e-6, "still on the edge at LET GO")
+        assertEquals(1.0, session.recovery(Side.right))
     }
 
     @Test
@@ -248,12 +300,10 @@ class RestAfterBothHandsTests {
         session.pull(); session.letGo(); session.wait(5.0)
         while (session.runner.heldSeconds < 4) session.sample(20.0)
         val held = session.runner.heldSeconds
-        assertFill(session, (5 + held) / 35, 1.0)
-        session.hold(0.2, 3.0)
-        assertFill(session, (5 + held) / 35, 1.0, "slipped: the clock stopped")
+        assertFill(session, (5 + taking + held) / 35, 1.0)
         session.send(RunnerEvent.Pause)
         session.wait(9.0)
-        assertFill(session, (5 + held) / 35, 1.0, "paused")
+        assertFill(session, (5 + taking + held) / 35, 1.0, "paused")
     }
 
     @Test
@@ -264,10 +314,10 @@ class RestAfterBothHandsTests {
         session.pull(); session.letGo(); session.wait(4.0)
         session.send(RunnerEvent.Pause)
         session.wait(60.0)
-        assertFill(session, 19.0 / 35, 4.0 / 35)
+        assertFill(session, (19 + handover) / 35, 4.0 / 35)
         session.send(RunnerEvent.Resume)
         session.wait(1.0)
-        assertFill(session, 20.0 / 35, 5.0 / 35)
+        assertFill(session, (20 + handover) / 35, 5.0 / 35)
     }
 
     @Test
@@ -292,10 +342,10 @@ class RestAfterBothHandsTests {
         session.send(RunnerEvent.Start); session.wait(5.0)
         session.pull(); session.letGo(); session.wait(5.0)
         session.pull(); session.letGo()
-        assertFill(session, 15.0 / 75, 0.0, "the break starts")
+        assertFill(session, (15 + handover) / 75, 0.0, "the break starts")
         session.wait(55.0)
         assertEquals(RunnerPhase.LeadIn(2), session.runner.phase)
-        assertFill(session, 70.0 / 75, 55.0 / 75, "into its lead-in without a jump")
+        assertFill(session, (70 + handover) / 75, 55.0 / 75, "into its lead-in without a jump")
         session.wait(5.0)
         assertFill(session, 1.0, 60.0 / 75)
     }
@@ -311,9 +361,9 @@ class RestAfterBothHandsTests {
         assertFill(session, 1.0, 20.0 / 35)
         session.send(RunnerEvent.SkipRep)
         assertEquals(RunnerPhase.Resting(2), session.runner.phase)
-        assertFill(session, 35.0 / 85, 30.0 / 50, "a skip may move the level")
+        assertFill(session, (35 + handover) / 85, 30.0 / 50, "a skip may move the level")
         session.wait(20.0)
-        assertFill(session, 55.0 / 85, 1.0)
+        assertFill(session, (55 + handover) / 85, 1.0)
     }
 
     @Test

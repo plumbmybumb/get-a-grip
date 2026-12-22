@@ -273,6 +273,10 @@ struct SessionRunner: Sendable {
     /// The last pull each hand actually STARTED, for `handRecovery` and `handGrip`.
     private var lastStartedLeft: Int?
     private var lastStartedRight: Int?
+    /// Seconds each hand has rested since then with no clock running: see `countWaiting`.
+    private var waitedLeft: TimeInterval = 0
+    private var waitedRight: TimeInterval = 0
+    private var waitCountedAt: TimeInterval?
     /// Skip set owes no rest and no break: what follows the last recorded pull is the next
     /// set itself. Holds until that set's first pull is recorded.
     private var restIsWaived = false
@@ -342,6 +346,7 @@ struct SessionRunner: Sendable {
     mutating func handle(_ event: RunnerEvent, at t: TimeInterval,
                          recordedAt recordingTime: TimeInterval? = nil) -> [RunnerCue] {
         recordingNow = recordingTime ?? t
+        countWaiting(until: t)
         defer {
             if isFinished, finishedElapsedSeconds == nil { finishedElapsedSeconds = recordedElapsed }
         }
@@ -401,9 +406,34 @@ struct SessionRunner: Sendable {
 
     private mutating func noteStarted(slot index: Int) {
         switch slots[index].side {
-        case .left: lastStartedLeft = index
-        case .right: lastStartedRight = index
+        case .left: (lastStartedLeft, waitedLeft) = (index, 0)
+        case .right: (lastStartedRight, waitedRight) = (index, 0)
         case .both: break
+        }
+    }
+
+    /// The session waits as long as it takes for somebody to take the load, to get back into it
+    /// or to let go. No clock runs, but a hand that is off the edge rests all the same. Read
+    /// before an event moves the phase, so each stretch counts as what it was.
+    private mutating func countWaiting(until t: TimeInterval) {
+        if isWaiting(.left) { waitedLeft += sinceWaitCounted(t) }
+        if isWaiting(.right) { waitedRight += sinceWaitCounted(t) }
+        waitCountedAt = t
+    }
+
+    private func sinceWaitCounted(_ t: TimeInterval) -> TimeInterval {
+        max(0, t - (waitCountedAt ?? t))
+    }
+
+    /// Whether a hand is off the edge while no clock runs. Never while paused.
+    private func isWaiting(_ side: Side) -> Bool {
+        guard plan.handMode == .alternateRounds, !isOnEdge(side) else { return false }
+        return switch phase {
+        // Nobody has seen `edgeSlot`'s hand let go.
+        case .armed: !(releaseUnseen && edgeSlot.map { slots[$0].side } == side)
+        case .working: isDropped || isOverTarget || linkIsDown
+        case .releasing: true
+        default: false
         }
     }
 
@@ -1126,8 +1156,9 @@ struct SessionRunner: Sendable {
     ///
     /// The rest is measured from the hand's last pull that actually STARTED to its next
     /// unrecorded one: the gaps, the lead-ins and the other hand's holds between them, never
-    /// its own skipped holds. So a pull skipped before it began empties nothing, and nothing
-    /// moves while no clock does: paused, armed, slipped, LET GO.
+    /// its own skipped holds. So a pull skipped before it began empties nothing. Time the session
+    /// spends waiting for the other hand is rest on top of that, so a hand may be full before
+    /// its next pull is due. Only Pause stops it.
     func handRecovery(_ side: Side, at t: TimeInterval) -> Double? {
         guard plan.handMode == .alternateRounds, side != .both else { return nil }
         // By phase, never by force: a hand still gripping when its countdown starts rests.
@@ -1157,6 +1188,8 @@ struct SessionRunner: Sendable {
         }
         for index in results.count..<next { remaining += hold(index) + countdowns(after: index) }
         if case .working = unpaused { remaining -= min(heldSeconds, hold(results.count)) }
+        remaining -= side == .left ? waitedLeft : waitedRight
+        if isWaiting(side) { remaining -= sinceWaitCounted(t) }
         return max(0, min(1, 1 - remaining / total))
     }
 

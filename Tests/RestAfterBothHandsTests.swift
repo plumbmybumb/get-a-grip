@@ -17,6 +17,10 @@ final class RestAfterBothHandsTests: XCTestCase {
                     setBreakSeconds: setBreak, leadInSeconds: leadIn)
     }
 
+    /// What the driver takes to load the edge, and then to let go of it. No clock runs, and the
+    /// other hand rests.
+    private let taking = 0.15625, handover = 0.1875
+
     private let grips = [GripSpec(edgeMM: 20), GripSpec(edgeMM: 15, fingers: .frontTwo)]
 
     private func assertFill(_ session: SessionDriver, left: Double, right: Double,
@@ -193,22 +197,67 @@ final class RestAfterBothHandsTests: XCTestCase {
         assertFill(session, left: 2.5 / 35, right: 1)
         session.wait(2.5)
         assertFill(session, left: 5 / 35, right: 1, "right armed")
-        session.wait(30)
-        assertFill(session, left: 5 / 35, right: 1, "armed waits as long as it takes")
 
         session.pull()
-        assertFill(session, left: 15 / 35, right: 1, "right at let go")
+        assertFill(session, left: (15 + taking) / 35, right: 1, "right at let go")
         session.letGo()
-        assertFill(session, left: 15 / 35, right: 0, "the rest starts")
+        assertFill(session, left: (15 + handover) / 35, right: 0, "the rest starts")
         session.wait(10)
-        assertFill(session, left: 25 / 35, right: 10 / 35)
+        assertFill(session, left: (25 + handover) / 35, right: 10 / 35)
         session.wait(10)
         assertFill(session, left: 1, right: 20 / 35, "left armed")
 
         session.pull(); session.letGo()
-        assertFill(session, left: 0, right: 30 / 35, "the second switch: full only as it ends")
+        assertFill(session, left: 0, right: (30 + handover) / 35, "the second switch")
         session.wait(5)
         assertFill(session, left: 5 / 35, right: 1)
+    }
+
+    /// However long somebody takes to load the right hand, the left one is resting.
+    func testTheUnloadedHandGoesOnRestingWhileTheOtherIsAwaited() {
+        var session = SessionDriver(rounds())
+        session.send(.start)
+        session.pull(); session.letGo(); session.wait(5)
+        guard case .armed = session.runner.phase else { return XCTFail("the right hand is awaited") }
+        session.wait(12)
+        assertFill(session, left: 17 / 35, right: 1)
+        session.send(.pause)
+        session.wait(9)
+        assertFill(session, left: 17 / 35, right: 1, "only Pause stops it")
+        session.send(.resume)
+        session.wait(3)
+        assertFill(session, left: 20 / 35, right: 1)
+        session.wait(60)
+        assertFill(session, left: 1, right: 1, "rested enough, however late the pull")
+
+        session.pull()
+        assertFill(session, left: 1, right: 1)
+        session.letGo()
+        XCTAssertEqual(session.runner.secondsRemaining(at: session.now), 20, "the rest is still the one typed")
+        assertFill(session, left: 1, right: 0)
+        session.wait(20)
+        session.pull(); session.letGo()
+        assertFill(session, left: 0, right: (30 + handover) / 35, "and the next round starts over")
+    }
+
+    func testItAlsoRestsWhileTheOtherSlipsHoldsOnOrLosesTheGauge() {
+        var session = SessionDriver(rounds())
+        session.send(.start)
+        session.pull(); session.letGo(); session.wait(5)
+        session.hold(20, for: 2)
+        let before = session.recovery(.left)
+        session.sample(0.2)
+        session.wait(3)
+        XCTAssertEqual(session.recovery(.left), before + 3 / 35, accuracy: 1e-6, "slipped")
+        session.send(.connectionLost)
+        session.wait(2)
+        XCTAssertEqual(session.recovery(.left), before + 5 / 35, accuracy: 1e-6, "no gauge")
+        session.send(.connectionRestored)
+        session.pull()
+        let atLetGo = session.recovery(.left)
+        session.hold(20, for: 4)
+        XCTAssertEqual(session.recovery(.left), atLetGo + 4 / 35, accuracy: 1e-6, "still on the edge at LET GO")
+        XCTAssertEqual(session.recovery(.right), 1)
     }
 
     func testTheOtherHandsHoldCountsBySecondsHeld() {
@@ -217,12 +266,10 @@ final class RestAfterBothHandsTests: XCTestCase {
         session.pull(); session.letGo(); session.wait(5)
         while session.runner.heldSeconds < 4 { session.sample(20) }
         let held = session.runner.heldSeconds
-        assertFill(session, left: (5 + held) / 35, right: 1)
-        session.hold(0.2, for: 3)
-        assertFill(session, left: (5 + held) / 35, right: 1, "slipped: the clock stopped")
+        assertFill(session, left: (5 + taking + held) / 35, right: 1)
         session.send(.pause)
         session.wait(9)
-        assertFill(session, left: (5 + held) / 35, right: 1, "paused")
+        assertFill(session, left: (5 + taking + held) / 35, right: 1, "paused")
     }
 
     func testAPausedRestReadsAgainstThePause() {
@@ -232,10 +279,10 @@ final class RestAfterBothHandsTests: XCTestCase {
         session.pull(); session.letGo(); session.wait(4)
         session.send(.pause)
         session.wait(60)
-        assertFill(session, left: 19 / 35, right: 4 / 35)
+        assertFill(session, left: (19 + handover) / 35, right: 4 / 35)
         session.send(.resume)
         session.wait(1)
-        assertFill(session, left: 20 / 35, right: 5 / 35)
+        assertFill(session, left: (20 + handover) / 35, right: 5 / 35)
     }
 
     func testAHandWithNothingLeftIsEmpty() {
@@ -258,10 +305,10 @@ final class RestAfterBothHandsTests: XCTestCase {
         session.send(.start); session.wait(5)
         session.pull(); session.letGo(); session.wait(5)
         session.pull(); session.letGo()
-        assertFill(session, left: 15 / 75, right: 0, "the break starts")
+        assertFill(session, left: (15 + handover) / 75, right: 0, "the break starts")
         session.wait(55)
         XCTAssertEqual(session.runner.phase, .leadIn(slot: 2))
-        assertFill(session, left: 70 / 75, right: 55 / 75, "into its lead-in without a jump")
+        assertFill(session, left: (70 + handover) / 75, right: 55 / 75, "into its lead-in without a jump")
         session.wait(5)
         assertFill(session, left: 1, right: 60 / 75)
     }
@@ -276,9 +323,9 @@ final class RestAfterBothHandsTests: XCTestCase {
         assertFill(session, left: 1, right: 20 / 35)
         session.send(.skipRep)
         XCTAssertEqual(session.runner.phase, .resting(slot: 2))
-        assertFill(session, left: 35 / 85, right: 30 / 50, "a skip may move the level")
+        assertFill(session, left: (35 + handover) / 85, right: 30 / 50, "a skip may move the level")
         session.wait(20)
-        assertFill(session, left: 55 / 85, right: 1)
+        assertFill(session, left: (55 + handover) / 85, right: 1)
     }
 
     func testAPullSkippedAfterItStartedDoesEmptyTheHand() {

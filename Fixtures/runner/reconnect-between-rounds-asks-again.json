@@ -146,7 +146,7 @@
         "breakLeadIn": false,
         "fraction": null,
         "handSwitch": false,
-        "left": 0,
+        "left": 0.08000000000000007,
         "leftGrip": "20|IMRL|halfCrimp",
         "phase": "armed:1",
         "rep": "1\/2",
