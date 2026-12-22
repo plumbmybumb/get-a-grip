@@ -130,6 +130,7 @@ import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.GripPalette
 import run.nuri.getagrip.ui.theme.LocalGripPalette
+import run.nuri.getagrip.ui.theme.armedText
 import run.nuri.getagrip.ui.theme.Motion
 import run.nuri.getagrip.ui.theme.readablePageWidth
 import run.nuri.getagrip.ui.theme.Metrics
@@ -448,7 +449,9 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
 @Composable
 internal fun GripNameRow(snapshot: RunnerSnapshot, palette: GripPalette, timerOnly: Boolean) {
     val grip = snapshot.grip ?: return
-    val resting = isResting(snapshot)
+    // With both hands on screen the row is the pulling card's in every phase. They say what is
+    // next, and a badge that wrapped the grip would move everything under it.
+    val resting = isResting(snapshot) && !snapshot.showsBothHands
     val fontScale = LocalDensity.current.fontScale
     // Reserve two text lines at accessibility sizes, even when this particular grip's
     // short name fits one. A rest badge or grip change must never shift the live metrics.
@@ -470,7 +473,7 @@ internal fun GripNameRow(snapshot: RunnerSnapshot, palette: GripPalette, timerOn
             } else if (resting || snapshot.targetBand != null) grip.shortName else grip.line,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium,
-            color = palette.inkSecondary,
+            color = if (snapshot.showsBothHands && snapshot.gripChangesNext) palette.armedText else palette.inkSecondary,
             maxLines = 2,
             modifier = Modifier.weight(1f, fill = false),
         )
@@ -797,7 +800,9 @@ internal fun Counters(snapshot: RunnerSnapshot, showsPhaseWord: Boolean = true, 
     val fontScale = LocalDensity.current.fontScale
     val annotation = if (!showsPhaseWord) null
         // The word above already names the gap when both hands stand beside it.
-        else if (snapshot.phase is RunnerPhase.Paused || snapshot.showsBothHands) nextHandText(snapshot)
+        else if (snapshot.showsBothHands) snapshot.side?.takeIf { RestFocusPresentation.isBetweenPulls(snapshot.phase) }
+            ?.let { handLabel(it, isNext = true) }
+        else if (snapshot.phase is RunnerPhase.Paused) nextHandText(snapshot)
         else restPhaseText(snapshot)
     // A routine line draws the whole routine, so the spoken line gains how much is left.
     val spoken = spokenState(snapshot) +
@@ -820,10 +825,12 @@ internal fun Counters(snapshot: RunnerSnapshot, showsPhaseWord: Boolean = true, 
         if (annotation != null || !snapshot.showsBothHands) Box(Modifier.weight(1.1f), contentAlignment = Alignment.Center) {
             if (annotation != null) BasicText(
                 annotation,
-                style = MaterialTheme.typography.titleMedium.copy(
+                style = MaterialTheme.typography.titleMedium.let { style -> style.copy(
                     fontWeight = FontWeight.SemiBold, color = palette.inkSecondary,
                     textAlign = TextAlign.Center,
-                ),
+                    // Two whole lines have to fit the band here: whose turn it is stands nowhere else in words.
+                    lineHeight = if (snapshot.showsBothHands) 1.1.em else style.lineHeight,
+                ) },
                 autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 18.sp),
                 maxLines = 2,
                 modifier = Modifier.fillMaxWidth().testTag("runner-rest-label"),
@@ -943,7 +950,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.TimerDial(
         Modifier
             // The dial is the hero, so it takes the slack (the trace card's job in the measured layout).
             .then(when {
-                short -> Modifier.height((150 * fontScale).dp)
+                short -> Modifier.height((165 * fontScale).dp)
                 fontScale >= 1.5f -> Modifier.height(320.dp)
                 else -> Modifier.weight(1f)
             })

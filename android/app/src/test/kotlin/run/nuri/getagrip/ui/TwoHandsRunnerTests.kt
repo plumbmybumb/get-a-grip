@@ -97,12 +97,20 @@ class TwoHandsRunnerTests {
     @Test @Config(qualifiers = "w820dp-h393dp-land-xhdpi") fun everyMomentSideways() = everyMoment("sideways")
     @Test fun everyMomentLargest() = everyMoment("largest", fontScale = 2f)
     @Test @Config(qualifiers = "fr-w360dp-h740dp-xhdpi") fun everyMomentLargestFrench() = everyMoment("largest-french", fontScale = 2f)
+    /// Between the two: text a step or two up, where the card keeps its place, then a window too
+    /// short for that text, where the pair stays beside the word and the seconds beside the load.
+    @Test @Config(qualifiers = "fr-w360dp-h740dp-xhdpi") fun everyMomentLarger() = everyMoment("larger", fontScale = 1.15f)
+    @Test @Config(qualifiers = "fr-w360dp-h740dp-xhdpi") fun everyMomentLarge() = everyMoment("large", fontScale = 1.3f)
+    @Test @Config(qualifiers = "fr-w360dp-h640dp-xhdpi") fun everyMomentLargeSmall() =
+        everyMoment("large-small", fontScale = 1.3f, stacked = false)
     @Test fun everyMomentPinch() = everyMoment("pinch",
         secondGrip = GripSpec(30, FingerSet.four.union(FingerSet.thumb), GripPosition.pinch))
 
     @Test fun noGauge() = noGauge("no-gauge")
     @Test @Config(qualifiers = "fr-w360dp-h640dp-xhdpi") fun noGaugeFrenchSmall() = noGauge("no-gauge-french-small")
     @Test @Config(qualifiers = "w820dp-h393dp-land-xhdpi") fun noGaugeSideways() = noGauge("no-gauge-sideways")
+    @Test @Config(qualifiers = "fr-w360dp-h640dp-xhdpi") fun noGaugeLargerSmall() = noGauge("no-gauge-larger-small", fontScale = 1.15f)
+    @Test @Config(qualifiers = "fr-w360dp-h640dp-xhdpi") fun noGaugeLargeSmall() = noGauge("no-gauge-large-small", fontScale = 1.3f)
     @Test fun noGaugeLargest() = noGauge("no-gauge-largest", fontScale = 2f)
 
     /// The two small hands and the grip stand above the ring in every phase, the word is inside
@@ -141,8 +149,8 @@ class TwoHandsRunnerTests {
 
     /// One pass through every state of the screen. Each says its word on the layout it belongs to,
     /// in a panel that never changes size, and the image is kept for looking at.
-    private fun everyMoment(name: String, dark: Boolean = false, fontScale: Float = 1f, secondGrip: GripSpec? = null) {
-        val stacked = !name.startsWith("sideways")
+    private fun everyMoment(name: String, dark: Boolean = false, fontScale: Float = 1f, secondGrip: GripSpec? = null,
+        stacked: Boolean = !name.startsWith("sideways")) {
         TwoHandsSession(connected = false, secondGrip = secondGrip ?: TwoHandsSession.FRONT_TWO).use { h ->
             show(h, dark, fontScale)
             val places = mutableMapOf<String, List<Rect>>()

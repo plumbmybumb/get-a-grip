@@ -75,11 +75,15 @@ private val DIAL_FINGER = LARGE_FINGER * 0.64f
 private val LARGE_PAIR_MAX_WIDTH = 328.dp
 
 /// Stacked under the word the large hands need a portrait window's height. A phone on its side
-/// keeps the small pair beside the word in every phase.
+/// keeps the small pair beside the word in every phase, and so does a window too short for its
+/// text: there the countdown would have no room left under the card.
 @Composable
 internal fun usesStackedHands(): Boolean {
     val window = LocalConfiguration.current
-    return window.orientation != Configuration.ORIENTATION_LANDSCAPE || window.screenHeightDp >= 480
+    if (window.orientation == Configuration.ORIENTATION_LANDSCAPE && window.screenHeightDp < 480) return false
+    val fontScale = LocalDensity.current.fontScale
+    // At accessibility sizes the card stands alone and scrolls.
+    return fontScale >= 1.5f || window.screenHeightDp >= 560 * fontScale
 }
 
 /// The word shrinks before it wraps: at large text a phrase may take two lines, one word never
@@ -209,10 +213,7 @@ private fun LabelledHand(session: RunnerSession, snapshot: RunnerSnapshot, side:
         LiveHand(session, snapshot, side, tint, LARGE_FINGER,
             if (largeText) Modifier else Modifier.weight(1f, fill = false))
         BasicText(
-            tr(when {
-                side == Side.left -> if (isNext) "Left next" else "Left"
-                else -> if (isNext) "Right next" else "Right"
-            }),
+            handLabel(side, isNext),
             style = MaterialTheme.typography.titleSmall.copy(textAlign = TextAlign.Center,
                 fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium,
                 color = if (isNext) palette.inkPrimary else palette.inkSecondary),
@@ -223,6 +224,11 @@ private fun LabelledHand(session: RunnerSession, snapshot: RunnerSnapshot, side:
         )
     }
 }
+
+internal fun handLabel(side: Side, isNext: Boolean): String = L10n.tr(when {
+    side == Side.left -> if (isNext) "Left next" else "Left"
+    else -> if (isNext) "Right next" else "Right"
+})
 
 /// One hand and its fill. **The fill is read while DRAWING, never here**: it moves with the
 /// gauge's samples, and a sample must not recompose the card.
