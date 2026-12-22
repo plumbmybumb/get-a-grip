@@ -207,7 +207,7 @@ struct TwoHandsRestSummary: View {
                     hands.hand(.right, size: .small, scale: scale)
                 }
                 Text(snapshot.nextHandSentence)
-                    .font(.system(size: 17 * scale, weight: .semibold))
+                    .font(.system(size: (nameSize + 2) * scale, weight: .semibold))
                     .foregroundStyle(Ink.primary)
                     .modifier(NextHand(snapshot: snapshot))
             }
