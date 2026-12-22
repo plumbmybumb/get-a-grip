@@ -33,6 +33,7 @@ struct TodayView: View {
     /// save for this session's and ask for a rating after a discarded one.
     @State private var sessionSavesSeen = 0
     @Environment(DayClock.self) private var clock
+    @Environment(WhatsNew.self) private var whatsNew: WhatsNew?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -88,6 +89,7 @@ struct TodayView: View {
             && overview == nil && pendingOverviewEditID == nil
             && !loggingSession && shareRequest == nil && !scanningRoutine && !creatingWithAI
             && !showingGauge && importPreview == nil && importError == nil
+            && whatsNew?.isUp != true
     }
 
     /// The single door from the store's inbox to the screen, called on arrival and from
@@ -289,6 +291,7 @@ struct TodayView: View {
         } message: {
             Text(importError ?? "")
         }
+        .modifier(WhatsNewPrompt(isFree: canPresentImport, onClose: drainImportInbox))
         .onChange(of: templates.pendingImport) { _, incoming in
             if incoming != nil { drainImportInbox() }
         }
