@@ -241,8 +241,8 @@ Status: **prepared on branch `release/next`, not yet uploaded.** What's New:
 
 Owed before upload: Android signing (Nuri's script),
 hardware checks — critical force timing on a real Progressor, Android haptics on a phone,
-the new Android session screen on a small phone. Baseline profile should be regenerated on
-a device (`:app:generateBaselineProfile`); the stale one only lists deleted classes.
+the new Android session screen on a small phone. (The baseline profile, stale at the time, was
+recorded again for 1.6.0.)
 
 **iOS 1.1.2 (12)** and **Android 1.1.0 (13)** were submitted on **23 September 2026** and are
 **both live** since 24 September (App Store; Google Play production, the first public
