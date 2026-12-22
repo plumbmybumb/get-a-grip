@@ -7,6 +7,16 @@ import XCTest
 /// What a grip's chart, its Best and its spoken summary read once a hand has its own line:
 /// one point per hand per training day, the day's highest.
 final class MaxChartDaysTests: XCTestCase {
+    struct Seeded: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var mixed = (state ^ (state >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+            return mixed ^ (mixed >> 31)
+        }
+    }
+
     private let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Paris")!
@@ -123,5 +133,56 @@ final class MaxChartDaysTests: XCTestCase {
         let weak = try XCTUnwrap(days([reading(.left, 1, at(11, 1, 10)), reading(.left, 1.2, at(11, 9, 10))])).domainKg
         XCTAssertEqual(weak.lowerBound, 0)
         XCTAssertEqual(weak.upperBound, 6, accuracy: 0.001)
+    }
+
+    /// Two years of attempts, most of them in the small hours and some on the nights the clocks
+    /// change, against the same rule worked out from what a clock on the wall would say.
+    func testTwoYearsOfMaxesInAnyZoneMatchTheWallClock() throws {
+        var random = Seeded(state: 20_261_222)
+        for name in ["Europe/Paris", "America/New_York", "Australia/Lord_Howe", "Pacific/Apia"] {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try XCTUnwrap(TimeZone(identifier: name))
+            let wall = DateFormatter()
+            wall.locale = Locale(identifier: "en_US_POSIX")
+            wall.timeZone = calendar.timeZone
+            wall.dateFormat = "yyyy-MM-dd HH"
+            var expected: [Side: [String: Double]] = [:]
+            var readings: [MaxChartDays.Reading] = []
+            var start = try XCTUnwrap(wall.date(from: "2025-01-01 12"))
+            for _ in 0..<700 {
+                start += 86_400
+                for _ in 0..<Int.random(in: 0...3, using: &random) {
+                    let at = start + 3_600 * Double.random(in: 10...18, using: &random)
+                    let side = [Side.left, .right, .both].randomElement(using: &random)!
+                    // Whole kilograms, so a day often holds the same one twice.
+                    let kg = Double(Int.random(in: 20...30, using: &random))
+                    readings.append(.init(side: side, kg: kg, at: at))
+                    let shown = wall.string(from: at).split(separator: " ")
+                    // Before four it is still the evening before: noon of that date, a day back.
+                    let noon = try XCTUnwrap(wall.date(from: "\(shown[0]) 12"))
+                    let day = Int(shown[1])! < 4 ? String(wall.string(from: noon - 86_400).prefix(10)) : String(shown[0])
+                    expected[side, default: [:]][day] = max(expected[side]?[day] ?? 0, kg)
+                }
+            }
+            let lines = try XCTUnwrap(MaxChartDays(maxes: readings.shuffled(using: &random), calendar: calendar))
+            for side in [Side.left, .right, .both] {
+                let points = try XCTUnwrap(lines.maxes[side])
+                XCTAssertEqual(points.map { String(wall.string(from: $0.day.date(calendar: calendar) + 43_200).prefix(10)) },
+                               expected[side]!.keys.sorted(), "\(name) \(side)")
+                XCTAssertEqual(points.map(\.kg), expected[side]!.sorted { $0.key < $1.key }.map(\.value))
+                XCTAssertEqual(lines.best(side), readings.filter { $0.side == side }.map(\.kg).max())
+            }
+        }
+    }
+
+    /// The axis and every number on it are one conversion, whichever unit is read.
+    func testInPoundsTheSameDaysAreTheSameBest() throws {
+        let lines = try XCTUnwrap(days([reading(.left, 30, at(11, 1, 10)), reading(.left, 30, at(11, 1, 11)),
+                                        reading(.left, 30.04, at(11, 9, 10))]))
+        XCTAssertEqual(lines.maxes[.left]?.map { WeightUnit.lb.number($0.kg, locale: Locale(identifier: "en_US")) },
+                       ["66.1", "66.2"])
+        XCTAssertEqual(WeightUnit.lb.number(try XCTUnwrap(lines.best(.left)), locale: Locale(identifier: "en_US")), "66.2")
+        let axis = WeightUnit.lb.rangeFromKg(lines.domainKg)
+        for point in lines.maxes[.left]! { XCTAssertTrue(axis.contains(WeightUnit.lb.fromKg(point.kg))) }
     }
 }

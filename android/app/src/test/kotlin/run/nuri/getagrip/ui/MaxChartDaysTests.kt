@@ -2,9 +2,15 @@
 // Original contributions Copyright 2026 Nuri Bruner.
 package run.nuri.getagrip.ui
 
+import java.text.SimpleDateFormat
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -113,5 +119,39 @@ class MaxChartDaysTests {
         val weak = domain(listOf(reading(Side.left, 1.0, "11-01T10:00"), reading(Side.left, 1.2, "11-09T10:00")))
         assertEquals(0.0, weak.start)
         assertEquals(6.0, weak.endInclusive, 0.001)
+    }
+
+    /// Two years of attempts, most of them in the small hours and some on the nights the clocks
+    /// change, against the same rule worked out from what a clock on the wall would say.
+    @Test fun twoYearsOfMaxesInAnyZoneMatchTheWallClock() {
+        val random = Random(20_261_222)
+        for (name in listOf("Europe/Paris", "America/New_York", "Australia/Lord_Howe", "Pacific/Apia")) {
+            val zone = ZoneId.of(name)
+            val wall = SimpleDateFormat("yyyy-MM-dd HH", Locale.US).apply { timeZone = TimeZone.getTimeZone(name) }
+            val expected = Side.entries.associateWith { sortedMapOf<String, Double>() }
+            val readings = mutableListOf<Reading>()
+            var start = wall.parse("2025-01-01 12")!!.time
+            repeat(700) {
+                start += 86_400_000
+                repeat(random.nextInt(4)) {
+                    val at = start + (3_600_000 * random.nextDouble(10.0, 18.0)).toLong()
+                    val side = Side.entries.random(random)
+                    // Whole kilograms, so a day often holds the same one twice.
+                    val kg = random.nextInt(20, 31).toDouble()
+                    readings += Reading(side, kg, Instant.ofEpochMilli(at))
+                    val (date, hour) = wall.format(Date(at)).split(" ")
+                    // Before four it is still the evening before: noon of that date, a day back.
+                    val day = if (hour.toInt() < 4) wall.format(Date(wall.parse("$date 12")!!.time - 86_400_000)).take(10) else date
+                    expected.getValue(side).merge(day, kg) { one, two -> maxOf(one, two) }
+                }
+            }
+            val lines = assertNotNull(MaxChartDays.of(readings.shuffled(random), zone = zone))
+            for (side in Side.entries) {
+                val points = lines.maxes.getValue(side)
+                assertEquals(expected.getValue(side).keys.toList(), points.map { "${it.day.localDate()}" }, "$name $side")
+                assertEquals(expected.getValue(side).values.toList(), points.map { it.kg })
+                assertEquals(readings.filter { it.side == side }.maxOf { it.kg }, lines.best(side))
+            }
+        }
     }
 }

@@ -13,6 +13,7 @@ import run.nuri.getagrip.engine.FingerSet
 import run.nuri.getagrip.engine.GripPosition
 import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.L10n
+import run.nuri.getagrip.ui.runner.routineLeftSpoken
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -53,6 +54,14 @@ class L10nWiringTests {
     fun theLookupReturnsFrenchForAKnownKey() {
         install(french())
         assertEquals("Tire maintenant", L10n.tr("Pull now"))
+    }
+
+    /// TalkBack reads the counters as one line, so none of it may stay in English.
+    @Test
+    fun whatIsLeftOfTheRoutineIsSpokenInFrench() {
+        install(french())
+        assertEquals(", encore 1 tirage", routineLeftSpoken(36, 35))
+        assertEquals(", encore 12 tirages", routineLeftSpoken(36, 24))
     }
 
     /// **The lookup returns the TEMPLATE, not a formatted string.** `getString(id)` with no

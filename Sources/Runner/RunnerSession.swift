@@ -307,7 +307,7 @@ final class RunnerSession {
 
         IdleTimerLock.acquire()
         startedAt = .now
-        runner.beginRecording(at: ProcessInfo.processInfo.systemUptime)
+        runner.beginRecording(at: uptime)
         // DEFERRED past the cover's presentation, not just off its first frame: building
         // the tones and the audio graph is main-thread work, and one runloop hop landed it
         // in the middle of the slide-in (responsiveness audit, 2026-10-01). The earliest
@@ -334,7 +334,7 @@ final class RunnerSession {
                 do { try await Task.sleep(for: .milliseconds(100)) }
                 catch { return }
                 guard !Task.isCancelled, let self, !self.hasEnded else { return }
-                self.now = ProcessInfo.processInfo.systemUptime + self.clockOffset
+                self.now = self.uptime
                 self.send(.tick)
             }
         }
@@ -385,11 +385,12 @@ final class RunnerSession {
     }
     @ObservationIgnored private var debugClockOffset: TimeInterval = 0
     #endif
-    private var clockOffset: TimeInterval {
+    /// Monotonic seconds, moved along with `debugAdvanceClock`.
+    private var uptime: TimeInterval {
         #if DEBUG
-        debugClockOffset
+        ProcessInfo.processInfo.systemUptime + debugClockOffset
         #else
-        0
+        ProcessInfo.processInfo.systemUptime
         #endif
     }
 
@@ -646,7 +647,7 @@ final class RunnerSession {
     @ObservationIgnored private var announcedGrips: Set<String> = []
 
     func send(_ event: RunnerEvent) {
-        let emitted = runner.handle(event, at: now, recordedAt: ProcessInfo.processInfo.systemUptime)
+        let emitted = runner.handle(event, at: now, recordedAt: uptime)
         if runner.isFinished, finishedAt == nil {
             finishedAt = startedAt.addingTimeInterval(runner.finishedElapsedSeconds ?? 0)
             // On disk FIRST, so there is no instant in which the result exists only in
@@ -777,8 +778,7 @@ final class RunnerSession {
         // hold. Both send a nil deadline and the frozen seconds, drawn dimmed — see
         // `pendingSeconds`. The push that restarts the clock brings a fresh deadline.
         let showsPending = phase == .armed || snapshot.holdClockIsStopped
-        let remainingInterval = runner.countdownRemainingInterval(
-            at: ProcessInfo.processInfo.systemUptime) ?? Double(snapshot.secondsShown)
+        let remainingInterval = runner.countdownRemainingInterval(at: uptime) ?? holdRemaining
         return SessionActivity.ContentState(
             grip: grip,
             side: snapshot.side ?? .both,
@@ -819,16 +819,18 @@ final class RunnerSession {
         if let remaining = runner.secondsRemaining(at: now) { return remaining }
         guard let slot = runner.currentSlot else { return 0 }
         switch runner.phase {
-        case .working:
-            return max(0, Int(saturating: ceil(Double(slot.holdSeconds) - runner.heldSeconds)))
-        case .paused(let inner):
-            if case .working = inner {
-                return max(0, Int(saturating: ceil(Double(slot.holdSeconds) - runner.heldSeconds)))
-            }
-            return slot.holdSeconds
+        case .working, .paused(.working):
+            return Int(saturating: ceil(holdRemaining))
         default:
             return slot.holdSeconds
         }
+    }
+
+    /// The hold's own seconds, unrounded: a card told the numeral after a re-grip would run
+    /// up to a second behind the screen.
+    private var holdRemaining: Double {
+        guard let slot = runner.currentSlot else { return 0 }
+        return max(0, Double(slot.holdSeconds) - runner.heldSeconds)
     }
 
     // MARK: - Readouts

@@ -633,6 +633,7 @@ class RunnerSession(
             setNumber = snapshot.setNumber ?: 1,
             repPosition = snapshot.rep?.number ?: 1,
             repTotal = snapshot.rep?.count,
+            clockStopped = snapshot.holdClockIsStopped,
         )
         // **Compared WITHOUT `endsAt`.** `endsAt` is `now + secondsRemaining` and drifts on
         // each of the ten publishes a second, so comparing it would spend a session's
@@ -645,6 +646,10 @@ class RunnerSession(
 
     /// Everything that should force a push. Excludes the clock and the live load: both move
     /// continuously.
+    ///
+    /// **`clockStopped` is in it**: a hold clock standing still (RE-GRIP, EASE OFF, a lost
+    /// link) IS a change of state, or the card's deadline counts to zero while the app is
+    /// still waiting for the hold.
     private data class ActivitySignature(
         val grip: GripSpec,
         val side: Side,
@@ -652,15 +657,16 @@ class RunnerSession(
         val setNumber: Int,
         val repPosition: Int,
         val repTotal: Int?,
+        val clockStopped: Boolean,
     )
 
     private fun activityState(grip: GripSpec): SessionActivityState {
         val phase = activityPhase
-        // ARMED runs no clock (it waits on you, no timeout), so the deadline goes out null
-        // and the hold LENGTH instead.
-        val isArmed = phase == SessionActivityPhase.armed
-        val remainingInterval = runner.countdownRemainingInterval(clock.uptimeSeconds())
-            ?: snapshot.secondsShown.toDouble()
+        // ARMED runs no clock (it waits on you, no timeout), and neither does a STOPPED hold.
+        // Both send a null deadline and the seconds standing still instead. The push that
+        // restarts the clock brings a fresh deadline.
+        val showsPending = phase == SessionActivityPhase.armed || snapshot.holdClockIsStopped
+        val remainingInterval = runner.countdownRemainingInterval(clock.uptimeSeconds()) ?: holdRemaining
         return SessionActivityState(
             grip = grip,
             side = snapshot.side ?: Side.both,
@@ -672,12 +678,12 @@ class RunnerSession(
             targetHiKg = snapshot.targetBand?.endInclusive,
             // An ABSOLUTE deadline from the screen's countdown, so the notification ticks
             // without us.
-            endsAtEpochMillis = if (phase.runsCountdown && remainingInterval > 0) {
+            endsAtEpochMillis = if (phase.runsCountdown && !showsPending && remainingInterval > 0) {
                 System.currentTimeMillis() + (remainingInterval * 1_000).toLong()
             } else {
                 null
             },
-            pendingSeconds = if (isArmed) snapshot.secondsShown else null,
+            pendingSeconds = if (showsPending) snapshot.secondsShown else null,
         )
     }
 
@@ -708,16 +714,17 @@ class RunnerSession(
             val slot = runner.currentSlot ?: return 0
             val phase = runner.phase
             return when {
-                phase is RunnerPhase.Working -> holdRemaining(slot.holdSeconds)
-                phase is RunnerPhase.Paused && phase.before is RunnerPhase.Working ->
-                    holdRemaining(slot.holdSeconds)
-                phase is RunnerPhase.Paused -> slot.holdSeconds
+                phase is RunnerPhase.Working ||
+                    phase is RunnerPhase.Paused && phase.before is RunnerPhase.Working ->
+                    ceil(holdRemaining).toInt()
                 else -> slot.holdSeconds
             }
         }
 
-    private fun holdRemaining(holdSeconds: Int): Int =
-        maxOf(0, ceil(holdSeconds.toDouble() - runner.heldSeconds).toInt())
+    /// The hold's own seconds, unrounded: a card told the numeral after a re-grip would run up
+    /// to a second behind the screen.
+    private val holdRemaining: Double
+        get() = maxOf(0.0, (runner.currentSlot?.holdSeconds ?: 0) - runner.heldSeconds)
 
     // MARK: - Readouts
 
@@ -853,6 +860,10 @@ data class RunnerSnapshot(
     /// shrink with the countdown or inherit the next grip's rest.
     val scheduledRestSeconds: Int? = null,
 ) {
+    /// The hold is running and its clock is not: RE-GRIP, EASE OFF, or a link gone mid-pull.
+    val holdClockIsStopped: Boolean
+        get() = phase is RunnerPhase.Working && (isDropped || isOverTarget || linkIsDown)
+
     /// The routine rests after both hands, so the screen draws both.
     val showsBothHands: Boolean get() = leftGrip != null && rightGrip != null
 

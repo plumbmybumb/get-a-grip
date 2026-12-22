@@ -72,9 +72,9 @@ data class SessionActivityState(
     val targetLoKg: Double? = null,
     val targetHiKg: Double? = null,
     /// Wall-clock deadline the card counts down to. Null while armed (it waits on you, no
-    /// timeout).
+    /// timeout) and while a hold's clock is stopped.
     val endsAtEpochMillis: Long? = null,
-    /// The hold LENGTH, only while armed and drawn dimmed, so a still number is not read as
-    /// a stopped countdown.
+    /// The seconds that stand still while no clock runs: the hold LENGTH while armed, what is
+    /// left of it on RE-GRIP, EASE OFF or a lost link.
     val pendingSeconds: Int? = null,
 )

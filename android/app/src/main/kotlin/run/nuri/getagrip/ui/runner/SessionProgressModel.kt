@@ -3,6 +3,7 @@
 
 package run.nuri.getagrip.ui.runner
 
+import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.RepOutcome
 import run.nuri.getagrip.engine.RepSlot
 import run.nuri.getagrip.engine.RepSummary
@@ -106,8 +107,8 @@ fun timeBarFraction(mode: TimeBarMode, repProgress: Float, remaining: Double?): 
 }.coerceIn(0f, 1f)
 
 /// The counters' spoken line gains what the pills show and the words do not: how much is
-/// left. Verbatim, as iOS's `routineLeftSpoken`.
+/// left.
 fun routineLeftSpoken(planned: Int, completed: Int): String {
     val left = planned - completed
-    return if (left == 1) ", 1 pull left" else ", ${maxOf(0, left)} pulls left"
+    return if (left == 1) L10n.tr(", 1 pull left") else L10n.tr(", %d pulls left", maxOf(0, left))
 }
