@@ -100,6 +100,7 @@ import run.nuri.getagrip.ui.components.MaxChartDays
 import run.nuri.getagrip.ui.components.MaxPoint
 import run.nuri.getagrip.ui.components.MaxSeries
 import run.nuri.getagrip.ui.components.SecondaryButton
+import run.nuri.getagrip.ui.components.TabTitle
 import run.nuri.getagrip.data.CriticalForceRecordEntity
 import run.nuri.getagrip.data.latestHands
 import run.nuri.getagrip.engine.CriticalForceHands
@@ -186,7 +187,7 @@ private fun MaxesOverview(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             LargeTopAppBar(
-                title = { Text(tr("Benchmarks")) },
+                title = { TabTitle(tr("Benchmarks")) },
                 actions = {
                     // The one door to both measurements. Critical force lives here, not on
                     // Today: a test every six to eight weeks is a measurement, not the ritual

@@ -42,7 +42,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import java.time.LocalTime
 import java.util.UUID
@@ -59,6 +62,8 @@ import run.nuri.getagrip.store.LocalDayClock
 import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.store.LocalHistoryFeed
 import run.nuri.getagrip.store.LocalTemplateStore
+import run.nuri.getagrip.ui.LocalExtraName
+import run.nuri.getagrip.ui.LocalProfiles
 import run.nuri.getagrip.ui.components.DeviceChip
 import run.nuri.getagrip.ui.components.UndoSnackbar
 import run.nuri.getagrip.ui.components.UndoSnackbarEffect
@@ -104,6 +109,8 @@ fun TodayScreen(
     /// (in `RootTabView`, with this screen composed beneath) can collide with a scan; everything
     /// else replaces this screen, so its absence IS the guard.
     canPresentImport: Boolean = true,
+    /// Whether nothing is up that belongs to whoever is on screen — see `RootTabView`.
+    canChangePerson: () -> Boolean = { true },
 ) {
     val palette = LocalGripPalette.current
     val templates = LocalTemplateStore.current
@@ -231,6 +238,7 @@ fun TodayScreen(
         ) {
             Header(
                 onOpenGauge = onOpenGauge,
+                canChangePerson = canChangePerson,
                 nextReminderText = selected?.let { nextReminderText(it) },
                 dateLine = dateLine(today),
                 modifier = Modifier.padding(horizontal = Metrics.hPadding),
@@ -406,9 +414,11 @@ private fun Header(
     nextReminderText: String?,
     dateLine: String,
     onOpenGauge: () -> Unit,
+    canChangePerson: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalGripPalette.current
+    val extraName = LocalExtraName.current
     Column(modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         // The LARGE title stays: real platform chrome reads as native (Nuri: "I liked the bigger
         // today header"). Drawn here, not in a `LargeTopAppBar`, whose collapse would scroll the
@@ -421,7 +431,8 @@ private fun Header(
                 color = palette.inkPrimary,
             )
             Spacer(Modifier.weight(1f))
-            // The bar's one action (History's export, Maxes' add): the live gauge.
+            LocalProfiles.current?.let { ProfileMenuButton(it, canChangePerson) }
+            // The bar's own action (History's export, Maxes' add): the live gauge.
             IconButton(onClick = onOpenGauge) {
                 Icon(
                     ImageVector.vectorResource(R.drawable.ic_glyph_gauge),
@@ -430,7 +441,17 @@ private fun Header(
                 )
             }
         }
-        Text(dateLine, style = MaterialTheme.typography.bodyMedium, color = palette.inkSecondary)
+        Text(
+            buildAnnotatedString {
+                if (extraName != null) {
+                    withStyle(SpanStyle(color = palette.inkPrimary, fontWeight = FontWeight.SemiBold)) { append(extraName) }
+                    append(" · ")
+                }
+                append(dateLine)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.inkSecondary,
+        )
         Spacer(Modifier.height(12.dp))
         // The reminder moves under the chip when the two cannot share a line: a time never
         // wraps ("7:00 P / M" at the largest display and font sizes).

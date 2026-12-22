@@ -101,6 +101,7 @@ import run.nuri.getagrip.data.CriticalForceRecordEntity
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.SecondaryButton
 import run.nuri.getagrip.ui.components.SessionRow
+import run.nuri.getagrip.ui.components.TabTitle
 import run.nuri.getagrip.ui.components.sessionRowTextStart
 import run.nuri.getagrip.ui.components.UndoSnackbar
 import run.nuri.getagrip.ui.components.UndoSnackbarEffect
@@ -266,7 +267,7 @@ private fun HistoryRoot(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             LargeTopAppBar(
-                title = { Text(tr("History")) },
+                title = { TabTitle(tr("History")) },
                 scrollBehavior = scrollBehavior,
                 windowInsets = WindowInsets(0, 0, 0, 0),
                 colors = TopAppBarDefaults.topAppBarColors(
