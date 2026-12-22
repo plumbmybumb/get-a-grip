@@ -124,8 +124,19 @@ struct SessionRunner: Sendable {
         min(2.0, max(0.5, thresholdKg * 0.05))
     }
 
-    /// The lowest load that can mean "still on the edge" where the next pull would take it
-    /// at once: below this a gauge is reading its own drift.
+    /// Where a pull that starts at `engageKg` counts as let go: the band below it, but never
+    /// under HALF of it. The half is what keeps the line above zero. A 0.5 kg threshold less
+    /// the 0.5 kg band is 0 kg, which a gauge at rest never reads under, so coming off neither
+    /// stopped the clock nor ended LET GO. Half rather than a fixed floor, because a floor
+    /// would sit above the lightest thresholds; and the two meet exactly at 1 kg, so there is
+    /// no jump and no line from 1 kg up moves.
+    static func releaseLine(under engageKg: Double) -> Double {
+        max(engageKg - releaseBand(for: engageKg), engageKg / 2)
+    }
+
+    /// The lowest load that can mean somebody is on the edge where nothing else says so: a
+    /// band that starts at zero, or a next pull that would take the load at once. Below this
+    /// a gauge is reading its own drift.
     private static let minimumEdgeKg = 0.5
 
     /// The window a rep's clock runs inside.
@@ -155,18 +166,22 @@ struct SessionRunner: Sendable {
             return RepGate(engageLo: engageKg, engageHi: .infinity,
                            releaseLo: releaseKg, releaseHi: .infinity)
         }
+        // "Up to 10 kg" still needs a pull: from zero, the gauge's own drift would run the
+        // clock and letting go would never stop it. Never above the middle of the band.
+        let floor = max(band.lowerBound, min(Self.minimumEdgeKg, band.upperBound / 2))
         // A target line (including rounded percentage endpoints) cannot require
         // exact floating-point equality. Half the 0.5 kg display step is a small
-        // engagement tolerance; ordinary bands keep their authored bounds.
+        // engagement tolerance; ordinary bands keep their authored bounds. Under 1 kg it
+        // shrinks with the line, to stay above the release line.
         let tolerance = band.lowerBound == band.upperBound ? 0.25 : 0
         // `.below` keeps the floor and drops the ceiling (GitHub issue, 2026-10-01): an
         // overshoot counts, so a pull that lands at 82 % of a 70–80 % band starts the
         // clock instead of making you ease off into an undershoot on a laggy scale.
         let ceiling = referee == .outside
         return RepGate(
-            engageLo: max(Double.leastNonzeroMagnitude, band.lowerBound - tolerance),
+            engageLo: floor - min(tolerance, floor / 4),
             engageHi: ceiling ? band.upperBound + tolerance : .infinity,
-            releaseLo: max(0, band.lowerBound - Self.releaseBand(for: band.lowerBound)),
+            releaseLo: Self.releaseLine(under: floor),
             releaseHi: ceiling ? band.upperBound + Self.releaseBand(for: band.upperBound) : .infinity)
     }
 
@@ -302,7 +317,7 @@ struct SessionRunner: Sendable {
         self.slots = slots
         self.setCount = executable.sets.count
         self.engageKg = executable.thresholdKg
-        self.releaseKg = max(0, executable.thresholdKg - Self.releaseBand(for: executable.thresholdKg))
+        self.releaseKg = Self.releaseLine(under: executable.thresholdKg)
         self.timerOnly = timerOnly
         self.maxCreditedSampleGapSeconds = maxCreditedSampleGapSeconds
         self.engagesOnFirstReading = engagesOnFirstReading
@@ -496,10 +511,7 @@ struct SessionRunner: Sendable {
     /// pull — a 1.0–1.5 kg band under a 2 kg threshold would otherwise start itself.
     private func edgeLine(after index: Int) -> Double {
         guard !countsDown(after: index) else { return releaseKg }
-        let nextStarts = max(Self.minimumEdgeKg, gate(for: slots[index + 1]).engageLo)
-        // A threshold of 0.5 kg or less leaves a release line of zero, which no reading can
-        // be sure to fall below.
-        return releaseKg > 0 ? min(releaseKg, nextStarts) : nextStarts
+        return min(releaseKg, max(Self.minimumEdgeKg, gate(for: slots[index + 1]).engageLo))
     }
 
     private func countsDown(after index: Int) -> Bool {

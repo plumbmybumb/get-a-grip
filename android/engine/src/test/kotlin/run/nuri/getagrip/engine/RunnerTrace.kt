@@ -370,6 +370,8 @@ object RunnerScenarios {
         restAfterBothHands(),
         restAfterBothHandsRightFirstWithSkips(),
         customExercise(),
+        halfKiloThresholdLetsGo(),
+        lightBandsStopWithoutAPull(),
     )
 
     /// A rep held cleanly to its target, banked and closed.
@@ -921,6 +923,45 @@ object RunnerScenarios {
         hold(0.9, 0.2)
         show()
         hold(1.2, 2.4)
+    }
+
+    /// At 0.5 kg the release line is half of it: 0.3 kg still counts, 0.2 kg does not, and
+    /// LET GO ends on a gauge that reads exactly zero.
+    private fun halfKiloThresholdLetsGo() = RunnerTrace(
+        "half-kilo-threshold-lets-go",
+        plan(reps = 2, hold = 2, rest = 2, threshold = 0.5),
+    ).apply {
+        start()
+        hold(0.6, 0.6)
+        hold(0.3, 0.4)
+        hold(released, 0.4)
+        hold(0.6, 1.4)
+        show()
+        hold(0.0, 0.2)
+        show()
+        wait(2.2)
+        hold(0.6, 2.4)
+    }
+
+    /// A band from 0 kg, a 0.5 kg line and a 0.5–0.8 kg band: drift never starts one, and
+    /// coming off stops all three.
+    private fun lightBandsStopWithoutAPull() = RunnerTrace(
+        "light-bands-stop-without-a-pull",
+        plan(sets = 3, hold = 2, setBreak = 2).let { p ->
+            p.copy(sets = p.sets.zip(listOf(0.0 to 10.0, 0.5 to 0.5, 0.5 to 0.8)) { set, (lo, hi) ->
+                set.copy(targetLoKg = lo, targetHiKg = hi)
+            })
+        },
+    ).apply {
+        start()
+        for (kg in listOf(5.0, 0.5, 0.6)) {
+            hold(released, 0.6)
+            hold(kg, 1.0)
+            hold(released, 0.4)
+            hold(kg, 1.4)
+            letGo()
+            wait(2.2)
+        }
     }
 
     /// 12 s with a 4 s lead-in is one countdown of 12, paused in either half; then a lead-in

@@ -181,8 +181,17 @@ class SessionRunner(
         /// chatter the rep on and off: 5% of the threshold, clamped to what a hand can feel.
         fun releaseBand(thresholdKg: Double): Double = min(2.0, max(0.5, thresholdKg * 0.05))
 
-        /// The lowest load that can mean "still on the edge" where the next pull would take
-        /// it at once: below this a gauge is reading its own drift.
+        /// Where a pull that starts at `engageKg` counts as let go: the band below it, but never
+        /// under HALF of it. The half is what keeps the line above zero. A 0.5 kg threshold less
+        /// the 0.5 kg band is 0 kg, which a gauge at rest never reads under, so coming off neither
+        /// stopped the clock nor ended LET GO. Half rather than a fixed floor, because a floor
+        /// would sit above the lightest thresholds; and the two meet exactly at 1 kg, so there is
+        /// no jump and no line from 1 kg up moves.
+        fun releaseLine(engageKg: Double): Double = max(engageKg - releaseBand(engageKg), engageKg / 2)
+
+        /// The lowest load that can mean somebody is on the edge where nothing else says so: a
+        /// band that starts at zero, or a next pull that would take the load at once. Below this
+        /// a gauge is reading its own drift.
         private const val minimumEdgeKg = 0.5
     }
 
@@ -216,17 +225,21 @@ class SessionRunner(
                 releaseLo = releaseKg, releaseHi = Double.POSITIVE_INFINITY,
             )
         }
+        // "Up to 10 kg" still needs a pull: from zero, the gauge's own drift would run the
+        // clock and letting go would never stop it. Never above the middle of the band.
+        val floor = max(band.start, min(minimumEdgeKg, band.endInclusive / 2))
         // A target line cannot require exact floating-point equality. Ordinary
-        // bands retain their authored bounds; lines tolerate half a 0.5 kg step.
+        // bands retain their authored bounds; lines tolerate half a 0.5 kg step. Under
+        // 1 kg it shrinks with the line, to stay above the release line.
         val tolerance = if (band.start == band.endInclusive) 0.25 else 0.0
         // `below` keeps the floor and drops the ceiling (GitHub issue, 2026-10-01): an
         // overshoot counts, so a pull that lands at 82 % of a 70–80 % band starts the
         // clock instead of making you ease off into an undershoot on a laggy scale.
         val ceiling = referee == TargetBandGate.outside
         return RepGate(
-            engageLo = max(Double.MIN_VALUE, band.start - tolerance),
+            engageLo = floor - min(tolerance, floor / 4),
             engageHi = if (ceiling) band.endInclusive + tolerance else Double.POSITIVE_INFINITY,
-            releaseLo = max(0.0, band.start - releaseBand(band.start)),
+            releaseLo = releaseLine(floor),
             releaseHi = if (ceiling) band.endInclusive + releaseBand(band.endInclusive) else Double.POSITIVE_INFINITY,
         )
     }
@@ -249,8 +262,7 @@ class SessionRunner(
     val slots: List<RepSlot> = PlanMath.sequence(this.plan, maxes, criticalForces)
 
     private val engageKg: Double = this.plan.thresholdKg
-    private val releaseKg: Double =
-        max(0.0, this.plan.thresholdKg - releaseBand(this.plan.thresholdKg))
+    private val releaseKg: Double = releaseLine(this.plan.thresholdKg)
 
     /// `maxCreditedSampleGapSeconds` in the accumulator's own units, resolved once.
     ///
@@ -539,10 +551,7 @@ class SessionRunner(
     /// pull — a 1.0–1.5 kg band under a 2 kg threshold would otherwise start itself.
     private fun edgeLine(afterIndex: Int): Double {
         if (countsDown(afterIndex)) return releaseKg
-        val nextStarts = max(minimumEdgeKg, gate(slots[afterIndex + 1]).engageLo)
-        // A threshold of 0.5 kg or less leaves a release line of zero, which no reading can
-        // be sure to fall below.
-        return if (releaseKg > 0) min(releaseKg, nextStarts) else nextStarts
+        return min(releaseKg, max(minimumEdgeKg, gate(slots[afterIndex + 1]).engageLo))
     }
 
     private fun countsDown(afterIndex: Int): Boolean =

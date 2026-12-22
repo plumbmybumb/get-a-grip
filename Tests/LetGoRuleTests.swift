@@ -83,13 +83,77 @@ final class LetGoRuleTests: XCTestCase {
         XCTAssertEqual(session.runner.phase, .armed(slot: 1))
     }
 
-    /// A 0.5 kg threshold leaves a release line of zero, which a gauge at rest never falls
+    /// A 0.5 kg threshold left a release line of zero, which a gauge at rest never falls
     /// below: waiting for it would hold LET GO forever.
     func testAThresholdOfHalfAKiloCanStillLetGo() {
         var session = afterFirstPull(plan(threshold: 0.5))
         XCTAssertEqual(session.runner.phase, .releasing(slot: 0))
         session.sample(0)
         XCTAssertEqual(session.runner.phase, .armed(slot: 1))
+    }
+
+    // MARK: - The release line
+
+    /// Above zero and below the load that starts a pull, for every threshold a routine can
+    /// hold; and from 1 kg up exactly the line it always was.
+    func testTheReleaseLineSitsBetweenZeroAndTheThreshold() {
+        var last = 0.0
+        for tenths in 1...300 {
+            let threshold = Double(tenths) / 10
+            let line = SessionRunner.releaseLine(under: threshold)
+            XCTAssertGreaterThanOrEqual(line, threshold / 2, "\(threshold)")
+            XCTAssertLessThan(line, threshold)
+            XCTAssertGreaterThan(line, last, "\(threshold): no jump down")
+            XCTAssertLessThan(line - last, 0.101, "\(threshold): no jump up")
+            if threshold >= 1 { XCTAssertEqual(line, threshold - min(2, max(0.5, threshold * 0.05)), "\(threshold)") }
+            last = line
+        }
+    }
+
+    func testComingOffALightThresholdStopsTheClockAndEndsLetGo() {
+        for threshold in [0.5, 0.3, 0.1] {
+            var session = SessionDriver(plan(rest: 20, threshold: threshold))
+            session.send(.start)
+            session.hold(threshold, for: 1)
+            XCTAssertEqual(session.runner.phase, .working(slot: 0), "\(threshold)")
+            session.hold(threshold * 0.6, for: 0.5)
+            XCTAssertFalse(session.runner.isDropped, "\(threshold): lighter, still on the edge")
+            let held = session.runner.heldSeconds
+            session.hold(0, for: 1)
+            XCTAssertTrue(session.runner.isDropped, "\(threshold)")
+            XCTAssertEqual(session.runner.heldSeconds, held, accuracy: 0.05)
+            session.pull(5)
+            XCTAssertEqual(session.runner.phase, .releasing(slot: 0))
+            session.sample(0)
+            XCTAssertEqual(session.runner.phase, .resting(slot: 0), "\(threshold)")
+        }
+    }
+
+    /// "Up to 10 kg" used to start on the gauge's own drift and never stop.
+    func testABandFromZeroStillNeedsAPullAndStopsWithoutOne() {
+        for gate in [TargetBandGate.outside, .below] {
+            var plan = plan(rest: 20, band: 0...10)
+            plan.targetBandGate = gate
+            var session = SessionDriver(plan)
+            session.send(.start)
+            session.hold(0.2, for: 1)
+            XCTAssertEqual(session.runner.phase, .armed(slot: 0))
+            session.hold(5, for: 1)
+            XCTAssertEqual(session.runner.phase, .working(slot: 0))
+            session.sample(0.2)
+            XCTAssertTrue(session.runner.isDropped)
+        }
+    }
+
+    func testALightTargetLineStartsAndStops() {
+        for line in [0.5, 0.75, 1] {
+            var session = SessionDriver(plan(rest: 20, band: line...line))
+            session.send(.start)
+            session.hold(line, for: 1)
+            XCTAssertEqual(session.runner.phase, .working(slot: 0), "\(line)")
+            session.sample(0.2)
+            XCTAssertTrue(session.runner.isDropped, "\(line)")
+        }
     }
 
     func testOnlyALightHoldBeforeARestKeepsTheOldLine() {

@@ -105,7 +105,7 @@ class LetGoRuleTests {
         assertEquals(RunnerPhase.Armed(1), session.runner.phase)
     }
 
-    /// A 0.5 kg threshold leaves a release line of zero, which a gauge at rest never falls
+    /// A 0.5 kg threshold left a release line of zero, which a gauge at rest never falls
     /// below: waiting for it would hold LET GO forever.
     @Test
     fun aThresholdOfHalfAKiloCanStillLetGo() {
@@ -113,6 +113,71 @@ class LetGoRuleTests {
         assertEquals(RunnerPhase.Releasing(0), session.runner.phase)
         session.sample(0.0)
         assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+    }
+
+    // MARK: - The release line
+
+    /// Above zero and below the load that starts a pull, for every threshold a routine can
+    /// hold; and from 1 kg up exactly the line it always was.
+    @Test
+    fun theReleaseLineSitsBetweenZeroAndTheThreshold() {
+        var last = 0.0
+        for (tenths in 1..300) {
+            val threshold = tenths / 10.0
+            val line = SessionRunner.releaseLine(threshold)
+            assertTrue(line >= threshold / 2 && line < threshold, "$threshold: $line")
+            assertTrue(line > last, "$threshold: no jump down")
+            assertTrue(line - last < 0.101, "$threshold: no jump up")
+            if (threshold >= 1) assertEquals(threshold - minOf(2.0, maxOf(0.5, threshold * 0.05)), line, "$threshold")
+            last = line
+        }
+    }
+
+    @Test
+    fun comingOffALightThresholdStopsTheClockAndEndsLetGo() {
+        for (threshold in listOf(0.5, 0.3, 0.1)) {
+            val session = SessionDriver(plan(rest = 20, threshold = threshold))
+            session.send(RunnerEvent.Start)
+            session.hold(threshold, 1.0)
+            assertEquals(RunnerPhase.Working(0), session.runner.phase, "$threshold")
+            session.hold(threshold * 0.6, 0.5)
+            assertFalse(session.runner.isDropped, "$threshold: lighter, still on the edge")
+            val held = session.runner.heldSeconds
+            session.hold(0.0, 1.0)
+            assertTrue(session.runner.isDropped, "$threshold")
+            assertEquals(held, session.runner.heldSeconds, 0.05)
+            session.pull(5.0)
+            assertEquals(RunnerPhase.Releasing(0), session.runner.phase)
+            session.sample(0.0)
+            assertEquals(RunnerPhase.Resting(0), session.runner.phase, "$threshold")
+        }
+    }
+
+    /// "Up to 10 kg" used to start on the gauge's own drift and never stop.
+    @Test
+    fun aBandFromZeroStillNeedsAPullAndStopsWithoutOne() {
+        for (gate in listOf(TargetBandGate.outside, TargetBandGate.below)) {
+            val session = SessionDriver(plan(rest = 20, band = 0.0..10.0).withTargetBandGate(gate))
+            session.send(RunnerEvent.Start)
+            session.hold(0.2, 1.0)
+            assertEquals(RunnerPhase.Armed(0), session.runner.phase)
+            session.hold(5.0, 1.0)
+            assertEquals(RunnerPhase.Working(0), session.runner.phase)
+            session.sample(0.2)
+            assertTrue(session.runner.isDropped)
+        }
+    }
+
+    @Test
+    fun aLightTargetLineStartsAndStops() {
+        for (line in listOf(0.5, 0.75, 1.0)) {
+            val session = SessionDriver(plan(rest = 20, band = line..line))
+            session.send(RunnerEvent.Start)
+            session.hold(line, 1.0)
+            assertEquals(RunnerPhase.Working(0), session.runner.phase, "$line")
+            session.sample(0.2)
+            assertTrue(session.runner.isDropped, "$line")
+        }
     }
 
     @Test
