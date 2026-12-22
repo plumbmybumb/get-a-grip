@@ -19,6 +19,8 @@ struct PositionChipRow: View {
     /// What the name alert is drawn in, for a row sitting on a surface darker than the window:
     /// the alert belongs to the window, and took white text onto its own light glass.
     var alertScheme: ColorScheme?
+    /// Told while the name alert is up.
+    var onNaming: (Bool) -> Void = { _ in }
 
     @Environment(\.modelContext) private var context
     @Environment(\.colorScheme) private var colorScheme
@@ -49,6 +51,7 @@ struct PositionChipRow: View {
         }
         .onAppear { exercises = UsedExercises.positions(in: context, alsoUsed: alsoUsed) }
         .background { alertHost }
+        .onChange(of: isNaming) { onNaming(isNaming) }
     }
 
     private var alertHost: some View {

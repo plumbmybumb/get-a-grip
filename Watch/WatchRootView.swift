@@ -144,20 +144,24 @@ private struct WatchTodayList: View {
         }
     }
 
+    /// Scrolls, because the French does not fit a 40 mm watch.
     private var empty: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "figure.climbing")
-                .font(.title2)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Text("No routines yet")
-                .font(.headline)
-            Text("Build one on your iPhone. It syncs here.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+        ScrollView {
+            VStack(spacing: 8) {
+                Image(systemName: "figure.climbing")
+                    .font(.title2)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Text("No routines yet")
+                    .font(.headline)
+                Text("Build one on your iPhone. It syncs here.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal)
+            .frame(maxWidth: .infinity)
         }
-        .padding()
     }
 
     private var ordered: [SessionTemplate] {

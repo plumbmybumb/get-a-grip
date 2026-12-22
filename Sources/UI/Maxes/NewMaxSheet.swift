@@ -64,6 +64,7 @@ struct NewMaxSheet: View {
             }
             .background { AppBackground() }
             .scrollBounceBehavior(.basedOnSize)
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
             .safeAreaBar(edge: .bottom) { actions }
             .navigationTitle("New max")
             .navigationBarTitleDisplayMode(.inline)

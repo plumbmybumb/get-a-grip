@@ -17,7 +17,8 @@ struct CopyRoutinesButton: View {
     var body: some View {
         Group {
             if let only = people.first, people.count == 1 {
-                SecondaryGlassButton(title: title(for: only), systemImage: "square.on.square") {
+                SecondaryGlassButton(title: title(for: only), systemImage: "square.on.square",
+                                     fullWidth: true) {
                     profiles.copyRoutines(from: only.id)
                 }
             } else {
@@ -27,7 +28,7 @@ struct CopyRoutinesButton: View {
                     }
                 } label: {
                     SecondaryGlassButton.label(title: String(localized: "Copy routines"),
-                                               systemImage: "square.on.square")
+                                               systemImage: "square.on.square", fullWidth: true)
                 }
                 .menuStyle(.button)
                 .buttonStyle(.glass)

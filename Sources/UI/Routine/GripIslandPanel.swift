@@ -28,6 +28,7 @@ struct GripIslandPanel: View {
     /// The window's own, read outside the dark card.
     @Environment(\.colorScheme) private var colorScheme
     @State private var shown = false
+    @State private var isNaming = false
     /// Read in `onAppear`, BEFORE `shown` flips: the first body pass has no key window to
     /// ask (the window inset reads zero there), and nothing of the card is drawn until
     /// `shown`, so the card's first frame is already the right shape.
@@ -61,7 +62,7 @@ struct GripIslandPanel: View {
             ZStack(alignment: .top) {
                 // Darker than a normal scrim: the unselected fingers are BLACK.
                 Color.black
-                    .opacity(shown ? 0.72 : 0)
+                    .opacity(!shown ? 0 : isNaming ? 0.12 : 0.72)
                     .ignoresSafeArea()
                     .contentShape(.rect)
                     .onTapGesture { close() }
@@ -92,10 +93,14 @@ struct GripIslandPanel: View {
                     .frame(width: max(0, panelWidth))
                     .frame(maxWidth: .infinity)
                     .padding(.top, hasTopCutout ? 0 : Self.floatingMargin)
+                    // The name alert is light glass, and over this black its buttons measured
+                    // 2.6:1. The panel steps aside while a name is asked for.
+                    .opacity(isNaming ? 0 : 1)
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
         }
+        .animation(Motion.state(reduceMotion), value: isNaming)
         // With a cutout the panel IS the top of the screen; without one it lives in the
         // safe area like any other card (the scrim still covers everything).
         .ignoresSafeArea(edges: hasTopCutout ? .all : [])
@@ -114,7 +119,7 @@ struct GripIslandPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             name
             PositionChipRow(heading: String(localized: "GRIP"), grip: $grip,
-                            alsoUsed: alsoUsed, alertScheme: colorScheme)
+                            alsoUsed: alsoUsed, alertScheme: colorScheme) { isNaming = $0 }
             if !grip.position.isExercise {
                 IntValueRow(title: String(localized: "Edge"), unit: String(localized: "mm"), value: $grip.edgeMM,
                             range: 4...45, limit: GripSpec.edgeRange,
