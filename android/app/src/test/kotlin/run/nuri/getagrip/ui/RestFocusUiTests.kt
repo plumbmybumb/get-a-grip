@@ -62,7 +62,7 @@ class RestFocusUiTests {
     @Before fun usePredictableUnits() { originalUnits = WeightUnits.current; WeightUnits.current = WeightUnit.kg }
     @After fun restoreUnits() { WeightUnits.current = originalUnits }
 
-    // The Set and Pull counts: the counters row under the routine's pills, which stays put
+    // The Set and Rep counts: the counters row under the routine's pills, which stays put
     // through a rest, except at accessibility sizes, where the summary stands alone and
     // carries its own counts (see `RunnerPanelHeader`).
 
@@ -82,7 +82,7 @@ class RestFocusUiTests {
             assertText("countdown", "10")
             assertTrue(text("target").contains("8.8–17.6 lb"), text("target"))
             assertText("setCount", "1/2 set", ignoreCase = true)
-            assertText("pullCount", "pull 2/8", ignoreCase = true)
+            assertText("repCount", "rep 1/2", ignoreCase = true)
             compose.onNodeWithTag("runner.hero").assertDoesNotExist()
             assertAboveGraph()
             assertEquals(baseline, geometry())
@@ -133,7 +133,7 @@ class RestFocusUiTests {
             assertTrue(text("grip").contains("15 mm"))
             assertText("phase", "SET BREAK")
             assertText("setCount", "2/2 set", ignoreCase = true)
-            assertText("pullCount", "pull 3/4", ignoreCase = true)
+            assertText("repCount", "rep 1/1", ignoreCase = true)
             val baseline = geometry()
             compose.runOnIdle { h.advanceToRestElapsed(8.0) }
             assertText("countdown", "2")
@@ -220,16 +220,16 @@ class RestFocusUiTests {
         val context = ApplicationProvider.getApplicationContext<Context>()
         L10n.lookup = { context.tr(it) }
         try {
-            Harness(rest = 3, setBreak = 900, reps = 1, nextReps = 60).use { h ->
+            Harness(rest = 3, setBreak = 900, reps = 1, nextReps = 100).use { h ->
                 h.finishFirstSet()
                 showRunner(h, fontScale = 1.3f)
                 assertText("countdown", "900")
-                assertTrue(text("pullCount").contains("122"), text("pullCount"))
+                assertTrue(text("repCount").contains("1/100"), text("repCount"))
                 assertAboveGraph()
                 capture("android-rest-focus-900-french-compact.png")
-                for (id in listOf("hand", "grip", "phase", "countdown", "setCount", "pullCount")) assertTextFits(id)
+                for (id in listOf("hand", "grip", "phase", "countdown", "setCount", "repCount")) assertTextFits(id)
                 val countdown = bounds("countdown")
-                for (id in listOf("setCount", "pullCount")) {
+                for (id in listOf("setCount", "repCount")) {
                     assertFalse(countdown.overlaps(bounds(id)), "$id must not collide with a 900-second timer")
                 }
                 compose.onNodeWithText(context.tr("Pause")).assertIsDisplayed()
@@ -270,7 +270,7 @@ class RestFocusUiTests {
                 node("target").assertExists()
                 capture("android-rest-focus-french-accessibility-$suffix-top.png")
                 val graphTop = compose.onNodeWithTag("runner-plot").fetchSemanticsNode().positionInRoot.y
-                val ids = listOf("hand", "grip", "target", "phase", "setCount", "pullCount")
+                val ids = listOf("hand", "grip", "target", "phase", "setCount", "repCount")
                 for (id in ids) {
                     val semantic = node(id).fetchSemanticsNode()
                     assertTrue(semantic.positionInRoot.y + semantic.size.height <= graphTop,
@@ -292,21 +292,21 @@ class RestFocusUiTests {
 
     @Test
     @Config(qualifiers = "w360dp-h740dp-mdpi")
-    fun maximumPlanPullTotalDoesNotCollideWithTheLongestCountdown() {
+    fun maximumPlanCountsDoNotCollideWithTheLongestCountdown() {
         val sets = List(50) { SetPlan(grip = GripSpec(edgeMM = 20), repsPerSide = 100) }
         Harness(rest = 900, customSets = sets).use { h ->
             h.holdUntilRelease(); h.sample(0.0)
             assertEquals(10_000, h.session.snapshot.plannedRepCount)
             showRunner(h, fontScale = 1.3f)
             assertText("countdown", "900")
-            assertText("pullCount", "pull 2/10000", ignoreCase = true)
+            assertText("repCount", "rep 1/100", ignoreCase = true)
             assertAboveGraph()
-            capture("android-rest-focus-10000-pulls.png")
-            for (id in listOf("setCount", "pullCount", "countdown")) assertTextFits(id)
-            for (id in listOf("setCount", "pullCount")) {
+            capture("android-rest-focus-100-reps.png")
+            for (id in listOf("setCount", "repCount", "countdown")) assertTextFits(id)
+            for (id in listOf("setCount", "repCount")) {
                 assertFalse(bounds("countdown").overlaps(bounds(id)), "$id must not overlap the countdown")
             }
-            capture("android-rest-focus-10000-pulls.png")
+            capture("android-rest-focus-100-reps.png")
         }
     }
 
@@ -318,7 +318,7 @@ class RestFocusUiTests {
     )
     private fun tagFor(suffix: String): String {
         val own = "runner.restFocus.$suffix"
-        val counters = mapOf("setCount" to "runner-set-count", "pullCount" to "runner-pull-count")[suffix]
+        val counters = mapOf("setCount" to "runner-set-count", "repCount" to "runner-rep-count")[suffix]
             ?: return own
         return if (compose.onAllNodesWithTag(own, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) own
         else counters
@@ -330,7 +330,7 @@ class RestFocusUiTests {
         // Folded to plain spaces: these checks pin WORDS; `DisplayTextTests` pins where they break.
         config.getOrNull(SemanticsProperties.Text)?.let { texts -> return DisplayText.plain(texts.joinToString(" ") { it.text }) }
         config.getOrNull(SemanticsProperties.ContentDescription)?.let { return it.joinToString(" ") }
-        // A counter is a numeral and a label side by side ("1/2 SET", "PULL 2/8"): read its
+        // A counter is a numeral and a label side by side ("1/2 SET", "REP 1/2"): read its
         // texts in layout order.
         return compose.onAllNodes(
             hasAnyAncestor(hasTestTag(tagFor(suffix))) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text),
@@ -357,7 +357,7 @@ class RestFocusUiTests {
         // holding…" measured with it) go one per row, and the plot measures 109. The floor
         // follows the rule rather than letting labels break inside their capsules.
         assertTrue(graph.height > 100, "The graph must remain a useful live plot: ${graph.height}")
-        for (id in listOf("hand", "grip", "phase", "setCount", "pullCount")) {
+        for (id in listOf("hand", "grip", "phase", "setCount", "repCount")) {
             node(id).assertIsDisplayed()
             assertTrue(bounds(id).bottom <= graph.top, "$id must stay entirely above the graph")
         }

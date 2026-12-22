@@ -129,6 +129,20 @@ class BuilderRecompositionTests {
         assertEquals(0, counted["HandsHeader"], counted.toString())
     }
 
+    /// Naming the other rest changes that row's title, so that row redraws and its neighbours do not.
+    @Test fun choosingWhichRestRedrawsOnlyItsOwnRow() {
+        showSixSetRoutine()
+        val counted = measure {
+            compose.onNode(hasContentDescription("Rest between pulls") and hasStateDescription("20 seconds"))
+                .performCustomAccessibilityActionWithLabel("Rest after both hands")
+        }
+        compose.onNodeWithContentDescription("Rest after both hands").assertExists()
+        assertEquals(1, counted["TimingStepper"], "one row's name changed, so one redraws: $counted")
+        assertEquals(0, counted["NameSection"], counted.toString())
+        assertEquals(0, counted["RoutineTargetRow"], counted.toString())
+        assertEquals(0, counted["HandsHeader"], counted.toString())
+    }
+
     @Test fun editingOneSetRedrawsOnlyThatRow() {
         showSixSetRoutine()
         compose.onNodeWithText("Sets").performClick()

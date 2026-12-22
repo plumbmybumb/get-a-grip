@@ -13,6 +13,7 @@ import run.nuri.getagrip.engine.RunnerEvent
 import run.nuri.getagrip.engine.RunnerPhase
 import run.nuri.getagrip.engine.SessionPlan
 import run.nuri.getagrip.engine.SetPlan
+import run.nuri.getagrip.engine.Side
 import run.nuri.getagrip.inertScope
 import run.nuri.getagrip.store.DeviceStore
 import kotlin.test.Test
@@ -117,5 +118,33 @@ class RunnerActivityLifecycleTests {
         session.end()
         assertEquals(1, activity.ends)
         assertEquals(1, service.ends)
+    }
+    /// A routine that rests after both hands, with no gauge: hold, a 5 s switch, hold, rest.
+    @Test fun theSwitchIsPushedOnceWithItsClockTheNextHandAndTheRepInItsSet() {
+        val clock = FakeClock()
+        val activity = ActivityRecorder()
+        val session = RunnerSession(
+            plan = SessionPlan(sets = listOf(SetPlan(repsPerSide = 6)), handMode = HandMode.alternateRounds,
+                holdSeconds = 10, restSeconds = 20, leadInSeconds = 0),
+            routineName = "Switch", device = DeviceStore(RecordingProgressorClient(), scope = inertScope(), clock = clock),
+            scope = inertScope(), clock = clock, timerOnly = true, activity = activity, service = ServiceRecorder(),
+        )
+        session.begin()
+        fun run(seconds: Double) = repeat((seconds * 10).toInt()) { clock.uptime += 0.1; session.tickNow() }
+        run(12.0)
+        val switching = activity.states.filter { it.phase == SessionActivityPhase.switching }
+        assertEquals(1, switching.size, "a clock that drifts is not a new state")
+        with(switching.single()) {
+            assertEquals(Side.right, side)
+            assertEquals(1 to 6, repPosition to repTotal)
+            assertTrue(endsAtEpochMillis!! - System.currentTimeMillis() in 4_000..5_100)
+        }
+        run(14.0)
+        with(activity.states.last()) {
+            assertEquals(SessionActivityPhase.resting, phase)
+            assertEquals(Side.left, side)
+            assertEquals(2 to 6, repPosition to repTotal)
+        }
+        session.end()
     }
 }

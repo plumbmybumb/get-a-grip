@@ -192,9 +192,9 @@ class RunnerReleaseRestCueTests {
             label.assertTextEquals("REST").assertIsDisplayed()
             val rest = label.fetchSemanticsNode().boundsInRoot
             val set = compose.onNodeWithTag("runner-set-count", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            val pull = compose.onNodeWithTag("runner-pull-count", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val rep = compose.onNodeWithTag("runner-rep-count", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             val counters = compose.onNodeWithTag("runner-counters").fetchSemanticsNode().boundsInRoot
-            assertTrue(rest.left > set.right && rest.right < pull.left)
+            assertTrue(rest.left > set.right && rest.right < rep.left)
             assertEquals(counters.center.x, rest.center.x, 1f)
             assertTrue(rest.top >= counters.top && rest.bottom <= counters.bottom)
             val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()

@@ -32,7 +32,7 @@ import run.nuri.getagrip.ui.theme.LocalGripPalette
 internal enum class RunnerBorderCue(val thicknessDp: Int, val testTag: String) {
     None(0, ""), Pulling(4, "runner-pull-border"),
     Release(6, "runner-release-border"), Warning(6, "runner-warning-border"),
-    Rest(3, "runner-rest-border"),
+    Rest(3, "runner-rest-border"), Switch(3, "runner-switch-border"),
 }
 
 internal fun runnerBorderCue(
@@ -41,7 +41,7 @@ internal fun runnerBorderCue(
     measuredSignalIsLive: Boolean,
 ): RunnerBorderCue = when (snapshot.phase) {
     is RunnerPhase.Releasing -> RunnerBorderCue.Release
-    is RunnerPhase.Resting -> RunnerBorderCue.Rest
+    is RunnerPhase.Resting -> if (snapshot.isHandSwitch) RunnerBorderCue.Switch else RunnerBorderCue.Rest
     is RunnerPhase.Working -> when {
         snapshot.isDropped || snapshot.isOverTarget -> RunnerBorderCue.Warning
         // Timer-only work has its own clock; unrelated gauge readiness cannot change the cue.
@@ -63,7 +63,7 @@ internal fun RunnerScreenBorder(cue: RunnerBorderCue, modifier: Modifier = Modif
     val color = when (cue) {
         RunnerBorderCue.Pulling -> palette.bleu
         RunnerBorderCue.Warning -> palette.alarm
-        RunnerBorderCue.Release -> palette.armed
+        RunnerBorderCue.Release, RunnerBorderCue.Switch -> palette.armed
         RunnerBorderCue.Rest -> palette.inkTertiary.copy(alpha = 0.65f)
         RunnerBorderCue.None -> return
     }
