@@ -166,7 +166,7 @@ class RecordingAlarmScheduler : AlarmScheduler {
 /// forces because alarms cannot be enumerated.
 class AndroidAlarmScheduler(
     context: Context,
-    private val settings: RoutineSettings,
+    private val ledger: ReminderLedger,
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : AlarmScheduler {
 
@@ -176,13 +176,13 @@ class AndroidAlarmScheduler(
     override suspend fun apply(planned: List<ReminderPlanner.PlannedReminder>) {
         // Note what we believe is scheduled but DON'T cancel yet — see
         // `AlarmScheduler.apply`.
-        val ours = settings.scheduledReminderIdentifiers
+        val ours = ledger.scheduledReminderIdentifiers
 
         if (planned.isEmpty()) {
             // All reminders off (or no routines): the plan is genuinely empty, the one path
             // that may clear without checking permission.
             ours.forEach { cancel(it) }
-            settings.setScheduledReminderIdentifiers(emptySet())
+            ledger.setScheduledReminderIdentifiers(emptySet())
             return
         }
 
@@ -200,7 +200,7 @@ class AndroidAlarmScheduler(
 
         // Only now drop what the new plan no longer covers.
         (ours - scheduled).forEach { cancel(it) }
-        settings.setScheduledReminderIdentifiers(scheduled)
+        ledger.setScheduledReminderIdentifiers(scheduled)
     }
 
     private fun canPost(): Boolean =

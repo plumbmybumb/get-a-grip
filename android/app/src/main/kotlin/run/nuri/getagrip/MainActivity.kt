@@ -20,13 +20,13 @@ import run.nuri.getagrip.store.DayClock
 import run.nuri.getagrip.store.DeviceStore
 import run.nuri.getagrip.store.LocalDayClock
 import run.nuri.getagrip.store.LocalDeviceStore
-import run.nuri.getagrip.store.LocalHistoryFeed
 import run.nuri.getagrip.store.LocalSettingsStore
-import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.store.NotificationPermissionGate
 import run.nuri.getagrip.store.PermissionGate
+import run.nuri.getagrip.store.Profiles
 import run.nuri.getagrip.store.TemplateStore
 import run.nuri.getagrip.engine.RoutineShare
+import run.nuri.getagrip.ui.ProfileRoot
 import run.nuri.getagrip.ui.RootTabView
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 
@@ -35,7 +35,11 @@ import run.nuri.getagrip.ui.theme.GetAGripTheme
 class MainActivity : ComponentActivity() {
 
     private lateinit var device: DeviceStore
-    private lateinit var templates: TemplateStore
+    private lateinit var profiles: Profiles
+
+    /// Yours: the only one that asks to post notifications, whoever is on screen. Never keep
+    /// the store ON screen in a field — it changes under the Activity. Ask `profiles.active`.
+    private val ownTemplates: TemplateStore get() = profiles.own.templates
     private lateinit var clock: DayClock
 
     /// The one in-flight permission answer. A second Connect tap while the dialog is open
@@ -116,14 +120,14 @@ class MainActivity : ComponentActivity() {
 
         val app = application as GetAGripApplication
         device = app.deviceStore(useMock = DeviceStore.mockRequestedAtLaunch(intent))
-        templates = app.templates
+        profiles = app.profiles
         clock = app.clock
         // **The gate belongs to the Activity, the store to the process.** A permission
         // dialog needs a live Activity to return to, so the store borrows one and gives it
         // back below rather than holding it across a rotation.
         device.permissionGate = gate
         // Same loan, same reason.
-        templates.notificationPermissionGate = notificationGate
+        ownTemplates.notificationPermissionGate = notificationGate
         // Seeders first, then the first derived publish — see `startStores`.
         app.startStores(intent)
         // A shared routine that COLD-LAUNCHED the app: queued before the first composition,
@@ -139,26 +143,26 @@ class MainActivity : ComponentActivity() {
             GetAGripTheme {
                 CompositionLocalProvider(
                     LocalDeviceStore provides device,
-                    LocalTemplateStore provides templates,
                     LocalSettingsStore provides app.settings,
                     LocalDayClock provides clock,
-                    LocalHistoryFeed provides app.historyFeed,
                 ) {
-                    val preview = androidx.compose.runtime.remember {
-                        androidx.compose.runtime.mutableStateOf(BuildConfig.DEBUG && intent.getBooleanExtra("previewSummary", false))
-                    }
-                    val runnerPreview = androidx.compose.runtime.remember {
-                        androidx.compose.runtime.mutableStateOf(BuildConfig.DEBUG && intent.getBooleanExtra("previewRunner", false))
-                    }
-                    if (runnerPreview.value) {
-                        run.nuri.getagrip.ui.runner.DebugRunnerPreview { runnerPreview.value = false }
-                    } else if (preview.value) {
-                        run.nuri.getagrip.ui.runner.DebugSummaryPreview { preview.value = false }
-                        if (intent.getBooleanExtra("previewLog", false)) {
-                            run.nuri.getagrip.ui.history.SessionLogSheet { preview.value = false }
+                    ProfileRoot(app.profiles.active) {
+                        val preview = androidx.compose.runtime.remember {
+                            androidx.compose.runtime.mutableStateOf(BuildConfig.DEBUG && intent.getBooleanExtra("previewSummary", false))
                         }
-                    } else {
-                        RootTabView()
+                        val runnerPreview = androidx.compose.runtime.remember {
+                            androidx.compose.runtime.mutableStateOf(BuildConfig.DEBUG && intent.getBooleanExtra("previewRunner", false))
+                        }
+                        if (runnerPreview.value) {
+                            run.nuri.getagrip.ui.runner.DebugRunnerPreview { runnerPreview.value = false }
+                        } else if (preview.value) {
+                            run.nuri.getagrip.ui.runner.DebugSummaryPreview { preview.value = false }
+                            if (intent.getBooleanExtra("previewLog", false)) {
+                                run.nuri.getagrip.ui.history.SessionLogSheet { preview.value = false }
+                            }
+                        } else {
+                            RootTabView()
+                        }
                     }
                 }
             }
@@ -193,7 +197,7 @@ class MainActivity : ComponentActivity() {
             data = intent?.data?.toString(),
             flags = intent?.flags ?: 0,
         ) ?: return
-        templates.receiveShareLink(url)
+        profiles.active.templates.receiveShareLink(url)
         intent?.data = null
     }
 
@@ -204,7 +208,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         clock.refresh()
-        lifecycleScope.launch { templates.refreshIfDayChanged() }
+        lifecycleScope.launch { profiles.refreshIfDayChanged() }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -223,8 +227,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (device.permissionGate === gate) device.permissionGate = null
-        if (templates.notificationPermissionGate === notificationGate) {
-            templates.notificationPermissionGate = null
+        if (ownTemplates.notificationPermissionGate === notificationGate) {
+            ownTemplates.notificationPermissionGate = null
         }
         pendingPermissionResult = null
         pendingNotificationResult = null

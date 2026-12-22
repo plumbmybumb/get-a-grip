@@ -16,6 +16,7 @@ import run.nuri.getagrip.GetAGripApplication
 ///
 /// **Replans through the store, never by re-reading alarms** (which cannot be enumerated):
 /// `syncDerived()`, the path every save, session and midnight uses. One plan, one writer.
+/// Always YOUR store: nobody else's has reminders, whoever was last on screen.
 ///
 /// `MY_PACKAGE_REPLACED` too: an in-place update also clears pending alarms.
 class ReminderBootReceiver : BroadcastReceiver() {
