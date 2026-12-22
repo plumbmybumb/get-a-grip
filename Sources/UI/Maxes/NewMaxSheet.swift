@@ -55,15 +55,6 @@ struct NewMaxSheet: View {
                         }
                     }
                     PositionChipRow(heading: String(localized: "GRIP"), grip: $grip)
-                    VStack(spacing: 12) {
-                        PrimaryGlassButton(title: String(localized: "Measure on the gauge"), tint: Accent.graphite) {
-                            choosingMode = grip
-                        }
-                        .accessibilityIdentifier("newMax.measure")
-                        SecondaryGlassButton(title: String(localized: "Enter by hand"), systemImage: "pencil") {
-                            editing = true
-                        }
-                    }
                 }
                 .padding(.horizontal, Metrics.hPadding)
                 .padding(.vertical, 20)
@@ -72,6 +63,7 @@ struct NewMaxSheet: View {
             }
             .background { AppBackground() }
             .scrollBounceBehavior(.basedOnSize)
+            .safeAreaBar(edge: .bottom) { actions }
             .navigationTitle("New max")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -112,6 +104,24 @@ struct NewMaxSheet: View {
                 MaxEntrySheet(seed: grip, side: .both, onSaved: { saved = true }) { shared = false }
             }
         }
+    }
+
+    /// Fixed, so neither way to record the max hides under the fold.
+    private var actions: some View {
+        VStack(spacing: 10) {
+            PrimaryGlassButton(title: String(localized: "Measure on the gauge"), tint: Accent.graphite) {
+                choosingMode = grip
+            }
+            .accessibilityIdentifier("newMax.measure")
+            SecondaryGlassButton(title: String(localized: "Enter by hand"), systemImage: "pencil") {
+                editing = true
+            }
+        }
+        .padding(.horizontal, Metrics.hPadding)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .frame(maxWidth: Metrics.maxContentWidth)
+        .frame(maxWidth: .infinity)
     }
 
     /// These are the grips already present in routines, used only to seed this form.
