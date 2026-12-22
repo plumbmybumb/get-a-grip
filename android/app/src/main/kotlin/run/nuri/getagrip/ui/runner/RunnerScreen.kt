@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -74,6 +75,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -450,24 +452,18 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
 @Composable
 internal fun GripNameRow(snapshot: RunnerSnapshot, palette: GripPalette, timerOnly: Boolean) {
     val grip = snapshot.grip ?: return
+    val fontScale = LocalDensity.current.fontScale
+    // An exercise's name can be long, and it is all there is to say which one it is. Where the row
+    // is crowded the rest wraps under it, and no badge comes and goes to move it.
+    val nameLeads = grip.position.isExercise && (timerOnly || fontScale >= 1.5f)
     // Upright, both hands and the grip fill the card's width in every phase: they say what is
     // next, and a badge that wrapped the grip would move everything under it.
-    val badged = isResting(snapshot) &&
+    val badged = isResting(snapshot) && !nameLeads &&
         (!snapshot.showsBothHands || LocalConfiguration.current.screenWidthDp >= 480)
-    val fontScale = LocalDensity.current.fontScale
     // Reserve two text lines at accessibility sizes, even when this particular grip's
     // short name fits one. A rest badge or grip change must never shift the live metrics.
     val rowHeight = ((if (fontScale >= 1.3f) 44 else 28) * fontScale).dp
-    Row(
-        Modifier.fillMaxWidth()
-            .heightIn(min = rowHeight)
-            .semantics(mergeDescendants = true) {
-            contentDescription = spokenGrip(snapshot, grip, timerOnly)
-        },
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (badged) RestBadge(snapshot.gripChangesNext, palette)
+    val name = @Composable { modifier: Modifier ->
         Text(
             // The full name fits unless a badge or target chip shares the row.
             if (!timerOnly && snapshot.upcomingGrip != null) {
@@ -478,8 +474,12 @@ internal fun GripNameRow(snapshot: RunnerSnapshot, palette: GripPalette, timerOn
             color = if (snapshot.showsBothHands && snapshot.gripChangesNext && !badged) palette.armedText
                 else palette.inkSecondary,
             maxLines = 2,
-            modifier = Modifier.weight(1f, fill = false),
+            overflow = TextOverflow.Ellipsis,
+            textAlign = if (nameLeads) TextAlign.Center else null,
+            modifier = modifier,
         )
+    }
+    val facts = @Composable {
         val band = snapshot.targetBand
         if (band != null) LiveTargetChip(band, isWorking(snapshot), timerOnly, palette)
         if (timerOnly) {
@@ -492,6 +492,24 @@ internal fun GripNameRow(snapshot: RunnerSnapshot, palette: GripPalette, timerOn
             )
         }
     }
+    val row = Modifier.fillMaxWidth()
+        .heightIn(min = rowHeight)
+        .testTag("runner.gripName")
+        .semantics(mergeDescendants = true) { contentDescription = spokenGrip(snapshot, grip, timerOnly) }
+    val across = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+    if (nameLeads) {
+        val down = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+        FlowRow(row, across, down, itemVerticalAlignment = Alignment.CenterVertically) {
+            name(Modifier)
+            if (timerOnly || snapshot.targetBand != null) FlowRow(horizontalArrangement = across, verticalArrangement = down) { facts() }
+        }
+    } else {
+        Row(row, across, Alignment.CenterVertically) {
+            if (badged) RestBadge(snapshot.gripChangesNext, palette)
+            name(Modifier.weight(1f, fill = false))
+            facts()
+        }
+    }
 }
 
 /** Reserved throughout the workout so a change never shifts or covers the metrics. */
@@ -500,6 +518,7 @@ internal fun GripChangeNotice(snapshot: RunnerSnapshot, palette: GripPalette) {
     val active = snapshot.newGripID != null || snapshot.upcomingGrip != null
     val density = androidx.compose.ui.platform.LocalDensity.current
     Box(Modifier.fillMaxWidth()
+        .testTag("runner.gripNotice")
         .height((38 * density.fontScale).dp)
         .background(if (active) palette.armed.copy(alpha = 0.12f) else Color.Transparent,
             RoundedCornerShape(Metrics.radiusInner)), contentAlignment = Alignment.Center) {
@@ -517,6 +536,7 @@ internal fun GripChangeNotice(snapshot: RunnerSnapshot, palette: GripPalette) {
                     Text(if (next == null) grip.line else grip.shortName,
                         style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
                         color = palette.inkPrimary, maxLines = if (next == null) 2 else 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false))
                 }
                 if (next != null) Text(tr("Next grip: %s", next.shortName),

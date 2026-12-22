@@ -693,10 +693,16 @@ struct HistoryView: View {
 
     /// The share card always names the heaviest CURRENT record, never an older peak
     /// from the append-only max history. Ties are stable so two equal pulls do not make
-    /// the shared grip depend on dictionary iteration order.
+    /// the shared grip depend on dictionary iteration order. Finger grips only: an exercise
+    /// somebody named is no pull on an edge, and a biceps curl would outweigh every one.
     private var heaviestCurrentMax: ShareCalendarBestPull? {
-        templates.currentMaxes.values
+        Self.bestPull(in: templates.currentMaxes.values)
+    }
+
+    static func bestPull(in maxes: some Sequence<MaxRecord>) -> ShareCalendarBestPull? {
+        maxes
             .map(ShareCalendarBestPull.init)
+            .filter { !$0.grip.position.isExercise }
             .sorted {
                 if $0.kg != $1.kg { return $0.kg > $1.kg }
                 if $0.recordedAt != $1.recordedAt { return $0.recordedAt > $1.recordedAt }

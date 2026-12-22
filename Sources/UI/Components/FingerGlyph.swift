@@ -4,7 +4,8 @@
 import SwiftUI
 
 /// A grip drawn as four BARS — index to little, filled when that finger is on the edge
-/// and hairline when it is not.
+/// and hairline when it is not. An exercise somebody named has no fingers, and is one plain
+/// block instead (`HandGeometry.plainMark`).
 ///
 /// Bars, not dots: as full-radius squares these rendered as CIRCLES, indistinguishable
 /// from the session dots above and the consistency strip below. A finger is taller than
@@ -38,8 +39,15 @@ struct FingerGlyph: View {
             // BOTTOM-aligned from a common knuckle line, like fingers; top-aligned they
             // read as a chart.
             HStack(alignment: .bottom, spacing: gap) {
-                ForEach(Array(fingers.occupied.indices), id: \.self) { index in
-                    pip(on: fingers.occupied[index], index: index)
+                if fingers.isEmpty {
+                    let mark = HandGeometry.plainMark(finger: dot, gap: gap)
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .fill(tint)
+                        .frame(width: mark.width, height: mark.height)
+                } else {
+                    ForEach(Array(fingers.occupied.indices), id: \.self) { index in
+                        pip(on: fingers.occupied[index], index: index)
+                    }
                 }
             }
             if fingers.hasThumb {
@@ -85,6 +93,7 @@ struct FingerGlyph: View {
                     .foregroundStyle(Ink.secondary)
             }
         }
+        FingerGlyph(fingers: [], dot: 14, gap: 6)
     }
     .padding()
     .background { AppBackground() }
