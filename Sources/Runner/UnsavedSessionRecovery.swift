@@ -11,7 +11,7 @@ extension View {
     /// phone, `SessionLedger.recordSession` on the watch — and answers whether the write
     /// landed. Everything else (the queue, the copy, when to ask) is one implementation,
     /// so the two apps cannot drift apart in what they say or when they say it.
-    func unsavedSessionRecovery(store: UnsavedSessionDraftStore = .standard,
+    func unsavedSessionRecovery(store: UnsavedSessionDraftStore,
                                 record: @escaping @MainActor (UnsavedSessionDraft) -> Bool) -> some View {
         modifier(UnsavedSessionRecovery(store: store, record: record))
     }

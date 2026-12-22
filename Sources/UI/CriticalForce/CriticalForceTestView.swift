@@ -20,7 +20,7 @@ struct CriticalForceTestRequest: Identifiable {
 struct CriticalForceTestView: View {
     @Environment(DeviceStore.self) private var device
     @Environment(TemplateStore.self) private var templates
-    @Environment(SettingsStore.self) private var settings
+    @Environment(PersonalSettings.self) private var personal
     @Environment(\.dismiss) private var dismiss
     @Environment(\.weightUnit) private var weightUnit
     @Environment(\.scenePhase) private var scenePhase
@@ -198,7 +198,7 @@ struct CriticalForceTestView: View {
         let summaries = visit.results.map { hand in
             (side: hand.side,
              summary: CriticalForceSummary(hand.result, maxKg: templates.maxTable.max(grip: grip.key, side: hand.side),
-                                           bodyMassKg: settings.bodyWeightKg))
+                                           bodyMassKg: personal.bodyWeightKg))
         }
         let shown = summaries.first { $0.side == visit.shownSide } ?? summaries.first
         return fullScreen(washTint: StatusTint.engaged) {
@@ -457,7 +457,7 @@ struct CriticalForceTestView: View {
 
         handPicker
 
-        if settings.bodyWeightKg == nil { bodyWeightRow }
+        if personal.bodyWeightKg == nil { bodyWeightRow }
         lastTestLine
     }
 
@@ -614,8 +614,8 @@ struct CriticalForceTestView: View {
     /// Only until it is set: asked once, then it lives in Settings. Typed, never a
     /// slider. Left empty, the test saves without it and asks again next time.
     private var bodyWeightRow: some View {
-        @Bindable var settings = settings
-        return BodyWeightField(kilograms: $settings.bodyWeightKg)
+        @Bindable var personal = personal
+        return BodyWeightField(kilograms: $personal.bodyWeightKg)
     }
 
     /// One quiet line: "Last: L 17.5 · R 16.3 kg · last week".
@@ -666,7 +666,7 @@ struct CriticalForceTestView: View {
         let results = visit.results
         guard stage == .result, !results.isEmpty else { return }
         let saves = results.map { TemplateStore.CriticalForceSave(side: $0.side, result: $0.result, trace: $0.trace) }
-        guard templates.recordCriticalForces(saves, grip: grip, bodyMassKg: settings.bodyWeightKg,
+        guard templates.recordCriticalForces(saves, grip: grip, bodyMassKg: personal.bodyWeightKg,
                                              alsoMaxes: alsoSaveMaxes ? maxOffers : []) != nil else {
             saveFailed = true
             return

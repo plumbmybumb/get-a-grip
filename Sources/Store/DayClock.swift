@@ -19,8 +19,9 @@ import UIKit
 @Observable @MainActor
 final class DayClock {
     private(set) var today: DayStamp
-    /// The store reacts after the clock has changed, independent of notification order.
-    @ObservationIgnored var onDayChanged: (@MainActor () -> Void)?
+    /// The stores react after the clock has changed, independent of notification order.
+    /// A LIST: every open store turns its day, not only the one on screen.
+    @ObservationIgnored private var dayChangeActions: [@MainActor () -> Void] = []
     /// The pending wake-up for the next rollover. Holds `self` weakly, so a clock that is
     /// gone simply lets it lapse; re-armed by every refresh.
     @ObservationIgnored private var rolloverRefresh: Task<Void, Never>?
@@ -90,6 +91,11 @@ final class DayClock {
     func advance(to day: DayStamp) {
         guard day != today else { return }
         today = day
-        onDayChanged?()
+        for action in dayChangeActions { action() }
+    }
+
+    /// Capture weakly: the clock outlives whoever asks.
+    func onDayChanged(_ action: @escaping @MainActor () -> Void) {
+        dayChangeActions.append(action)
     }
 }

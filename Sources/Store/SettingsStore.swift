@@ -10,8 +10,9 @@ import Observation
 /// means duplicate-row headaches (every device creates "the" settings row), and a future
 /// widget needs to read these without a store.
 ///
-/// Everything in here is DEVICE-LOCAL by construction, and two values depend on it: a
-/// synced "the routine I last started" is the classic second-device bug.
+/// Everything in here is DEVICE-LOCAL by construction, and shared by everybody who uses
+/// the device: its speaker, its gauge, its units. What belongs to one person is in
+/// `PersonalSettings`.
 @Observable @MainActor
 final class SettingsStore {
     /// `.standard` only if the entitlement is broken. Note that
@@ -23,37 +24,6 @@ final class SettingsStore {
     /// on, once. Never at launch, and never gating anything.
     var didAskNotificationPermission: Bool {
         didSet { store.set(didAskNotificationPermission, forKey: "didAskNotificationPermission") }
-    }
-
-    /// Rung 2 of Today's selection rule: the routine started today on THIS device.
-    /// Stored as a String because `UserDefaults` has no UUID type.
-    var lastStartedRoutineID: UUID? {
-        didSet {
-            if let id = lastStartedRoutineID {
-                store.set(id.uuidString, forKey: "lastStartedRoutineID")
-            } else {
-                store.removeObject(forKey: "lastStartedRoutineID")
-            }
-        }
-    }
-
-    /// `DayStamp.raw` of the day `lastStartedRoutineID` was written, so the suggestion
-    /// expires with the day. 0 is 1970-01-01 — never today — so a fresh install has none.
-    var lastStartedDayRaw: Int {
-        didSet { store.set(lastStartedDayRaw, forKey: "lastStartedDayRaw") }
-    }
-
-    /// A debounced rescue copy of an in-progress routine draft — create/first-run only,
-    /// cleared on BOTH Save and Cancel. Restoring a stale draft into an EDIT could
-    /// overwrite a CloudKit merge the user never saw.
-    var draftStash: Data? {
-        didSet {
-            if let data = draftStash {
-                store.set(data, forKey: "draftStash")
-            } else {
-                store.removeObject(forKey: "draftStash")
-            }
-        }
     }
 
     var weightUnit: WeightUnit {
@@ -81,18 +51,6 @@ final class SettingsStore {
         didSet { store.set(reviewRequested, forKey: "reviewRequested") }
     }
 
-    /// Body weight in kilograms, asked once, the first time a critical force test runs,
-    /// and changed from then on only in Settings. It is what "% of body weight" divides
-    /// by, the strongest published predictor of sport grade (Giles 2021). Every test
-    /// freezes its own copy, so changing this later never rewrites an old result.
-    /// Device-local like the rest of this store; the frozen copies are what sync.
-    var bodyWeightKg: Double? {
-        didSet {
-            if let kg = bodyWeightKg { store.set(kg, forKey: "bodyWeightKg") }
-            else { store.removeObject(forKey: "bodyWeightKg") }
-        }
-    }
-
     /// Whether the cue tones play at all on THIS device. Off leaves every haptic in place:
     /// the setting is about the speaker, not about being told. Device-local like
     /// `remindsOnThisDevice`, because it describes this phone's speaker, not a routine.
@@ -118,12 +76,8 @@ final class SettingsStore {
         #endif
         // `bool(forKey:)` is false for an absent key: a fresh install has not asked.
         didAskNotificationPermission = s.bool(forKey: "didAskNotificationPermission")
-        lastStartedRoutineID = s.string(forKey: "lastStartedRoutineID").flatMap(UUID.init(uuidString:))
-        lastStartedDayRaw = s.object(forKey: "lastStartedDayRaw") as? Int ?? 0
-        draftStash = s.data(forKey: "draftStash")
         frezIntroSeen = s.bool(forKey: "frezIntroSeen")
         reviewRequested = s.bool(forKey: "reviewRequested")
-        bodyWeightKg = (s.object(forKey: "bodyWeightKg") as? Double).flatMap { $0 > 0 ? $0 : nil }
         let level = CueSoundLevel.read(from: s)
         cueSoundEnabled = level.enabled
         cueVolume = level.volume

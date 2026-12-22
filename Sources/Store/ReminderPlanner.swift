@@ -17,8 +17,12 @@ import UserNotifications
 /// available 64-request budget with dated one-shot requests, earliest first. Normal app
 /// activity replenishes this finite horizon; opening the app is required before the
 /// queued horizon runs out.
+///
+/// **An INSTANCE, never a static door.** A plan replaces every reminder this app owns, so
+/// a store that plans for somebody else would wipe yours. The app builds one and hands it
+/// to your store alone (`Profile.own`); a store that was not handed it cannot reach it.
 @MainActor
-enum ReminderPlanner {
+final class ReminderPlanner {
     /// One routine's reminder settings, flattened to Sendable value data so the whole
     /// plan can be computed off the main actor without touching a `@Model` object.
     struct RoutinePlanInput: Hashable, Sendable {
@@ -131,26 +135,34 @@ enum ReminderPlanner {
         return result
     }
 
+    /// What a replan hands its routines to: the notification center, or a test's recorder.
+    private let install: @Sendable ([RoutinePlanInput]) async -> Void
+
+    init(install: @escaping @Sendable ([RoutinePlanInput]) async -> Void = ReminderPlanner.install) {
+        self.install = install
+    }
+
     /// Replans are fully serialized: each new one cancels its predecessor AND awaits it
     /// before touching the notification center, so a superseded run's in-flight adds can
     /// never land after the successor's wipe.
-    private static var inflight: Task<Void, Never>?
+    private var inflight: Task<Void, Never>?
 
-    static func replan(_ routines: [RoutinePlanInput]) async {
+    func replan(_ routines: [RoutinePlanInput]) async {
         let predecessor = inflight
+        let install = install
         predecessor?.cancel()
         // DETACHED: a plain `Task {}` inherits this enum's main actor, which in the
         // sibling app cost 70–200 ms on the main thread after every save. The worker
         // touches only Sendable values and the thread-safe UNUserNotificationCenter.
         let task = Task.detached(priority: .utility) {
             _ = await predecessor?.value
-            await run(routines)
+            await install(routines)
         }
         inflight = task
         await task.value
     }
 
-    private nonisolated static func run(_ routines: [RoutinePlanInput]) async {
+    nonisolated static func install(_ routines: [RoutinePlanInput]) async {
         #if DEBUG
         assert(!Thread.isMainThread, "reminder planning must stay off the main thread")
         let computeStart = ContinuousClock.now
@@ -218,7 +230,7 @@ enum ReminderPlanner {
     /// Contextual, one-shot permission ask: the first Save of a routine WITH reminders
     /// on is the moment notifications become meaningful. Never at cold launch, where
     /// the alert arrives before the user knows what the app does.
-    static func requestAuthorizationIfNeeded(settings: SettingsStore) async {
+    func requestAuthorizationIfNeeded(settings: SettingsStore) async {
         guard !settings.didAskNotificationPermission else { return }
         // Set BEFORE the await: two quick saves would otherwise stack two OS alerts.
         settings.didAskNotificationPermission = true
