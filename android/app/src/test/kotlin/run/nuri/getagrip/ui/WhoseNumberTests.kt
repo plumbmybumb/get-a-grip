@@ -331,8 +331,8 @@ class WhoseNumberTests {
         /// Twenty letters.
         const val LONG_NAME = "Maximilian-Alexander"
 
-        /// The longest of the built-in ones.
-        val LONG_GRIP = GripSpec(edgeMM = 20, fingers = FingerSet.frontThree.union(FingerSet.thumb),
-            position = GripPosition.fingerCurl)
+        /// The longest of the built-in ones: fingers no climber has a word for, spelled out.
+        val LONG_GRIP = GripSpec(edgeMM = 60, fingers = FingerSet.four.subtracting(FingerSet.ring).union(FingerSet.thumb),
+            position = GripPosition.halfCrimp)
     }
 }
