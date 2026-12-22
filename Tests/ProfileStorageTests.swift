@@ -67,6 +67,16 @@ final class ProfileStorageTests: XCTestCase {
         return draft
     }
 
+    /// You and one extra as the app holds them, with you on screen.
+    private func people(in w: World) -> (profiles: Profiles, extra: Profile) {
+        let profiles = Profiles(own: w.own, folders: ProfileFolders(root: folder()),
+                                clock: w.clock, settings: w.settings)
+        profiles.add("Alex")
+        let extra = profiles.active
+        profiles.show(.own)
+        return (profiles, extra)
+    }
+
     private func names(in container: ModelContainer) throws -> [String] {
         try ModelContext(container)
             .fetch(FetchDescriptor<SessionTemplate>(sortBy: [SortDescriptor(\.name)])).map(\.name)
@@ -326,13 +336,13 @@ final class ProfileStorageTests: XCTestCase {
 
     func testYoursIsOnScreenFirstAndStaysOpen() throws {
         let w = try makeWorld()
-        let profiles = Profiles(own: w.own)
+        let (profiles, extra) = people(in: w)
         XCTAssertTrue(profiles.active === w.own)
-        profiles.show(w.extra)
-        XCTAssertTrue(profiles.active === w.extra)
+        profiles.show(extra.id)
+        XCTAssertTrue(profiles.active === extra)
         XCTAssertTrue(profiles.own === w.own)
         XCTAssertNotNil(w.own.templates.create(reminding("Still open")))
-        profiles.show(profiles.own)
+        profiles.show(.own)
         XCTAssertTrue(profiles.active === w.own)
     }
 
@@ -340,15 +350,16 @@ final class ProfileStorageTests: XCTestCase {
     /// a view left holding the other person's row dies here.
     func testTheTabsMoveBetweenTwoDatabases() async throws {
         let w = try makeWorld()
+        let (profiles, extra) = people(in: w)
         XCTAssertNotNil(w.own.templates.create(reminding("Mine")))
-        XCTAssertNotNil(w.extra.templates.create(reminding("Theirs")))
-        let profiles = Profiles(own: w.own)
+        XCTAssertNotNil(extra.templates.create(reminding("Theirs")))
         let probe = RoutineProbe()
         let view = AppRootView()
             .background { ProfileProbeView(profiles: profiles, probe: probe) }
             .environment(w.clock)
             .environment(w.settings)
             .environment(profiles)
+            .environment(ReminderTaps())
             .environment(DeviceStore())
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }.first)
@@ -359,15 +370,15 @@ final class ProfileStorageTests: XCTestCase {
 
         try await waitUntil { probe.names == ["Mine"] }
         for round in 0..<10 {
-            profiles.show(w.extra)
+            profiles.show(extra.id)
             try await waitUntil { probe.names == ["Theirs"] }
             XCTAssertNotNil(w.own.templates.recordLoggedSession(.hangManual), "round \(round)")
-            profiles.show(w.own)
+            profiles.show(.own)
             try await waitUntil { probe.names == ["Mine"] }
-            XCTAssertNotNil(w.extra.templates.recordLoggedSession(.hangManual), "round \(round)")
+            XCTAssertNotNil(extra.templates.recordLoggedSession(.hangManual), "round \(round)")
         }
         XCTAssertEqual(w.own.templates.unattributedHangsToday, 10)
-        XCTAssertEqual(w.extra.templates.unattributedHangsToday, 10)
+        XCTAssertEqual(extra.templates.unattributedHangsToday, 10)
     }
 
     // MARK: - A reminder tap
