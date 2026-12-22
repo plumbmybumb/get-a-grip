@@ -21,9 +21,12 @@ import run.nuri.getagrip.ui.runner.ReleaseCorner
 import run.nuri.getagrip.ui.runner.ReleaseDisplayFrame
 import run.nuri.getagrip.ui.runner.ReleaseWindowGeometry
 import run.nuri.getagrip.ui.runner.releaseScreenOutline
+import run.nuri.getagrip.ui.runner.releaseScreenRing
 import run.nuri.getagrip.ui.runner.releaseWindowGeometry
+import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -169,6 +172,38 @@ class ReleaseScreenGeometryTests {
         assertEquals(Color.TRANSPARENT, bitmap.getPixel(6, 100))
         assertEquals(Color.TRANSPARENT, bitmap.getPixel(60, 100))
         assertEquals(Color.TRANSPARENT, bitmap.getPixel(0, 0), "Do not paint outside the physical curve")
+    }
+
+    @Test fun theFinishedRingIsTheClippedStroke() {
+        val curved = Path().apply { addRoundRect(RectF(0f, 0f, 120f, 200f), 28f, 28f, Path.Direction.CW) }
+        val outlines = listOf(
+            outline(ReleaseWindowGeometry(null, unequalCorners)),
+            outline(ReleaseWindowGeometry(curved, emptyList())),
+            outline(ReleaseWindowGeometry(null, emptyList())),
+            // Split screen: one half of the display, its new seam square.
+            outline(ReleaseWindowGeometry(curved, emptyList()), height = 90f),
+            outline(ReleaseWindowGeometry(curved, emptyList()), height = 90f, y = 110f),
+        )
+        for ((which, path) in outlines.withIndex()) for (width in listOf(6f, 8f, 12f)) for (alpha in listOf(255, 166)) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(255, 140, 0); this.alpha = alpha }
+            val clipped = Bitmap.createBitmap(120, 200, Bitmap.Config.ARGB_8888).also {
+                val canvas = Canvas(it)
+                canvas.clipPath(path)
+                canvas.drawPath(path, Paint(paint).apply { style = Paint.Style.STROKE; strokeWidth = width })
+            }
+            val ring = assertNotNull(releaseScreenRing(path, width), "outline $which at $width")
+            val filled = Bitmap.createBitmap(120, 200, Bitmap.Config.ARGB_8888).also { Canvas(it).drawPath(ring, paint) }
+            for (y in 0 until 200) for (x in 0 until 120) {
+                val off = abs(Color.alpha(clipped.getPixel(x, y)) - Color.alpha(filled.getPixel(x, y)))
+                // Two ways of softening the same edge: an eighth of a pixel apart at the most.
+                assertTrue(off <= 32, "outline $which at $width differs by $off at $x, $y")
+            }
+        }
+    }
+
+    @Test fun noRingWhereThereIsNothingToOutline() {
+        assertNull(releaseScreenRing(Path(), 8f), "the caller clips, as before")
+        assertNull(releaseScreenRing(outline(ReleaseWindowGeometry(null, unequalCorners), width = 0f), 8f))
     }
 
     @Test fun nativeResolutionMismatchDoesNotDrawAnInsetRectangleOnTheLogicalDisplay() {
