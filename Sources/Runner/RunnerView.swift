@@ -1834,7 +1834,9 @@ struct RunnerView: View {
         Button(action: action) {
             DockActionLabel(title: title, systemImage: systemImage)
             .lineLimit(shrinks ? 1 : nil)
-            .minimumScaleFactor(shrinks ? HoldToEndButton.restingScale : 1)
+            // A step below what the row is told: smaller type is set looser, and "Passer le
+            // tirage" truncated at exactly the floor.
+            .minimumScaleFactor(shrinks ? HoldToEndButton.restingScale - 0.05 : 1)
             .font(.system(.subheadline, weight: .semibold))
             .foregroundStyle(enabled ? tint : Ink.tertiary.opacity(0.5))
             .actionLabelLayout(fullWidth: true, fillsRowHeight: true)
