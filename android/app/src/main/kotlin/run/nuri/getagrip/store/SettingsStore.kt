@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import run.nuri.getagrip.engine.GaugeKind
 import run.nuri.getagrip.runner.CueSoundLevel
+import run.nuri.getagrip.runner.SessionVibration
 import java.util.UUID
 import run.nuri.getagrip.ui.units.WeightUnit
 import run.nuri.getagrip.ui.units.WeightUnits
@@ -187,6 +188,8 @@ class SettingsStore(
         /// iOS's keys: Settings' Sound card — see `CueSoundLevel`.
         val cueSoundEnabledKey = booleanPreferencesKey("cueSoundEnabled")
         val cueVolumeKey = doublePreferencesKey("cueVolume")
+        /// See `SessionVibration`.
+        val sessionVibrationEnabledKey = booleanPreferencesKey("sessionVibrationEnabled")
         val profileListKey = stringPreferencesKey("profiles")
     }
 
@@ -204,12 +207,16 @@ class SettingsStore(
         (loaded[cueVolumeKey] ?: 1.0).let { if (it.isFinite()) it.coerceIn(0.0, 1.0) else 1.0 }
     )
 
+    private var vibration: Boolean by mutableStateOf(loaded[sessionVibrationEnabledKey] ?: true)
+
     init {
         CueSoundLevel.enabled = cueSound
         CueSoundLevel.volume = cueLevel.toFloat()
+        SessionVibration.enabled = vibration
     }
 
-    /// Whether the cue tones play at all. Off leaves every haptic in place.
+    /// Whether the cue tones play at all. Off leaves every vibration in place: that is
+    /// `sessionVibrationEnabled`.
     val cueSoundEnabled: Boolean get() = cueSound
 
     /// The cues' own level, 0…1, multiplied into every tone. Kept while sound is off, so
@@ -227,6 +234,16 @@ class SettingsStore(
         cueLevel = level
         CueSoundLevel.volume = level.toFloat()
         write { it[cueVolumeKey] = level }
+    }
+
+    /// Whether a session vibrates on this device: a workout, a max test, a critical force
+    /// test. A button still answers its own tap.
+    val sessionVibrationEnabled: Boolean get() = vibration
+
+    fun setSessionVibrationEnabled(value: Boolean) {
+        vibration = value
+        SessionVibration.enabled = value
+        write { it[sessionVibrationEnabledKey] = value }
     }
 
     val weightUnit: WeightUnit get() = WeightUnits.current
