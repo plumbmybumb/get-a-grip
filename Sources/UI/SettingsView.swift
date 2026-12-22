@@ -53,6 +53,7 @@ struct SettingsView: View {
             bodyWeightCard.staggerIn(3)
             soundCard.staggerIn(4)
             remindersCard.staggerIn(4)
+            BackupCard().staggerIn(5)
             // ABOVE About: About is the statements the app OWES you (storage,
             // attribution, licence); a door out to a person is an action, not small print.
             SupportCard().staggerIn(5)
