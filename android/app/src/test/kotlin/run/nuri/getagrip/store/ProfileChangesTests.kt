@@ -157,7 +157,7 @@ class ProfileChangesTests {
         val run = Run().started()
         assertEquals(emptyList(), run.profiles.peopleWithRoutines(), "nobody else is here")
         val morning = assertNotNull(run.profiles.own.templates.create(routine("Morning").copy(remindersEnabled = true)))
-        val evening = assertNotNull(run.profiles.own.templates.create(routine("Evening")))
+        val evening = assertNotNull(run.profiles.own.templates.create(routine("Evening").copy(remindersEnabled = false)))
         val zoe = run.add("Zoe")
         val alex = run.add("Alex")
         assertEquals(listOf(ProfileID.own), run.profiles.peopleWithRoutines(), "Zoe has none to give")
