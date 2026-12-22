@@ -1,0 +1,76 @@
+# Backup file, version 1
+
+A person's data as one text file, the same on iPhone and Android. The code is
+`Shared/Engine/Backup*.swift` and its twin `android/engine/.../Backup*.kt`: a writer, a
+reader and one table of fields that both use. `Fixtures/backup/` holds the two together.
+
+## The file
+
+UTF-8, one JSON object per line, `.jsonl`. Every line has a `type`.
+
+1. A header.
+2. The rows, one per line: routines, workouts, maxes, critical force tests, each kind by the
+   date it was made, started or recorded, then by id. A reader takes them in any order.
+3. The counts.
+
+```
+{"bodyMassKg":68.45,"exportedAt":1766300000123,"profileName":"Ann","type":"backup","version":1}
+{"durationSeconds":0,"edgeMM":20,"fingersRaw":"IMRL","id":"…","kg":48.35,…,"type":"max"}
+{"criticalForce":0,"max":1,"routine":0,"type":"end","workout":0}
+```
+
+`profileName` is there if the profile was ever renamed, and `bodyMassKg` if one was entered.
+Units, sound, the gauge, a routine being written and an unsaved session are not in the file.
+
+A row's fields are the stored columns under their own names. A stored JSON blob (`setsData`,
+`planData`, `resultsData`, `repsData`, the reminders) is nested JSON, and a recorded trace is
+base64. An empty column is left out. Both apps write the same bytes for the same data: sorted
+keys, no spaces, `/` escaped, and the shortest number that reads back the same.
+
+## What a field accepts
+
+| Field | Accepted |
+| --- | --- |
+| Dates | Whole milliseconds since 1970, rounded down, from 2015 to two days ahead. `dayKey` is a day number in the same span |
+| Kilograms | 0 to 1,000, also inside the blobs |
+| Other numbers | The app's own range in a routine's columns. Elsewhere 0 to 100,000 for whole numbers, 0 to 1,000,000 for seconds and kg·s |
+| Ids | 36 characters, any case. Written in upper case |
+| Words: hand mode, hand, position, target basis, source, session kind, outcome | A letter, then up to 31 letters or digits. Known or not, stored unchanged |
+| A named exercise | `~` and a name that is already clean |
+| `fingersRaw` | The letters of `IMRLT`, each once at most, in that order |
+| `protocolKey` | Seconds on, seconds off, pulls: `7:3x24` |
+| Names | Cleaned like the name in a share code and cut to 60 characters |
+| Notes | Cut to 2,000 characters. Control characters other than line breaks and tabs are dropped |
+
+A name or note is never a reason to lose a row. `null` means the same as absent. The JSON has
+to be strict: no repeated keys, no `NaN`, nothing nested deeper than 64.
+
+## What a reader does
+
+| Found | Result |
+| --- | --- |
+| No readable header first | The whole file is refused: `notABackup` |
+| A version above 1 | Refused: `newerVersion`, which asks for an update |
+| More than 128 MB | Refused: `fileTooLarge` |
+| More than 500 routines, 20,000 workouts, 20,000 maxes or 2,000 tests | Refused: `tooManyRows` |
+| No counts, counts that do not add up, or anything after them | Refused: `incomplete` |
+| A damaged row, a field out of range, a line over 1 MB, more than 200 sets, a trace over 64 KB | The row is skipped and counted |
+| An unknown `type`, or an id that already came | The row is skipped and counted |
+| An unknown field | The field is skipped and counted |
+
+The counts must add up to the lines between the first and the last, skipped ones included. A
+later version that adds a kind of row adds its count too, so this reader can still tell that
+the file is whole. Blank lines, Windows line ends and a byte order mark are allowed.
+
+The writer applies the same checks to every row. A row that fails one is left out and counted,
+never dropped in silence.
+
+## Changing it
+
+- **A new stored column or blob field** goes into the table of fields on both platforms.
+  `BackupColumnsTests` and `BackupFormatTests` fail until it does. Make it optional, or older
+  files lose the row.
+- **The version** goes up only when an older app would misread the file.
+- **`cases.json`** holds the damaged and hostile input, with what both apps must make of it. A
+  row case replaces `find` with `put` in one of the `lines`. `reads` is what stands there after
+  a round trip, or null when the row is skipped.
