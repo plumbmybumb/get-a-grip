@@ -12,7 +12,7 @@ import XCTest
 @MainActor
 final class ContainerTests: XCTestCase {
 
-    /// The literal every rung of `makeContainer` must pass, and the on-disk filename.
+    /// The literal every rung of `ProfileStorage.ownConfigurations` must pass, and the on-disk filename.
     /// Changing it does not migrate anything — it opens a brand new empty store, which
     /// looks exactly like total data loss.
     private static let storeName = "Doigt"

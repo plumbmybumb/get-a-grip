@@ -122,7 +122,9 @@ private final class RunnerCuePreviewState {
         draft.plan.waitForReleaseBeforeRest = true
         template = SessionTemplate(draft: draft, sortIndex: 0)
         store = TemplateStore(context: container.mainContext, clock: DayClock(),
-                              settings: settings, storageMode: .localOnly)
+                              settings: settings, personal: PersonalSettings(),
+                              storageMode: .localOnly, reminders: nil,
+                              unsavedSessions: UnsavedSessionDraftStore(directory: .temporaryDirectory))
         device = DeviceStore(client: client)
         device.connect()
         session = RunnerSession(template: template, device: device, timerOnly: timerOnly,

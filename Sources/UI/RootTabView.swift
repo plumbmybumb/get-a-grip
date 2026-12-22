@@ -4,13 +4,15 @@
 import SwiftUI
 
 struct RootTabView: View {
+    /// The root's, so a link can bring Today forward and a change of profile keeps the tab.
+    @Binding var selection: Int
     /// Read only for `saveError`. Routines themselves are never fetched here — the
     /// screens use `@Query`, which tracks CloudKit merges live.
     @Environment(TemplateStore.self) private var templates
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var selection: Int = {
+    static let launchTab: Int = {
         #if DEBUG
         // Headless UI verification: `-tab N` preselects a tab (simctl can't tap).
         let args = ProcessInfo.processInfo.arguments
@@ -77,32 +79,6 @@ struct RootTabView: View {
         } message: {
             Text(templates.saveError ?? "")
         }
-        // A shared routine, arriving from outside. `isRoutineLink` is asked FIRST so
-        // a link for some other handler is left alone.
-        //
-        // The URL goes into the store's INBOX and `TodayView` presents it. Presenting
-        // from here tore down whichever full-screen cover a descendant had up (a
-        // running session died unlogged, a dirty builder lost its edits), because
-        // both views resolve to the same presenting controller; only TodayView can
-        // see its own covers.
-        //
-        // Onto Today FIRST, where the import lands.
-        .onOpenURL { url in
-            guard RoutineShare.isRoutineLink(url) else { return }
-            withAnimation(Motion.state(reduceMotion)) { selection = 0 }
-            templates.receiveShareLink(url)
-        }
-        #if DEBUG
-        // Headless: `-openShareLink <url>` delivers a routine link with no system
-        // "Open in…" prompt to tap through (`simctl openurl` raises one).
-        .task {
-            let args = ProcessInfo.processInfo.arguments
-            if let i = args.firstIndex(of: "-openShareLink"), i + 1 < args.count,
-               let url = URL(string: args[i + 1]), RoutineShare.isRoutineLink(url) {
-                templates.receiveShareLink(url)
-            }
-        }
-        #endif
         // Ceiling only: clamping the FLOOR forces reduced text back up to Large; the
         // ceiling protects the runner's fixed-height hero. The app's ONE clamp —
         // never re-clamp downstream.
@@ -110,7 +86,7 @@ struct RootTabView: View {
         .tint(Accent.graphite)   // chrome is ink; bleu and red carry the signals
         // A session that finished but was neither saved nor discarded before the app
         // died is offered back once, at launch — see `UnsavedSessionDraft`.
-        .unsavedSessionRecovery { draft in
+        .unsavedSessionRecovery(store: templates.unsavedSessions) { draft in
             templates.recordSession(plan: draft.plan,
                                     template: draft.templateID.flatMap { templates.routine(id: $0) },
                                     reps: draft.reps,

@@ -71,7 +71,9 @@ private final class SummaryPreviewState {
             try! container.mainContext.save()
         }
         store = TemplateStore(context: container.mainContext,
-            clock: DayClock(), settings: SettingsStore(), storageMode: .localOnly)
+            clock: DayClock(), settings: SettingsStore(), personal: PersonalSettings(),
+            storageMode: .localOnly, reminders: nil,
+            unsavedSessions: UnsavedSessionDraftStore(directory: .temporaryDirectory))
     }
 }
 #endif

@@ -202,13 +202,13 @@ struct RunnerView: View {
             }
             #endif
             // The maxes are read ONCE, here — a session's targets must not move because
-            // a max was recorded on another device mid-workout. `.standard` drafts keep a
+            // a max was recorded on another device mid-workout. The draft store keeps a
             // finished session on disk until saved or discarded, surviving process death.
             let new = RunnerSession(template: template, device: device,
                                     maxes: templates.maxTable,
                                     criticalForces: templates.currentCriticalForces,
                                     timerOnly: timerOnly,
-                                    draftStore: .standard)
+                                    draftStore: templates.unsavedSessions)
             new.weightUnit = weightUnit
             session = new
             new.begin()
