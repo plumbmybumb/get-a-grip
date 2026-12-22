@@ -231,6 +231,11 @@ class AndroidAlarmScheduler(
 object ReminderAlarms {
     const val channelId = "reminders"
     const val action = "run.nuri.getagrip.REMINDER"
+
+    /// What tapping a posted reminder opens the app with — see `openIntent`.
+    const val openAction = "run.nuri.getagrip.OPEN_REMINDER"
+    private const val openRequestCode = 1
+
     const val extraIdentifier = "identifier"
     const val extraTitle = "title"
     const val extraBody = "body"
@@ -240,6 +245,23 @@ object ReminderAlarms {
     /// Fifteen minutes: a habit nudge does not need the exact minute (see the planner's
     /// note on `SCHEDULE_EXACT_ALARM`).
     const val windowMillis: Long = 15 * 60 * 1000L
+
+    /// The app, opened by a reminder, and saying so: reminders are yours, whoever is on
+    /// screen. A request code of its OWN, because the live session card opens the same
+    /// Activity: sharing one, whichever was made last would decide what both open.
+    fun openIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+        context,
+        openRequestCode,
+        Intent(context, MainActivity::class.java)
+            .setAction(openAction)
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /// Not when Recents replays the intent that first opened the task: that is nobody
+    /// tapping a reminder — see `ShareLinkRouting`.
+    fun isTap(action: String?, flags: Int = 0): Boolean =
+        action == openAction && flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
 
     /// The first firing of `hour:minute` after `from`, skipped once more when suppressed
     /// AND still inside the current training day.
@@ -348,18 +370,11 @@ class ReminderReceiver : BroadcastReceiver() {
         ) return
 
         ReminderAlarms.ensureChannel(context)
-        val open = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java)
-                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
         val notification = NotificationCompat.Builder(context, ReminderAlarms.channelId)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(title)
             .setContentText(body)
-            .setContentIntent(open)
+            .setContentIntent(ReminderAlarms.openIntent(context))
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

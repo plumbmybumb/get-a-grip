@@ -6,6 +6,7 @@ package run.nuri.getagrip.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.staticCompositionLocalOf
 import run.nuri.getagrip.runner.FinishedSessionDraftStore
@@ -14,17 +15,24 @@ import run.nuri.getagrip.store.LocalPersonSettings
 import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.store.ProfileID
 import run.nuri.getagrip.store.ProfileWorld
+import run.nuri.getagrip.store.Profiles
 
 /// **Everything below belongs to one person**: the store, the feed, their own settings and
 /// their unsaved session all come from here, and nowhere else in the UI.
 @Composable
-fun ProfileRoot(world: ProfileWorld, content: @Composable () -> Unit) {
+fun ProfileRoot(
+    world: ProfileWorld,
+    /// See `LocalExtraName`.
+    extraName: String? = null,
+    content: @Composable () -> Unit,
+) {
     ProfileState(world.id) {
         CompositionLocalProvider(
             LocalTemplateStore provides world.templates,
             LocalHistoryFeed provides world.historyFeed,
             LocalPersonSettings provides world.settings,
             LocalSessionDrafts provides world.sessionDrafts,
+            LocalExtraName provides extraName,
             content = content,
         )
     }
@@ -37,6 +45,14 @@ fun ProfileRoot(world: ProfileWorld, content: @Composable () -> Unit) {
 internal fun ProfileState(id: ProfileID, content: @Composable () -> Unit) {
     rememberSaveableStateHolder().SaveableStateProvider(id.stateKey, content)
 }
+
+/// **Whose training this is, when it is not yours**; null when it is. What a screen names
+/// itself with, and how it knows to leave out what is only yours: reminders, the rating ask.
+val LocalExtraName: ProvidableCompositionLocal<String?> = compositionLocalOf { null }
+
+/// Everybody, for the menu that changes who is on screen. Null outside the real app, where
+/// there is nobody to change to.
+val LocalProfiles: ProvidableCompositionLocal<Profiles?> = staticCompositionLocalOf { null }
 
 /// Where the person on screen keeps a session that finished and was never saved. Null
 /// outside the real app, where there is nowhere to write one.

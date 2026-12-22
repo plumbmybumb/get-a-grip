@@ -20,6 +20,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -162,14 +163,13 @@ internal val Context.settingsDataStore: DataStore<Preferences> by preferencesDat
 /// **Fire-and-forget, but IN ORDER.** Separate `launch`es on the IO pool let an older write
 /// land last: a draft stash came back after Save cleared it, and a replan's reminder-id
 /// list (what the NEXT replan cancels from) was overwritten by its predecessor. All writes
-/// go through ONE `SerialWriteLane`.
+/// go through ONE `SerialWriteLane`; `setProfileList` alone is awaited.
 @Stable
 class SettingsStore(
     context: Context,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val dataStore: DataStore<Preferences> = context.applicationContext.settingsDataStore,
 ) : GaugeKindStore, RoutineSettings, ReminderLedger {
-
-    private val dataStore = context.applicationContext.settingsDataStore
 
     private companion object {
         /// **These keys and raw values are a STORAGE FORMAT**: renaming one silently resets
@@ -187,6 +187,7 @@ class SettingsStore(
         /// iOS's keys: Settings' Sound card — see `CueSoundLevel`.
         val cueSoundEnabledKey = booleanPreferencesKey("cueSoundEnabled")
         val cueVolumeKey = doublePreferencesKey("cueVolume")
+        val profileListKey = stringPreferencesKey("profiles")
     }
 
     /// One blocking read for every key, rather than one per accessor on the same file.
@@ -287,6 +288,31 @@ class SettingsStore(
 
     private class ExtraSettings(person: PersonSettings, device: DeviceFlags) :
         RoutineSettings, PersonSettings by person, DeviceFlags by device
+
+    // MARK: - Who trains here
+
+    /// Observable: a name changes on every screen that shows it.
+    var profileList: ProfileList by mutableStateOf(ProfileList.fromText(loaded[profileListKey]))
+        private set
+
+    /// **Awaited, unlike every other write here, and false when it did not land**: a person
+    /// is only gone once the mark that deletes them is on disk, so the cache follows the file
+    /// rather than leading it. `forgetting` removes those people's own values in the same
+    /// write.
+    suspend fun setProfileList(value: ProfileList, forgetting: List<ProfileID> = emptyList()): Boolean {
+        try {
+            dataStore.edit { prefs ->
+                prefs[profileListKey] = value.toText()
+                forgetting.forEach { StoredPersonSettings.forget(it, prefs) }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            return false
+        }
+        profileList = value
+        return true
+    }
 
     // MARK: - Writes
     //
@@ -396,6 +422,15 @@ private class StoredPersonSettings(
         val kg = value?.takeIf { it > 0 && it.isFinite() }
         weight = kg
         write { if (kg == null) it.remove(bodyWeightKgKey) else it[bodyWeightKgKey] = kg }
+    }
+
+    companion object {
+        /// Everything a deleted person had here: whatever is stored under their id.
+        fun forget(id: ProfileID, prefs: MutablePreferences) {
+            if (id.isOwn) return
+            val suffix = id.settingsKey("")
+            prefs.asMap().keys.filter { it.name.endsWith(suffix) }.forEach { prefs -= it }
+        }
     }
 }
 

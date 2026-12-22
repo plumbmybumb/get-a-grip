@@ -237,6 +237,32 @@ class ReviewRequestTests {
         assertEquals(0, prompts(), "never twice")
     }
 
+    /// Somebody else's fifth session is not yours, and the ask stays there for you.
+    @Test fun somebodyElseIsNeverAsked() {
+        val templates = store()
+        runBlocking { repeat(4) { templates.saveRunnerSession() } }
+        val settings = SettingsStore(context, owner)
+        settings.setReviewRequested(false)
+        finishWrites()
+        var runnerOpen by mutableStateOf(false)
+        lateinit var composition: CoroutineScope
+        compose.setContent {
+            composition = rememberCoroutineScope()
+            CompositionLocalProvider(LocalTemplateStore provides templates, LocalSettingsStore provides settings,
+                LocalExtraName provides "Alex") {
+                GetAGripTheme { ReviewRequestDialog(rememberReviewRequest(runnerOpen)) }
+            }
+        }
+        compose.runOnIdle { runnerOpen = true }
+        compose.waitForIdle()
+        onComposition(composition) { templates.saveRunnerSession() }
+        compose.runOnIdle { runnerOpen = false }
+        compose.mainClock.advanceTimeBy(REVIEW_PROMPT_DELAY_MILLIS + 100)
+        compose.waitForIdle()
+        assertEquals(0, compose.onAllNodesWithText("Rate Get a Grip").fetchSemanticsNodes().size)
+        assertFalse(settings.reviewRequested)
+    }
+
     /// The counter is the STORE's. Somebody shown after five saves of their own has not just
     /// saved one, nor has a session they then discard.
     @Test fun changingWhoIsOnScreenIsNotASavedSession() {

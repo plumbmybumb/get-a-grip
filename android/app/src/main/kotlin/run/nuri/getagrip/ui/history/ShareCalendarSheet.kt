@@ -108,6 +108,8 @@ data class ShareCalendarRequest(
     val title: String,
     val today: DayStamp,
     val bestPull: ShareCalendarBestPull?,
+    /// Whose it is, for the file name, when it is not yours.
+    val extraName: String? = null,
 )
 
 /// A VALUE snapshot of the winning current max: the sheet observes no store, so a max
@@ -250,7 +252,7 @@ fun ShareCalendarSheet(request: ShareCalendarRequest, onClose: () -> Unit) {
                 exportSubmission.launch(scope) {
                     val png = capture(layer)
                     failure = if (png == null) context.tr(COULD_NOT_RENDER) else {
-                        if (saveToPhotos(context, png, request.title)) {
+                        if (saveToPhotos(context, png, request)) {
                             saved = style == exportedStyle && includeBestPull == exportedBestPull
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             null
@@ -270,7 +272,7 @@ fun ShareCalendarSheet(request: ShareCalendarRequest, onClose: () -> Unit) {
                     val png = capture(layer)
                     failure = when {
                         png == null -> context.tr(COULD_NOT_RENDER)
-                        shareImage(context, png) -> null
+                        shareImage(context, png, request.extraName) -> null
                         else -> context.tr("Sharing an image isn't available on this build.")
                     }
                 }
@@ -615,14 +617,15 @@ internal suspend fun encodeCalendarPng(bitmap: Bitmap): ByteArray? = withContext
 }
 
 /// MediaStore writes can take an arbitrary amount of time on external storage.
-private suspend fun saveToPhotos(context: Context, png: ByteArray, title: String): Boolean =
+private suspend fun saveToPhotos(context: Context, png: ByteArray, request: ShareCalendarRequest): Boolean =
     withContext(Dispatchers.IO) {
         runCatching {
             val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, "get-a-grip-${System.currentTimeMillis()}.png")
+                put(MediaStore.Images.Media.DISPLAY_NAME,
+                    exportFileName("get-a-grip-${System.currentTimeMillis()}.png", request.extraName))
                 put(MediaStore.Images.Media.MIME_TYPE, "image/png")
                 put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Get a Grip")
-                put(MediaStore.Images.Media.DESCRIPTION, title)
+                put(MediaStore.Images.Media.DESCRIPTION, request.title)
             }
             val uri = context.contentResolver
                 .insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@withContext false
@@ -632,13 +635,13 @@ private suspend fun saveToPhotos(context: Context, png: ByteArray, title: String
     }
 
 /// Share-cache writes run off main; the chooser still opens on the caller's UI context.
-private suspend fun shareImage(context: Context, png: ByteArray): Boolean = try {
+private suspend fun shareImage(context: Context, png: ByteArray, extraName: String?): Boolean = try {
     val uri = withContext(Dispatchers.IO) {
         // One share's files at a time: an earlier export's copy does not outlive the next
         // share, whichever sheet that share comes from. See `ShareCache`.
         ShareCache.purge(ShareCache.directory(context))
         val dir = File(context.cacheDir, SHARE_DIR).apply { mkdirs() }
-        val file = File(dir, "get-a-grip-5-weeks.png")
+        val file = File(dir, exportFileName("get-a-grip-5-weeks.png", extraName))
         file.writeBytes(png)
         FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     }

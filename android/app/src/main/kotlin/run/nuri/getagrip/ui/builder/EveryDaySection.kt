@@ -74,6 +74,8 @@ fun EveryDaySection(
     /// Not "can we post now": the ask happens on the first SAVE with reminders on, so a first-run
     /// builder is unpermitted simply because it has not asked yet.
     notificationsRefused: Boolean = false,
+    /// False for an extra person: reminders are only yours, so there is nothing to set.
+    offersReminders: Boolean = true,
     update: DraftUpdate,
 ) {
     val palette = LocalGripPalette.current
@@ -143,7 +145,7 @@ fun EveryDaySection(
                         ) { count -> update { it.setSessionsPerDay(count) } }
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (offersReminders) Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         ToggleRow(
                             title = tr("Remind me"),
                             checked = values.remindersEnabled,

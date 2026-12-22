@@ -83,6 +83,7 @@ class GetAGripApplication : Application() {
         storeScope.launch(Dispatchers.IO) {
             ShareCache.purge(ShareCache.directory(this@GetAGripApplication), ShareCache.staleAfterMillis)
         }
+        storeScope.launch { profiles.start() }
         storeScope.launch {
             val own = profiles.own
             Seeds.apply(own.database, intent)

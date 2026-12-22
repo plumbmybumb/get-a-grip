@@ -71,6 +71,12 @@ internal class RootPresentation : ViewModel() {
     /// DEBUG `previewCriticalForce` opens the test once per task, not on every recreation.
     var previewedCriticalForce: Boolean = false
 
+    /// Whether anything here is up. All of it belongs to the person it was opened for: their
+    /// grip, their draft, the store it saves to.
+    val isPresenting: Boolean
+        get() = building != null || newMax != null || editingMax != null || editingSharedMax != null ||
+            measuring != null || criticalForce != null || loggingSession
+
     /// The task went away with a test open: whatever it switched on goes off with it.
     override fun onCleared() {
         criticalForce?.teardown()

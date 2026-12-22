@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- System backup and device transfer include the Room database and DataStore.
+<!-- System backup and device transfer include every person's Room database, and DataStore,
+     which holds their names. A finished session nobody has saved is in neither.
      Availability and restoration depend on the device/provider and user settings.
      This is not live sync. The export cache is outside the included domains. -->
 <data-extraction-rules>
