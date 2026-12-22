@@ -35,8 +35,11 @@ struct SessionActivity: ActivityAttributes {
         var side: Side
         var phase: Phase
         var setNumber: Int
-        /// Which pull you are ON, matching the runner's own counter.
+        /// Which rep you are ON in this set, matching the runner's own counter.
         var repPosition: Int
+        /// Reps in the set, or nil on a card pushed before the app counted them: there
+        /// `repPosition` is a pull of the whole session and `plannedReps` its total.
+        var repTotal: Int? = nil
         /// The load this rep is aiming for, already resolved; nil when there is none.
         /// The TARGET, not the live reading: pushes happen only on state changes, so a live
         /// figure would sit confidently wrong between them. The target stays true all rep.
@@ -81,6 +84,8 @@ struct SessionActivity: ActivityAttributes {
     /// change what you should do with your hands.
     enum Phase: String, Codable, Hashable {
         case leadIn, armed, pulling, releasing, resting, paused
+        /// The few seconds between the two hands of one rep.
+        case switching
 
         var word: String {
             switch self {
@@ -90,14 +95,17 @@ struct SessionActivity: ActivityAttributes {
             case .releasing: String(localized: "Let go")
             case .resting: String(localized: "Rest")
             case .paused:  String(localized: "Paused")
+            case .switching: String(localized: "Switch hands")
             }
         }
 
         /// Whether the hand should read as "do this NOW" or "this is what's coming".
-        var isActive: Bool { self == .pulling || self == .armed }
+        var isActive: Bool { self == .pulling || self == .armed || self == .switching }
 
         /// Let-go waits for the load to drop; its following rest has not begun yet.
-        var runsCountdown: Bool { self == .leadIn || self == .pulling || self == .resting }
+        var runsCountdown: Bool {
+            self == .leadIn || self == .pulling || self == .resting || self == .switching
+        }
     }
 }
 
@@ -118,7 +126,7 @@ extension SessionActivity.Phase {
         case .armed:   StatusTint.armed     // amber: waiting on YOU to take the load
         case .pulling: StatusTint.engaged   // bleu: force is on and the clock is running
         case .releasing, .resting: StatusTint.calm
-        case .paused:  StatusTint.armed     // also "waiting on you" — the app agrees
+        case .paused, .switching: StatusTint.armed   // also "waiting on you" — the app agrees
         }
     }
 
@@ -130,7 +138,7 @@ extension SessionActivity.Phase {
     var cardTint: Color {
         switch self {
         case .leadIn, .releasing, .resting: Color(hex: "161A20")   // near-black slate
-        case .armed:            Color(hex: "3A2408")   // deep amber
+        case .armed, .switching: Color(hex: "3A2408")   // deep amber
         case .pulling:          Color(hex: "0E2740")   // deep bleu
         case .paused:           Color(hex: "24282F")
         }
