@@ -201,9 +201,8 @@ private fun PanelCard(
             color = palette.inkPrimary,
         )
 
-        CapsLabel(tr("GRIP"))
         Column {
-            PositionChipRow(grip, exercises, onChange = onChange)
+            PositionChipRow(tr("GRIP"), grip, exercises, onChange = onChange)
 
             FingerGripControls(grip, PaddingValues(top = 12.dp), spacing = 12.dp) { shown ->
                 IntValueRow(

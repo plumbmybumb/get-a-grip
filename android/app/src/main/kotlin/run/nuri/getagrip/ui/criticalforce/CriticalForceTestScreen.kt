@@ -473,10 +473,7 @@ private fun Setup(request: CriticalForceTestRequest) {
                         FingerPips(grip.fingers, grip.position) { request.grip = request.grip.withFingers(it) }
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CapsLabel(tr("POSITION"))
-                    PositionChipRow(request.grip, rememberUsedExercises()) { request.grip = it }
-                }
+                PositionChipRow(tr("POSITION"), request.grip, rememberUsedExercises()) { request.grip = it }
             }
         }
     }

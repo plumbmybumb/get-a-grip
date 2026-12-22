@@ -115,10 +115,7 @@ fun NewMaxSheet(
                         FingerPips(grip.fingers, grip.position) { draft.grip = draft.grip.withFingers(it) }
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CapsLabel(tr("GRIP"))
-                    PositionChipRow(draft.grip, rememberUsedExercises()) { draft.grip = it }
-                }
+                PositionChipRow(tr("GRIP"), draft.grip, rememberUsedExercises()) { draft.grip = it }
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PrimaryButton(tr("Measure on the gauge"), modifier = Modifier.testTag("newMax.measure")) {

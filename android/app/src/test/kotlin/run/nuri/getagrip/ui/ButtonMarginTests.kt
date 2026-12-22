@@ -140,14 +140,14 @@ class ButtonMarginTests {
                         Column(Modifier.fillMaxSize().background(LocalGripPalette.current.field)
                             .verticalScroll(rememberScrollState()).padding(20.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                            PositionChipRow(GripSpec(), emptyList(), Modifier.testTag("positions")) {}
+                            PositionChipRow(context.tr("GRIP"), GripSpec(), emptyList(), Modifier.testTag("positions")) {}
                             HandModeChipRow(HandMode.alternateEachRep, Modifier.testTag("sequence")) {}
                             MaxHandPicker(Side.left, {}, Modifier.testTag("max-hand"))
                         }
                     }
                 }
             }
-            val groups = listOf("positions" to GripPosition.known.map { it.name } + context.tr("Other…"),
+            val groups = listOf("positions" to GripPosition.known.map { it.name },
                 "sequence" to HandMode.pickerCases.map { it.displayName },
                 "max-hand" to listOf(context.tr("Both hands"), context.tr("Left hand"), context.tr("Right hand")))
             for ((group, labels) in groups) for (label in labels) {

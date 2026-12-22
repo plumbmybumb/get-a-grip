@@ -260,8 +260,7 @@ private fun ChipsPreview() {
         ) {
             CapsLabel(tr("Sessions a day"))
             IntChipRow(listOf(1, 2, 3, 4), sessions) { sessions = it }
-            CapsLabel(tr("GRIP"))
-            PositionChipRow(grip, emptyList()) { grip = it }
+            PositionChipRow(tr("GRIP"), grip, emptyList()) { grip = it }
             CapsLabel(tr("HANDS"))
             HandModeChipRow(hands) { hands = it }
         }

@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -31,15 +34,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
@@ -59,13 +65,16 @@ import run.nuri.getagrip.ui.theme.Motion
 import run.nuri.getagrip.ui.theme.rememberReduceMotion
 import java.time.Instant
 
-/// How the hand is set, then the exercises this person has named, then "Other…" to name one.
+/// How the hand is set, then the exercises this person has named. The heading carries
+/// "Other exercise…", which names one.
 ///
 /// Every place that builds a grip uses this row, and keeps its edge and finger controls in
 /// `FingerGripControls`. It hands back the whole grip rather than its position, because an
 /// exercise keeps no edge and no fingers for the way back: see `choose`.
 @Composable
 fun PositionChipRow(
+    /// The caps line above the chips: GRIP, or POSITION where a GRIP heading is already there.
+    heading: String,
     grip: GripSpec,
     /// `rememberUsedExercises`, from whoever has the store.
     exercises: List<GripPosition>,
@@ -91,13 +100,12 @@ fun PositionChipRow(
         onChange(hand.withPosition(position))
     }
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier) {
+        PositionHeader(heading) { naming = true }
         ChipGrid(
             base = 3,
-            content = options.map<GripPosition, @Composable (Modifier) -> Unit> { position ->
+            content = options.map { position ->
                 { cell -> Chip(position.name, position == grip.position, cell) { choose(position) } }
-            } + { cell ->
-                Chip(tr("Other…"), isSelected = false, cell.testTag("grip.other")) { naming = true }
             },
         )
         if (grip.position == GripPosition.fingerCurl) {
@@ -105,6 +113,7 @@ fun PositionChipRow(
                 tr("Start in half crimp and curl your fingers into the edge."),
                 style = MaterialTheme.typography.bodySmall,
                 color = LocalGripPalette.current.inkSecondary,
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
     }
@@ -113,6 +122,36 @@ fun PositionChipRow(
             naming = false
             typed = typed + exercise.rawValue
             choose(exercise)
+        }
+    }
+}
+
+/// The choice is drawn like `HandsHeader`'s, and ends where the first row of chips begins.
+/// Large text gives it a line of its own, where both words keep their size.
+@Composable
+private fun PositionHeader(heading: String, onOther: () -> Unit) {
+    val stacked = LocalDensity.current.fontScale >= 1.5f
+    val other: @Composable () -> Unit = {
+        TextButton(
+            onClick = onOther,
+            contentPadding = if (stacked) PaddingValues(0.dp) else ButtonDefaults.TextButtonContentPadding,
+            modifier = Modifier.heightIn(min = 44.dp).testTag("grip.other"),
+        ) {
+            Text(
+                tr("Other exercise…"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalGripPalette.current.graphite,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+    if (stacked) {
+        CapsLabel(heading)
+        other()
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CapsLabel(heading, Modifier.weight(1f))
+            other()
         }
     }
 }

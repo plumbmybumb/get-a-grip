@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -36,6 +37,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import run.nuri.getagrip.engine.FingerSet
 import run.nuri.getagrip.engine.GripPosition
 import run.nuri.getagrip.engine.GripSpec
@@ -56,8 +58,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/// Naming an exercise where a grip is chosen: the last chip, its name field, and what goes away
-/// with the fingers.
+/// Naming an exercise where a grip is chosen: the choice in the heading, its name field, and
+/// what goes away with the fingers.
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w393dp-h820dp-xhdpi")
@@ -163,11 +165,37 @@ class CustomExercisePickerTests {
         chip("Wrist flexion").assertExists()
     }
 
+    /// The six grips fill two rows, and only a name somebody gave adds a third.
+    @Test fun theChoiceStandsInTheHeadingAndTheGripsFillTwoRows() {
+        showPanel()
+        fun top(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().boundsInRoot
+        fun rows() = (GripPosition.known.map { it.name } + "Wrist flexion").flatMap { name ->
+            compose.onAllNodes(hasText(name) and hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot.top }
+        }.toSet().size
+        val other = top(compose.onNodeWithTag("grip.other"))
+        val heading = top(compose.onNodeWithText(tr("GRIP")))
+        assertTrue(heading.center.y in other.top..other.bottom && other.left >= heading.right, "$heading, $other")
+        assertEquals(2, rows())
+
+        // The first row begins where the choice ends, so its top edge is still its own.
+        val chips = GripPosition.known.take(3).map { chip(it.name) }
+        for (chip in chips) {
+            assertTrue(top(chip).top >= other.bottom, "${top(chip)} under $other")
+            chip.performTouchInput { click(Offset(width - 12f, 1f)) }
+            chip.assertIsSelected()
+        }
+        assertEquals(GripPosition.known[2], grip.position)
+        assertEquals(null, ShadowDialog.getLatestDialog())
+
+        name("Wrist flexion")
+        assertEquals(3, rows())
+    }
+
     /// Turning the phone over keeps the fingers to go back to and the name just given.
     @Test fun rotationKeepsTheNameAndTheFingersToGoBackTo() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
-            GetAGripTheme { PositionChipRow(grip, emptyList()) { grip = it } }
+            GetAGripTheme { PositionChipRow("GRIP", grip, emptyList()) { grip = it } }
         }
         name("Wrist flexion")
         assertEquals("Wrist flexion", grip.displayName)
@@ -186,7 +214,7 @@ class CustomExercisePickerTests {
         grip = exercise(names.first())
         showPanel(fontScale = 2f, exercises = names)
         capture("panel-french-largest-1")
-        for (name in names + tr("Other…")) chip(name).performScrollTo().assertIsDisplayed()
+        for (name in names + tr("Other exercise…")) chip(name).performScrollTo().assertIsDisplayed()
         compose.assertWordsFit("grip.panel")
         compose.onNodeWithText(tr("Done")).performScrollTo().assertIsDisplayed()
         capture("panel-french-largest-2")
