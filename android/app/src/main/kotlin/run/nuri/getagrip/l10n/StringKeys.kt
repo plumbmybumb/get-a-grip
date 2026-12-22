@@ -14,7 +14,7 @@ import run.nuri.getagrip.R
 // twice: once positioned (`%1$s · %2$s`) and once under the unpositioned
 // alias `:engine` writes, so both resolve to the one positioned resource.
 
-val STRING_KEYS: Map<String, Int> = buildMap(1491) {
+val STRING_KEYS: Map<String, Int> = buildMap(1492) {
     string_keysChunk0(this)
     string_keysChunk1(this)
     string_keysChunk2(this)
@@ -739,6 +739,7 @@ private fun string_keysChunk4(into: MutableMap<String, Int>) {
     into["I hope Frez will be with you for many years to come."] = R.string.s_i_hope_frez_will_be_with_you_for_many_years_to_come
     into["Idle"] = R.string.s_idle
     into["If you enjoy using Frez Dyno and would like to support the future of Frez, please consider trying Frez Pro."] = R.string.s_if_you_enjoy_using_frez_dyno_and_would_like_to_support_t
+    into["If you're enjoying it, please leave a review so other climbers can find it."] = R.string.a_if_you_re_enjoying_it_please_leave_a_review_so_other_cli
     into["Import"] = R.string.s_import
     into["Import a backup"] = R.string.s_import_a_backup
     into["Import into %s"] = R.string.s_import_into
@@ -789,10 +790,10 @@ private fun string_keysChunk4(into: MutableMap<String, Int>) {
     into["Left hand next"] = R.string.s_left_hand_next_328ac8
     into["Left next"] = R.string.s_left_next
     into["Left, right, left, right — %s"] = R.string.s_left_right_left_right
-    into["Let go"] = R.string.s_let_go_f2de3c
 }
 
 private fun string_keysChunk5(into: MutableMap<String, Int>) {
+    into["Let go"] = R.string.s_let_go_f2de3c
     into["Let go of the edge first."] = R.string.s_let_go_of_the_edge_first
     into["Let go when you are ready to finish."] = R.string.s_let_go_when_you_are_ready_to_finish
     into["Light"] = R.string.s_light
@@ -942,10 +943,10 @@ private fun string_keysChunk5(into: MutableMap<String, Int>) {
     into["Nothing is saved. The session is gone."] = R.string.s_nothing_is_saved_the_session_is_gone
     into["Nothing to export in this range."] = R.string.s_nothing_to_export_in_this_range
     into["Notification subscription failed"] = R.string.s_notification_subscription_failed_8aa8bb
-    into["Notification subscription failed: %s"] = R.string.s_notification_subscription_failed_cf86eb
 }
 
 private fun string_keysChunk6(into: MutableMap<String, Int>) {
+    into["Notification subscription failed: %s"] = R.string.s_notification_subscription_failed_cf86eb
     into["Notifications are off for Get a Grip."] = R.string.s_notifications_are_off_for_get_a_grip
     into["OH"] = R.string.s_oh
     into["OK"] = R.string.s_ok
@@ -1095,10 +1096,10 @@ private fun string_keysChunk6(into: MutableMap<String, Int>) {
     into["Right"] = R.string.s_right_954daa
     into["Right first"] = R.string.s_right_first
     into["Right hand"] = R.string.s_right_hand
-    into["Right hand first, then left, in each set."] = R.string.s_right_hand_first_then_left_in_each_set
 }
 
 private fun string_keysChunk7(into: MutableMap<String, Int>) {
+    into["Right hand first, then left, in each set."] = R.string.s_right_hand_first_then_left_in_each_set
     into["Right hand next"] = R.string.s_right_hand_next_861ec2
     into["Right next"] = R.string.s_right_next
     into["Right, left, right, left — %s"] = R.string.s_right_left_right_left
@@ -1248,10 +1249,10 @@ private fun string_keysChunk7(into: MutableMap<String, Int>) {
     into["Started"] = R.string.s_started
     into["Starts on the left hand"] = R.string.s_starts_on_the_left_hand
     into["Starts on the right hand"] = R.string.s_starts_on_the_right_hand
-    into["Status"] = R.string.s_status
 }
 
 private fun string_keysChunk8(into: MutableMap<String, Int>) {
+    into["Status"] = R.string.s_status
     into["Stays on this device, not in iCloud."] = R.string.s_stays_on_this_device_not_in_icloud
     into["Steady climbing to keep what you have, between easy mileage and your limit."] = R.string.s_steady_climbing_to_keep_what_you_have_between_easy_milea
     into["Still on the edge after the bell in %1\$d of %2\$d rests. That force isn't counted and shortens your rest."] = R.string.s_still_on_the_edge_after_the_bell_in_lld_of_lld_rests_tha
@@ -1401,10 +1402,10 @@ private fun string_keysChunk8(into: MutableMap<String, Int>) {
     into["Weight targets updated"] = R.string.s_weight_targets_updated
     into["Weight units"] = R.string.s_weight_units
     into["Weighted hangs"] = R.string.s_weighted_hangs
-    into["Weighted or max hangs done without the gauge."] = R.string.s_weighted_or_max_hangs_done_without_the_gauge
 }
 
 private fun string_keysChunk9(into: MutableMap<String, Int>) {
+    into["Weighted or max hangs done without the gauge."] = R.string.s_weighted_or_max_hangs_done_without_the_gauge
     into["Weiheng"] = R.string.s_weiheng
     into["What are you measuring?"] = R.string.s_what_are_you_measuring
     into["What it measures"] = R.string.s_what_it_measures

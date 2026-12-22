@@ -45,6 +45,7 @@
     <string name="a_the_test_keeps_running_while_the_gauge_is_connected">Le test continue tant que le capteur est connecté.</string>
     <string name="a_critical_force_kilograms_ffb6e1">%1$s, force critique %2$s kilogrammes</string>
     <string name="a_rate_on_google_play">Noter sur Google Play</string>
+    <string name="a_if_you_re_enjoying_it_please_leave_a_review_so_other_cli">Si l\'appli te plaît, laisse un avis pour aider d\'autres grimpeurs à la trouver.</string>
     <string name="a_rate_get_a_grip">Noter Get a Grip</string>
     <string name="a_reminder_time">Heure du rappel</string>
     <string name="a_start_next_session">Lancer la séance suivante</string>

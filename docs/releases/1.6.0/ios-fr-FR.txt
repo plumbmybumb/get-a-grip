@@ -6,3 +6,5 @@
 • La pause entre séries inclut maintenant le décompte : 60 s font vraiment 60 s, avec un seul décompte au lieu de deux.
 • L'écran de séance compte les répétitions de la série en cours. Les vibrations se coupent dans Réglages.
 • Défilement plus fluide sur iPhone Duo.
+
+Si Get a Grip te plaît, laisse un avis pour aider d'autres grimpeurs à le trouver.

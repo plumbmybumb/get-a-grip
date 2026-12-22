@@ -58,6 +58,7 @@ import run.nuri.getagrip.runner.WorkoutViewModel
 import run.nuri.getagrip.store.ProfileID
 import run.nuri.getagrip.store.ProfileList
 import run.nuri.getagrip.store.ProfileWorld
+import run.nuri.getagrip.store.PlayStoreListing
 import run.nuri.getagrip.store.ReminderAlarms
 import run.nuri.getagrip.store.WhatsNew
 import run.nuri.getagrip.store.settingsDataStore
@@ -329,6 +330,19 @@ class WhatsNewFlowTests {
         assertFalse(controller.get().isFinishing)
     }
 
+    /// The Play listing opens over the app, and the news is still there on the way back.
+    @Test fun askingForAReviewOpensThePlayListingAndLeavesItUp() {
+        anEarlierVersionWasHere()
+        launch()
+        assertItComes()
+        while (shadowOf(application).nextStartedActivity != null) Unit
+        compose.onNodeWithText(L10n.tr("If you're enjoying it, please leave a review so other climbers can find it."))
+            .performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(PlayStoreListing.marketUri(application.packageName), shadowOf(application).nextStartedActivity?.dataString)
+        compose.onNodeWithTag("whatsNew.continue").assertIsDisplayed()
+    }
+
     @Test fun turningThePhoneNeitherLosesItNorBringsItBack() {
         anEarlierVersionWasHere()
         launch()
@@ -431,6 +445,7 @@ class WhatsNewFlowTests {
             "Your own exercises", "Wrists, biceps, anything. Tap Other exercise… when you pick a grip.",
             "Backup", "Move your training to another device, from Settings.",
             "Set breaks now include the get-ready countdown.",
+            "If you're enjoying it, please leave a review so other climbers can find it.",
         )
     }
 }

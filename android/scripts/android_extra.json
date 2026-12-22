@@ -185,6 +185,11 @@
       "//": "Settings › Support and the one-time prompt's button. iOS says 'Rate on the App Store', which Android must never say — the generator skips that pair."
     },
     {
+      "en": "If you're enjoying it, please leave a review so other climbers can find it.",
+      "fr": "Si l'appli te plaît, laisse un avis pour aider d'autres grimpeurs à la trouver.",
+      "//": "The last line of What's new. Apple takes no review request but its own (guideline 5.6.1), so iOS says it in the App Store's release notes."
+    },
+    {
       "en": "Rate Get a Grip",
       "fr": "Noter Get a Grip",
       "//": "The title of the one-time rating ask after the fifth session. iOS shows the system prompt, whose words are Apple's; Android asks in its own dialog (see ReviewRequestPolicy)."

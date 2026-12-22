@@ -6,3 +6,5 @@
 • The break between sets now includes the get-ready countdown, so 60 s means 60 s, with one countdown instead of two.
 • The session screen counts the reps in the current set. Vibration can be turned off in Settings.
 • Smoother scrolling on iPhone Duo.
+
+If you're enjoying Get a Grip, please leave a review so other climbers can find it.

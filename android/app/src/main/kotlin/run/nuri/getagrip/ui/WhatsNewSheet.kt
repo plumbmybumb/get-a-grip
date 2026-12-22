@@ -5,12 +5,14 @@ package run.nuri.getagrip.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -33,10 +35,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +54,7 @@ import kotlinx.coroutines.withContext
 import run.nuri.getagrip.R
 import run.nuri.getagrip.store.LocalTemplateStore
 import run.nuri.getagrip.store.LocalWhatsNew
+import run.nuri.getagrip.store.PlayStoreListing
 import run.nuri.getagrip.ui.components.HandleMark
 import run.nuri.getagrip.ui.components.PalmGeometry
 import run.nuri.getagrip.ui.components.PrimaryButton
@@ -98,6 +103,7 @@ private const val CLEAR_FOR_MILLIS = 300L
 @Composable
 internal fun WhatsNewSheet(onClose: () -> Unit) {
     val palette = LocalGripPalette.current
+    val context = LocalContext.current
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     ModalBottomSheet(
@@ -134,6 +140,16 @@ internal fun WhatsNewSheet(onClose: () -> Unit) {
                 }
                 Text(tr("Set breaks now include the get-ready countdown."),
                     style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                // Android only: Apple takes no review request but its own (guideline 5.6.1).
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClickLabel = tr("Rate on Google Play")) { PlayStoreListing.open(context) },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(tr("If you're enjoying it, please leave a review so other climbers can find it."),
+                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                        color = palette.graphite)
+                }
             }
             PrimaryButton(tr("Continue"), modifier = Modifier.padding(vertical = 16.dp).testTag("whatsNew.continue")) {
                 scope.launch { state.hide() }.invokeOnCompletion { onClose() }

@@ -38,7 +38,7 @@ object ReviewRequestPolicy {
 }
 
 /// The app's own Google Play listing — the permanent "Rate on Google Play" row in Settings
-/// and the one-time prompt both open it.
+/// and the one-time prompt both open it, and the news of 1.6.0 does.
 object PlayStoreListing {
     /// The Play Store app's own scheme: opens the listing in the store, where the rating is.
     fun marketUri(packageName: String): String = "market://details?id=$packageName"
