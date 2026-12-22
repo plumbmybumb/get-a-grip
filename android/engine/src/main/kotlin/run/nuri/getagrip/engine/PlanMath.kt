@@ -328,9 +328,9 @@ object PlanMath {
     }
 
     /// The edge, only when every set agrees on one. null → the meta line omits it rather
-    /// than naming one of several.
+    /// than naming one of several. A custom exercise has no edge and no say in it.
     fun sharedEdgeMM(plan: SessionPlan): Int? {
-        val edges = plan.executable.sets.map { it.grip.edgeMM }
+        val edges = plan.executable.sets.filter { !it.grip.position.isExercise }.map { it.grip.edgeMM }
         val first = edges.firstOrNull() ?: return null
         return if (edges.all { it == first }) first else null
     }

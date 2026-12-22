@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -53,7 +54,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -61,6 +64,8 @@ import java.time.Instant
 import java.util.UUID
 import run.nuri.getagrip.engine.FingerSet
 import run.nuri.getagrip.engine.GripSpec
+import run.nuri.getagrip.engine.HandTotals
+import run.nuri.getagrip.engine.HandTotalsPair
 import run.nuri.getagrip.engine.L10n
 import run.nuri.getagrip.engine.PlanMath
 import run.nuri.getagrip.engine.RPE
@@ -68,7 +73,9 @@ import run.nuri.getagrip.engine.RepOutcome
 import run.nuri.getagrip.engine.RepSummary
 import run.nuri.getagrip.engine.SessionPlan
 import run.nuri.getagrip.engine.Side
+import run.nuri.getagrip.engine.TrainingLoad
 import run.nuri.getagrip.engine.roundToIntSaturating
+import run.nuri.getagrip.l10n.trQuantity
 import run.nuri.getagrip.runner.MaxCandidate
 import run.nuri.getagrip.runner.SessionOutcome
 import run.nuri.getagrip.runner.WorkoutSummaryState
@@ -168,7 +175,9 @@ fun SessionSummaryScreen(
                 }
             }
 
-            SetBreakdown(reps, palette, state.setsExpanded) { state.setsExpanded = !state.setsExpanded }
+            SetBreakdown(reps, palette, state.setsExpanded, hands = remember(outcome) { TrainingLoad.handTotals(reps) }) {
+                state.setsExpanded = !state.setsExpanded
+            }
         }
         // This sibling reserves its own space; expanded details scroll above the actions.
         Column(
@@ -476,15 +485,121 @@ private fun GradeCard(grade: RPE?, palette: GripPalette, onPick: (RPE?) -> Unit)
     }
 }
 
+/// Left beside right: what each hand pulled, held and read (iOS `SessionHandsCard`). Only for
+/// a session where both hands pulled — see `TrainingLoad.handTotals`. With no gauge the load
+/// columns are gone, not empty.
+///
+/// A table while every column fits on its line, the titles broken at their spaces before the
+/// table gives up; then each hand is a list of its own, and at the largest text each value
+/// sits under its title. One TalkBack stop per hand.
+@Composable
+internal fun SessionHandsCard(totals: HandTotalsPair) {
+    val palette = LocalGripPalette.current
+    val measured = totals.left.peakKg != null || totals.right.peakKg != null
+    val hands = listOf(Side.left to totals.left, Side.right to totals.right)
+    val titles = listOf(tr("Pulls"), tr("Under tension")) +
+        if (measured) listOf(tr("Average"), tr("Peak")) else emptyList()
+    val figures = hands.map { (_, hand) ->
+        listOf("${hand.pulls}", PlanMath.clockText(hand.seconds.roundToIntSaturating())) +
+            if (measured) listOf(weightText(hand.avgKg), weightText(hand.peakKg)) else emptyList()
+    }
+    val titleStyle = MaterialTheme.typography.labelMedium
+    val bodyStyle = MaterialTheme.typography.bodyMedium
+    val valueStyle = bodyStyle.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
+    val rule = palette.inkTertiary.copy(alpha = 0.15f)
+    val measurer = rememberTextMeasurer()
+
+    Surface(shape = RoundedCornerShape(Metrics.radiusInner), color = palette.card, modifier = Modifier.fillMaxWidth()) {
+        BoxWithConstraints(Modifier.padding(horizontal = 16.dp)) {
+            val density = LocalDensity.current
+            val gap = 14.dp
+            fun width(text: String, style: TextStyle) = with(density) { measurer.measure(text, style).size.width.toDp() }
+            fun widths(titles: List<String>) = titles.mapIndexed { i, title ->
+                maxOf(width(title, titleStyle), figures.maxOf { width(it[i], valueStyle) })
+            }
+            val room = maxWidth - hands.maxOf { (side, _) -> width(handName(side), bodyStyle) }
+            val columns = listOf(titles, titles.map { it.replace(' ', '\n') })
+                .map { it to widths(it) }
+                .firstOrNull { (_, widths) -> widths.fold(gap * widths.size) { sum, width -> sum + width } <= room }
+
+            if (columns != null) {
+                val (heads, widths) = columns
+                Column {
+                    Row(Modifier.fillMaxWidth().clearAndSetSemantics {}.padding(top = 12.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Bottom) {
+                        Spacer(Modifier.weight(1f))
+                        heads.forEachIndexed { i, head ->
+                            Text(head, Modifier.width(widths[i]), style = titleStyle, color = palette.inkSecondary,
+                                textAlign = TextAlign.End, softWrap = false)
+                        }
+                    }
+                    hands.forEachIndexed { index, (side, hand) ->
+                        HorizontalDivider(color = rule)
+                        Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spokenHand(side, hand) }
+                            .padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+                            Text(handName(side), Modifier.weight(1f), style = bodyStyle, color = palette.inkPrimary)
+                            figures[index].forEachIndexed { i, figure ->
+                                Text(figure, Modifier.width(widths[i]), style = valueStyle, color = palette.inkPrimary,
+                                    textAlign = TextAlign.End, softWrap = false)
+                            }
+                        }
+                    }
+                }
+            } else {
+                val stacked = titles.indices.any { i ->
+                    width(titles[i], bodyStyle) + gap + figures.maxOf { width(it[i], valueStyle) } > maxWidth
+                }
+                Column {
+                    hands.forEachIndexed { index, (side, hand) ->
+                        if (index > 0) HorizontalDivider(color = rule)
+                        Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spokenHand(side, hand) }
+                            .padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(handName(side), style = MaterialTheme.typography.titleSmall, color = palette.inkPrimary)
+                            titles.zip(figures[index]) { title, figure ->
+                                if (stacked) Column {
+                                    Text(title, style = bodyStyle, color = palette.inkSecondary)
+                                    Text(figure, style = valueStyle, color = palette.inkPrimary)
+                                } else Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                                    Text(title, Modifier.weight(1f), style = bodyStyle, color = palette.inkSecondary)
+                                    Text(figure, style = valueStyle, color = palette.inkPrimary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun weightText(kg: Double?): String = kg?.let(WeightUnits::text) ?: L10n.tr("—")
+
+private fun spokenHand(side: Side, hand: HandTotals): String = buildList {
+    add(handLabel(side))
+    add(trQuantity("%d pulls", hand.pulls))
+    add(trQuantity("%d seconds under tension", hand.seconds.roundToIntSaturating()))
+    hand.avgKg?.let { add("${L10n.tr("Average")} ${kgText(it)} ${WeightUnits.spoken}") }
+    hand.peakKg?.let { add(WeightUnits.tr("peak %s kilograms", kgText(it))) }
+}.joinToString(", ")
+
+private fun handName(side: Side): String = L10n.tr(when (side) {
+    Side.left -> "Left"
+    Side.right -> "Right"
+    Side.both -> "Both"
+})
+
 /// Per set, so a bad set is visible rather than averaged away.
 ///
 /// `showsReps` (History's session detail) lists every pull under its set — hand, time held,
 /// peak, and how it ended — because an old session is opened to see exactly that. The live
 /// summary keeps one line per set. `measured` false (timer-only) drops the peak, which would
-/// read "0.0 kg".
+/// read "0.0 kg". `hands` is the finish screen's Left / Right card, first in the open list;
+/// History's detail shows its own above, always.
 @Composable
 internal fun SetBreakdown(reps: List<RepSummary>, palette: GripPalette,
                           expanded: Boolean, showsReps: Boolean = false, measured: Boolean = true,
+                          hands: HandTotalsPair? = null,
                           onToggle: () -> Unit) {
     val order = LinkedHashMap<Int, MutableList<RepSummary>>()
     for (rep in reps) order.getOrPut(rep.setIndex) { mutableListOf() }.add(rep)
@@ -508,6 +623,7 @@ internal fun SetBreakdown(reps: List<RepSummary>, palette: GripPalette,
                     contentDescription = null, tint = palette.inkSecondary)
             }
         }
+        if (expanded && hands != null) SessionHandsCard(hands)
         if (expanded) for ((_, inSet) in order) {
             val done = inSet.count { it.outcome == RepOutcome.completed }
             val grip = inSet.firstOrNull()?.grip
@@ -580,11 +696,7 @@ private fun RepLine(rep: RepSummary, measured: Boolean, palette: GripPalette) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(L10n.tr(when (rep.side) {
-            Side.left -> "Left"
-            Side.right -> "Right"
-            Side.both -> "Both"
-        }), style = style, color = palette.inkPrimary)
+        Text(handName(rep.side), style = style, color = palette.inkPrimary)
         if (ending != null) {
             Text(ending, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                 color = palette.armed)

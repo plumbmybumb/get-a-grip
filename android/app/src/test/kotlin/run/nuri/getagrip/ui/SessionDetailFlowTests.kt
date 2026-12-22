@@ -79,10 +79,12 @@ class SessionDetailFlowTests {
             heldSeconds = if (outcome == RepOutcome.completed) 10.0 else 0.0, peakKg = peak,
             avgKg = if (peak > 0) peak - 1 else 0.0, outcome = outcome)
 
-    private fun measuredLog(peak: Double = 33.4): Pair<WorkoutLogEntity, List<RepSummary>> {
+    /// `loaded` false is the same run on the clock alone: every pull held, no load read.
+    private fun measuredLog(loaded: Boolean = true): Pair<WorkoutLogEntity, List<RepSummary>> {
         val plan = SessionPlan(name = "Daily no-hangs", sets = listOf(SetPlan(grip = grip, repsPerSide = 2)))
-        val reps = listOf(rep(0, Side.left, peak), rep(1, Side.right, 22.6),
-            rep(2, Side.left, 0.0, RepOutcome.skipped), rep(3, Side.right, 23.0))
+        fun read(kg: Double) = if (loaded) kg else 0.0
+        val reps = listOf(rep(0, Side.left, read(33.4)), rep(1, Side.right, read(22.6)),
+            rep(2, Side.left, 0.0, RepOutcome.skipped), rep(3, Side.right, read(23.0)))
         val log = WorkoutLogEntity.from(plan, null, "Daily no-hangs", 2, reps,
             finished.minusSeconds(600), finished, DayStamp.trainingDayOf(finished))
         return log.copy(rpe = RPE.hard.rawValue) to reps
@@ -108,6 +110,9 @@ class SessionDetailFlowTests {
     /// rows are walked by scrolling and told apart by their spoken description (unique for
     /// every row this file builds) rather than by a position among the composed ones.
     private fun openRow(index: Int) {
+        // The rows are read off the main thread, which Compose's idling knows nothing about.
+        compose.waitUntil(5_000) { world?.feed?.hasLoaded == true }
+        compose.waitForIdle()
         // The VERTICAL list: once the workouts are more than five weeks old, the month
         // calendar becomes a second, sideways one.
         val list = compose.onNode(hasScrollToIndexAction() and
@@ -183,6 +188,7 @@ class SessionDetailFlowTests {
         assertEquals(PlanMath.totalReps(plan), progress.setSizes.sum())
         assertEquals(listOf(true, false), progress.finished)
         assertNull(progress.current, "a record has no pull in progress")
+        assertNull(content.hands, "both hands together have no left and right")
         val climb = WorkoutLogEntity.logged(SessionKind.climbLimit, DayStamp.trainingDayOf(finished), finished, 1, minutes = 90)
         assertNull(SessionDetailContent.of(climb, "x", emptyList(), emptyList()).progress)
     }
@@ -202,6 +208,11 @@ class SessionDetailFlowTests {
             .assertIsDisplayed().assertContentDescriptionContains("peak 33.4", substring = true)
         compose.onNodeWithContentDescription("Left hand · ${grip.shortName} · 33.4 kg", substring = true).assertExists()
         compose.onNodeWithText("Save and finish").assertDoesNotExist()
+        // Both hands pulled, so they stand side by side without opening anything.
+        compose.onNodeWithContentDescription("Left hand, 1 pull, 10 seconds under tension", substring = true)
+            .performScrollTo().assertIsDisplayed().assertContentDescriptionContains("peak 33.4", substring = true)
+        compose.onNodeWithContentDescription("Right hand, 2 pulls, 20 seconds under tension", substring = true)
+            .assertIsDisplayed().assertContentDescriptionContains("Average 21.8 kilograms, peak 23.0", substring = true)
         compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Skipped", substring = true))
         compose.onNodeWithContentDescription("Skipped", substring = true)
             .assertContentDescriptionContains("held 0.0 of 10 seconds", substring = true)
@@ -228,10 +239,21 @@ class SessionDetailFlowTests {
         compose.onNodeWithText("Projected the crimpy 7A.").assertIsDisplayed()
     }
 
+    /// No gauge: the hands keep their pulls and their time, and no kilogram is on the page.
+    @Test fun timerOnlySessionSplitsTheHandsWithoutALoad() {
+        show(listOf(measuredLog(loaded = false).first))
+        openRow(0)
+        compose.onNodeWithContentDescription("Left hand, 1 pull, 10 seconds under tension")
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Right hand, 2 pulls, 20 seconds under tension").assertIsDisplayed()
+        compose.onAllNodesWithText("kg", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("kilogram", substring = true).assertCountEquals(0)
+    }
+
     @Test fun screenshots() {
         val (log, reps) = measuredLog()
         val max = MaxRecordEntity.from(grip, reps.first().peakKg, MaxSource.measured, Side.left, finished.plusSeconds(40))
-        val timer = measuredLog(0.0).first.let { it.copy(id = java.util.UUID.randomUUID(), peakKg = 0.0, avgKg = 0.0,
+        val timer = measuredLog(loaded = false).first.let { it.copy(id = java.util.UUID.randomUUID(),
             startedAt = it.startedAt.plusSeconds(1800), finishedAt = it.finishedAt.plusSeconds(1800)) }
         val manual = WorkoutLogEntity.logged(SessionKind.hangManual, DayStamp.trainingDayOf(finished),
             finished.plusSeconds(3600), 2, minutes = 25, rpe = RPE.comfortable, fingerStrain = FingerStrain.worked)

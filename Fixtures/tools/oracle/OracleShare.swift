@@ -15,6 +15,10 @@ import Foundation
 // `urls-android.json` (written by `ShareFixtureTests.kt` from the Kotlin encoder) and
 // puts every one of them through the iOS decoder.
 //
+// THE FAMILY COMES TWICE. `exercise-*.json` is the same three files for the routines that
+// hold an exercise somebody named, the only ones written as version 2; the plain files
+// stay exactly what every build in use already reads.
+//
 // SET IDS ARE ZEROED in every recorded `envelope`: import remints them by design
 // (`RoutineShare` mints a fresh `SetPlan.id` per row so two people's routines can never
 // share row identity), so they are the one part of the plan the two engines must NOT
@@ -61,7 +65,7 @@ private func withoutSetIDs(_ plan: SessionPlan) -> SessionPlan {
 }
 
 private func envelopeText(_ draft: RoutineDraft) -> String? {
-    let envelope = OracleEnvelope(v: RoutineShare.currentVersion,
+    let envelope = OracleEnvelope(v: RoutineShare.version(for: draft.plan),
                                   plan: withoutSetIDs(draft.plan),
                                   sessionsPerDay: draft.sessionsPerDay,
                                   isOnDemand: draft.isOnDemand)
@@ -373,18 +377,85 @@ private func hostileCases() -> [(name: String, url: String)] {
     ]
 }
 
+/// Two sets of exercises beside an ordinary one, with a target on the first.
+private func exerciseDraft() -> RoutineDraft {
+    var source = oneSetDraft()
+    source.plan.name = "Forearms"
+    var wrist = SetPlan(grip: GripSpec(position: .exercise(named: "Wrist flexion")!), repsPerSide: 5)
+    wrist.targetLoPercent = 0.4
+    wrist.targetHiPercent = 0.5
+    source.plan.sets += [wrist, SetPlan(grip: GripSpec(position: .exercise(named: "Front/back")!),
+                                        repsPerSide: 2)]
+    return stableIDs(source)
+}
+
+/// Every kind of name the cleaner lets through, at its full thirty-two scalars.
+private func exerciseNamesDraft() -> RoutineDraft {
+    var source = RoutineDraft()
+    source.plan.name = "Names"
+    source.plan.sets = [
+        "Fle\u{301}chisseurs du poignet",
+        String(repeating: "\u{E9}", count: 40),
+        "\u{1F4AA}\u{1F3FD} \u{1F1EB}\u{1F1F7} \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}",
+        "\u{5DB}\u{5E4}\u{5D9}\u{5E4}\u{5EA} \u{5E9}\u{5D5}\u{5E8}\u{5E9}",
+        "~=SUM(\"A1\") \\ 4/5",
+    ].map { SetPlan(grip: GripSpec(position: .exercise(named: $0)!), repsPerSide: 3) }
+    return stableIDs(source)
+}
+
+/// What a stranger's code may carry as an exercise, and what it may not. A name that is not
+/// already clean was not written by this app, and is refused rather than repaired.
+private func exerciseHostileCases() -> [(name: String, url: String)] {
+    func code(_ position: String, edge: Int = 20, fingers: String = "", v: Int = 2) -> String {
+        link(#"{"v":\#(v),"plan":{"sets":[{"grip":{"edgeMM":\#(edge),"fingers":"\#(fingers)","position":"\#(position)"},"repsPerSide":3}]}}"#)
+    }
+    return [
+        ("exerciseIsRead", code("~Wrist flexion")),
+        ("exerciseWithAnEdgeAndFourFingersIsHealed", code("~Wrist flexion", edge: 35, fingers: "IMRL")),
+        ("exerciseUnderVersionOneIsRead", code("~Wrist flexion", v: 1)),
+        ("versionTwoWithoutAnExerciseIsRead", code("halfCrimp", fingers: "IMRL", v: 2)),
+        ("versionThree", code("~Wrist flexion", v: 3)),
+        ("nameThirtyTwoLong", code("~" + String(repeating: "a", count: 32))),
+        ("nameThirtyThreeLong", code("~" + String(repeating: "a", count: 33))),
+        ("nameFiveThousandLong", code("~" + String(repeating: "a", count: 5000))),
+        ("nameThatIsEmpty", code("~")),
+        ("nameOfOnlySpaces", code("~   ")),
+        ("nameWithAPipe", code("~Front|back")),
+        ("nameWithASpaceAtTheEnd", code("~Wrist ")),
+        ("nameWithTwoSpaces", code("~Wrist  flexion")),
+        ("nameWithALineBreak", code(#"~Wrist\nflexion"#)),
+        ("nameWithANoBreakSpace", code(#"~Wrist\u00a0flexion"#)),
+        ("nameWithARightToLeftMark", code(#"~Wrist\u200f flexion"#)),
+        ("nameWithAnOverride", code(#"~\u202enoixelf"#)),
+        ("nameWithAZeroWidthSpace", code(#"~Wrist\u200bflexion"#)),
+        ("nameWithItsAccentInTwoScalars", code(#"~Fle\u0301chisseurs"#)),
+        ("nameWithItsAccentInOneScalar", code(#"~Fl\u00e9chisseurs"#)),
+        ("tildeUnderAMark", code(#"~\u0301abc"#)),
+        ("tildeThatIsNotFirst", code("Wrist~flexion")),
+    ]
+}
+
 private func shareGenerate(_ directory: URL) throws {
+    try shareGenerate(directory, prefix: "", drafts: encoderDrafts(), handBuilt: handBuiltCases())
+    try shareGenerate(directory, prefix: "exercise-",
+                      drafts: [("exercise", exerciseDraft()), ("exerciseNames", exerciseNamesDraft())],
+                      handBuilt: exerciseHostileCases())
+}
+
+private func shareGenerate(_ directory: URL, prefix: String,
+                           drafts: [(name: String, draft: RoutineDraft)],
+                           handBuilt: [(name: String, url: String)]) throws {
     let shareDirectory = directory.appendingPathComponent("share", isDirectory: true)
     try FileManager.default.createDirectory(at: shareDirectory, withIntermediateDirectories: true)
 
     var cases: [(name: String, url: String)] = []
-    for entry in encoderDrafts() {
+    for entry in drafts {
         guard let url = RoutineShare.url(for: entry.draft) else {
             throw OracleError("the encoder refused \(entry.name), which no fixture draft may be")
         }
         cases.append((entry.name, url.absoluteString))
     }
-    cases.append(contentsOf: handBuiltCases())
+    cases.append(contentsOf: handBuilt)
 
     var rows: [[String: Any]] = []
     for entry in cases {
@@ -393,10 +464,10 @@ private func shareGenerate(_ directory: URL) throws {
         row["envelope"] = verdict.envelope ?? NSNull()
         rows.append(row)
     }
-    try writeJSON(rows, to: shareDirectory.appendingPathComponent("urls.json"))
+    try writeJSON(rows, to: shareDirectory.appendingPathComponent("\(prefix)urls.json"))
 
     var roundtrip: [[String: Any]] = []
-    for entry in encoderDrafts() {
+    for entry in drafts {
         guard let plan = planText(entry.draft.plan) else {
             throw OracleError("\(entry.name) did not encode")
         }
@@ -409,10 +480,10 @@ private func shareGenerate(_ directory: URL) throws {
             ],
         ])
     }
-    try writeJSON(roundtrip, to: shareDirectory.appendingPathComponent("roundtrip.json"))
+    try writeJSON(roundtrip, to: shareDirectory.appendingPathComponent("\(prefix)roundtrip.json"))
 
     let okCount = rows.filter { ($0["outcome"] as? String) == "ok" }.count
-    print("share generate: \(rows.count) urls (\(okCount) ok), \(roundtrip.count) roundtrip drafts")
+    print("share generate: \(prefix)urls.json — \(rows.count) urls (\(okCount) ok), \(roundtrip.count) roundtrip drafts")
 }
 
 // MARK: - Verify
@@ -422,10 +493,10 @@ private func shareVerify(_ directory: URL) throws {
     var total = 0
     var failures: [String] = []
 
-    for file in ["urls.json", "urls-android.json"] {
+    for file in ["urls.json", "urls-android.json", "exercise-urls.json", "exercise-urls-android.json"] {
         let url = shareDirectory.appendingPathComponent(file)
         guard FileManager.default.fileExists(atPath: url.path) else {
-            if file == "urls-android.json" {
+            if file.hasSuffix("urls-android.json") {
                 throw OracleError("\(file) is missing — run ./android/build.sh engine first, "
                                   + "ShareFixtureTests writes it")
             }
