@@ -63,6 +63,8 @@ struct CriticalForceResultView: View {
 /// because the other apps' failure was to give every figure the same voice.
 struct CriticalForceHeadline: View {
     let summary: CriticalForceSummary
+    /// Whose it is, where it is about to be saved. A saved one is read among their own.
+    var name: String? = nil
 
     @Environment(\.weightUnit) private var weightUnit
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 76
@@ -71,7 +73,7 @@ struct CriticalForceHeadline: View {
     var body: some View {
         VStack(spacing: 14) {
             VStack(spacing: 6) {
-                CapsLabel(String(localized: "CRITICAL FORCE"))
+                NamedLine(name: name, line: String(localized: "CRITICAL FORCE")) { CapsLabel($0) }
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(weightUnit.number(summary.criticalForceKg))
                         .font(.system(size: heroSize, weight: .thin))
@@ -112,7 +114,7 @@ struct CriticalForceHeadline: View {
 
     private var spokenHero: String {
         let base = String(localized: "Critical force \(weightUnit.number(summary.criticalForceKg)) \(weightUnit.spokenName)")
-        return [base, ratioLine].compactMap { $0 }.joined(separator: ". ")
+        return [name, base, ratioLine].compactMap { $0 }.joined(separator: ". ")
     }
 }
 

@@ -162,8 +162,9 @@ private struct ExtraNameKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// Whose training is on screen, while it is not yours: the three tabs say it, exported
-    /// files carry it, and there are no reminders to set. Set once, by `AppRootView`.
+    /// Whose training is on screen, while it is not yours: the three tabs and wherever a
+    /// number is taken or saved say it, exported files carry it, and there are no reminders
+    /// to set. Set once, by `AppRootView`.
     var extraName: String? {
         get { self[ExtraNameKey.self] }
         set { self[ExtraNameKey.self] = newValue }
@@ -171,7 +172,7 @@ extension EnvironmentValues {
 }
 
 extension String {
-    /// A tab's second line, led by whose training it shows while that is not yours.
+    /// A screen's second line, led by whose training it shows while that is not yours.
     func naming(_ extraName: String?) -> String {
         guard let extraName else { return self }
         return isEmpty ? extraName : "\(extraName) · \(self)"

@@ -293,7 +293,12 @@ enum PlanMath {
     }
 
     static func totalReps(_ plan: SessionPlan) -> Int {
-        plan.executable.sets.reduce(0) { $0 + repCount($1, mode: plan.handMode) }
+        setReps(plan).reduce(0, +)
+    }
+
+    /// The same count, set by set. A recorded pull's `setIndex` is its place in here.
+    static func setReps(_ plan: SessionPlan) -> [Int] {
+        plan.executable.sets.map { repCount($0, mode: plan.handMode) }
     }
 
     static func setCount(_ plan: SessionPlan) -> Int {
