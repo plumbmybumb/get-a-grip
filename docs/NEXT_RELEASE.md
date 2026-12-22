@@ -1,6 +1,6 @@
 # Release record and the queue behind it
 
-## iOS 1.6.0 (33) and Android 1.6.0 (21) — asked for by the people who use it
+## iOS 1.6.0 (33) and Android 1.6.0 (21) — asked for by the people who use it (submitted 22 Dec 2026)
 
 Everything here answers a support mail or a GitHub issue, plus one speed pass. Both platforms
 ship together: the shared cases are in `Fixtures/`, and a routine made on one opens on the other.
