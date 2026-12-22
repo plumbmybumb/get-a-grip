@@ -281,6 +281,87 @@ class LetGoRuleTests {
         }
     }
 
+    // MARK: - The link is back and the edge is still loaded
+
+    /// Nobody saw the left hand let go, so its load is not the right hand's pull.
+    @Test
+    fun aReconnectAtLetGoAsksForItAgain() {
+        for (mode in listOf(HandMode.alternateEachRep, HandMode.alternateRounds)) {
+            val session = afterFirstPull(plan(mode = mode))
+            session.send(RunnerEvent.ConnectionLost)
+            session.wait(4.0)
+            session.send(RunnerEvent.ConnectionRestored)
+            assertEquals(RunnerPhase.Armed(1), session.runner.phase, "nothing read yet")
+            session.hold(20.0, 2.0)
+            assertEquals(RunnerPhase.Releasing(0), session.runner.phase, "$mode")
+            session.letGo()
+            assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+            assertEquals<RunnerCue>(RunnerCue.Armed(Side.right), session.cues.last())
+            session.hold(20.0, 1.0)
+            assertEquals(RunnerPhase.Working(1), session.runner.phase)
+        }
+    }
+
+    @Test
+    fun lettingGoWhileTheLinkWasDownNeedsNothingMore() {
+        val session = afterFirstPull(plan())
+        session.send(RunnerEvent.ConnectionLost)
+        session.send(RunnerEvent.ConnectionRestored)
+        session.letGo()
+        assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+        session.hold(20.0, 1.0)
+        assertEquals(RunnerPhase.Working(1), session.runner.phase)
+    }
+
+    @Test
+    fun aReconnectBehindAPauseAsksForItToo() {
+        // The link comes back before Resume, and readings with it; or only after Resume.
+        for (resumesFirst in listOf(false, true)) {
+            val session = afterFirstPull(plan())
+            session.send(RunnerEvent.Pause)
+            session.send(RunnerEvent.ConnectionLost)
+            if (resumesFirst) session.send(RunnerEvent.Resume)
+            session.send(RunnerEvent.ConnectionRestored)
+            session.sample(20.0)
+            if (!resumesFirst) session.send(RunnerEvent.Resume)
+            session.hold(20.0, 1.0)
+            assertEquals(RunnerPhase.Releasing(0), session.runner.phase, "resumes first: $resumesFirst")
+            session.letGo()
+            assertEquals(RunnerPhase.Armed(1), session.runner.phase)
+        }
+    }
+
+    @Test
+    fun aPullSkippedWithoutALinkAsksForItToo() {
+        val session = SessionDriver(plan())
+        session.send(RunnerEvent.Start)
+        session.hold(20.0, 1.0)
+        session.send(RunnerEvent.ConnectionLost)
+        session.send(RunnerEvent.SkipRep)
+        session.send(RunnerEvent.ConnectionRestored)
+        session.hold(20.0, 1.0)
+        assertEquals(RunnerPhase.Releasing(0), session.runner.phase, "the left hand never let go")
+    }
+
+    @Test
+    fun aReconnectAsksNothingOfTheSameHandOrAfterACountdown() {
+        val same = SessionDriver(plan(mode = HandMode.bothHands))
+        same.send(RunnerEvent.Start)
+        same.hold(20.0, 1.0)
+        same.send(RunnerEvent.ConnectionLost)
+        same.send(RunnerEvent.SkipRep)
+        same.send(RunnerEvent.ConnectionRestored)
+        same.hold(20.0, 1.0)
+        assertEquals(RunnerPhase.Working(1), same.runner.phase, "one continuous hold")
+
+        val rested = afterFirstPull(plan(rest = 5))
+        rested.send(RunnerEvent.ConnectionLost)
+        rested.send(RunnerEvent.ConnectionRestored)
+        rested.wait(5.0)
+        rested.hold(20.0, 1.0)
+        assertEquals(RunnerPhase.Working(1), rested.runner.phase, "five seconds to let go, as before")
+    }
+
     // MARK: - Skip set
 
     @Test

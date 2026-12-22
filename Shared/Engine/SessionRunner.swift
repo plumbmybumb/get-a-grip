@@ -275,6 +275,12 @@ struct SessionRunner: Sendable {
     /// Skip set owes no rest and no break: what follows the last recorded pull is the next
     /// set itself. Holds until that set's first pull is recorded.
     private var restIsWaived = false
+    /// The link went, and no reading has come since to say whether anybody is on the edge.
+    private var isBlind = false
+    /// The pull whose hand nobody has seen let go, where the next pull is the other hand's and
+    /// nothing counts down before it. The link went at LET GO, or the pull was skipped without
+    /// one. Until a reading falls below the line, that load is not the next pull's.
+    private var unseenRelease: Int?
 
     /// Previous sample, for wrap-aware deltas. Set to nil whenever the timeline breaks
     /// (pause, reconnect, tare) so an outage is never credited as hang time.
@@ -481,7 +487,10 @@ struct SessionRunner: Sendable {
     /// deadline has no tick left to finish on.
     private mutating func moveOn(after index: Int, at t: TimeInterval) -> [RunnerCue] {
         let rest = restOwed(after: index)
-        guard rest > 0 else { return enter(slot: index + 1, at: t) }
+        guard rest > 0 else {
+            if isBlind, unseenRelease == nil, isOtherHandNext(after: index) { unseenRelease = edgeSlot }
+            return enter(slot: index + 1, at: t)
+        }
         phase = .resting(slot: index)
         // A set break counts down to the next set, so its ticks include the lead-in that
         // follows it: the numeral and the cues run on into the lead-in without restarting.
@@ -502,6 +511,11 @@ struct SessionRunner: Sendable {
     private func waitsForRelease(after index: Int) -> Bool {
         guard !timerOnly, !linkIsDown, currentKg >= edgeLine(after: index) else { return false }
         if countsDown(after: index) { return plan.waitForReleaseBeforeRest && !restIsWaived }
+        return isOtherHandNext(after: index)
+    }
+
+    /// Whether the pull after slot `index` belongs to the hand that is not on the edge.
+    private func isOtherHandNext(after index: Int) -> Bool {
         guard let edgeSlot else { return false }
         return slots[edgeSlot].side != slots[index + 1].side
     }
@@ -579,6 +593,8 @@ struct SessionRunner: Sendable {
 
     private mutating func beginCountdown(seconds: Int, at t: TimeInterval,
                                          tick: (Int) -> RunnerCue) -> [RunnerCue] {
+        // A gap that counts down has its own rule, whatever the edge holds.
+        unseenRelease = nil
         countdownEndsAt = t + TimeInterval(seconds)
         countdownDuration = TimeInterval(seconds)
         lastAnnouncedSecond = seconds
@@ -643,11 +659,23 @@ struct SessionRunner: Sendable {
     private mutating func receive(_ sample: ForceSample, at t: TimeInterval) -> [RunnerCue] {
         guard accept(sample) else { return [] }
         currentKg = sample.kg
+        isBlind = linkIsDown
         defer { lastSample = sample }
+        // Seen at last, also behind a pause.
+        if unseenRelease != nil, let next = pending(in: phase), sample.kg < edgeLine(after: next - 1) {
+            unseenRelease = nil
+        }
 
         switch phase {
         case .armed(let index):
-            return armedSample(sample, slot: index, at: t)
+            guard let holder = unseenRelease else { return armedSample(sample, slot: index, at: t) }
+            // The link is back and the edge is still loaded: LET GO, as if it had never gone.
+            if !linkIsDown {
+                unseenRelease = nil
+                edgeSlot = holder
+                phase = .releasing(slot: index - 1)
+            }
+            return []
         case .working(let index):
             return workingSample(sample, slot: index, at: t)
         case .releasing(let index):
@@ -803,10 +831,12 @@ struct SessionRunner: Sendable {
     private mutating func linkLost(at t: TimeInterval) -> [RunnerCue] {
         guard !linkIsDown else { return [] }
         linkIsDown = true
+        isBlind = true
         currentKg = 0
         breakTimeline()
         // A rep waits for the gauge; LET GO does not. Waiting for a release nobody can
-        // observe would strand the session with no clock and no way out but Skip.
+        // observe would strand the session with no clock and no way out but Skip. What the
+        // edge holds is asked again when the link is back — see `unseenRelease`.
         if case .releasing(let index) = phase {
             return [.connectionLost] + moveOn(after: index, at: t)
         }
@@ -839,6 +869,8 @@ struct SessionRunner: Sendable {
         // Shift the countdown by however long we were away, so a pause costs no rest
         // and steals none either.
         if inner.isCountingDown { countdownEndsAt += t - pausedAt }
+        // Resuming with the link back and nothing read yet is taken as ready for the next pull.
+        if isBlind, !linkIsDown { unseenRelease = nil }
         phase = inner
         breakTimeline()
         return []

@@ -248,6 +248,82 @@ final class LetGoRuleTests: XCTestCase {
         }
     }
 
+    // MARK: - The link is back and the edge is still loaded
+
+    /// Nobody saw the left hand let go, so its load is not the right hand's pull.
+    func testAReconnectAtLetGoAsksForItAgain() {
+        for mode in [HandMode.alternateEachRep, .alternateRounds] {
+            var session = afterFirstPull(plan(mode: mode))
+            session.send(.connectionLost)
+            session.wait(4)
+            session.send(.connectionRestored)
+            XCTAssertEqual(session.runner.phase, .armed(slot: 1), "nothing read yet")
+            session.hold(20, for: 2)
+            XCTAssertEqual(session.runner.phase, .releasing(slot: 0), "\(mode)")
+            session.letGo()
+            XCTAssertEqual(session.runner.phase, .armed(slot: 1))
+            XCTAssertEqual(session.cues.last, .armed(.right))
+            session.hold(20, for: 1)
+            XCTAssertEqual(session.runner.phase, .working(slot: 1))
+        }
+    }
+
+    func testLettingGoWhileTheLinkWasDownNeedsNothingMore() {
+        var session = afterFirstPull(plan())
+        session.send(.connectionLost)
+        session.send(.connectionRestored)
+        session.letGo()
+        XCTAssertEqual(session.runner.phase, .armed(slot: 1))
+        session.hold(20, for: 1)
+        XCTAssertEqual(session.runner.phase, .working(slot: 1))
+    }
+
+    func testAReconnectBehindAPauseAsksForItToo() {
+        // The link comes back before Resume, and readings with it; or only after Resume.
+        for resumesFirst in [false, true] {
+            var session = afterFirstPull(plan())
+            session.send(.pause)
+            session.send(.connectionLost)
+            if resumesFirst { session.send(.resume) }
+            session.send(.connectionRestored)
+            session.sample(20)
+            if !resumesFirst { session.send(.resume) }
+            session.hold(20, for: 1)
+            XCTAssertEqual(session.runner.phase, .releasing(slot: 0), "resumes first: \(resumesFirst)")
+            session.letGo()
+            XCTAssertEqual(session.runner.phase, .armed(slot: 1))
+        }
+    }
+
+    func testAPullSkippedWithoutALinkAsksForItToo() {
+        var session = SessionDriver(plan())
+        session.send(.start)
+        session.hold(20, for: 1)
+        session.send(.connectionLost)
+        session.send(.skipRep)
+        session.send(.connectionRestored)
+        session.hold(20, for: 1)
+        XCTAssertEqual(session.runner.phase, .releasing(slot: 0), "the left hand never let go")
+    }
+
+    func testAReconnectAsksNothingOfTheSameHandOrAfterACountdown() {
+        var same = SessionDriver(plan(mode: .bothHands))
+        same.send(.start)
+        same.hold(20, for: 1)
+        same.send(.connectionLost)
+        same.send(.skipRep)
+        same.send(.connectionRestored)
+        same.hold(20, for: 1)
+        XCTAssertEqual(same.runner.phase, .working(slot: 1), "one continuous hold")
+
+        var rested = afterFirstPull(plan(rest: 5))
+        rested.send(.connectionLost)
+        rested.send(.connectionRestored)
+        rested.wait(5)
+        rested.hold(20, for: 1)
+        XCTAssertEqual(rested.runner.phase, .working(slot: 1), "five seconds to let go, as before")
+    }
+
     // MARK: - Skip set
 
     func testSkipSetWithTheOtherHandLoadedWaitsAndThenArms() {

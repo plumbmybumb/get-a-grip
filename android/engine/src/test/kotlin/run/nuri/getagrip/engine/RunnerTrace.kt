@@ -372,6 +372,8 @@ object RunnerScenarios {
         customExercise(),
         halfKiloThresholdLetsGo(),
         lightBandsStopWithoutAPull(),
+        reconnectAtLetGoAsksAgain(),
+        reconnectBetweenRoundsAsksAgain(),
     )
 
     /// A rep held cleanly to its target, banked and closed.
@@ -962,6 +964,63 @@ object RunnerScenarios {
             letGo()
             wait(2.2)
         }
+    }
+
+    /// The link goes at LET GO with nothing to count down. The other hand's pull arms, but the
+    /// load that comes back with the link is LET GO again until it has been seen to end.
+    private fun reconnectAtLetGoAsksAgain() = RunnerTrace(
+        "reconnect-at-let-go-asks-again",
+        plan(reps = 2, hold = 2, rest = 0, mode = HandMode.alternateEachRep),
+    ).apply {
+        start()
+        hold(pulling, 2.4)
+        send(RunnerEvent.ConnectionLost)
+        show()
+        wait(1.0)
+        send(RunnerEvent.ConnectionRestored)
+        send(RunnerEvent.StreamRestarted)
+        hold(pulling, 1.0)
+        show()
+        letGo()
+        show()
+        hold(pulling, 2.4)
+        // Paused first, and resumed before the link is back.
+        send(RunnerEvent.Pause)
+        send(RunnerEvent.ConnectionLost)
+        send(RunnerEvent.Resume)
+        send(RunnerEvent.ConnectionRestored)
+        hold(pulling, 0.6)
+        show()
+        letGo()
+        // Skipped with nothing to see it: the same hand may hold on, the other may not.
+        hold(pulling, 1.0)
+        send(RunnerEvent.ConnectionLost)
+        send(RunnerEvent.SkipRep)
+        send(RunnerEvent.ConnectionRestored)
+        hold(pulling, 0.6)
+        show()
+        // Let go while the link was down: the first reading says so.
+        send(RunnerEvent.ConnectionLost)
+        send(RunnerEvent.ConnectionRestored)
+        letGo()
+        hold(pulling, 2.4)
+    }
+
+    /// The same between rounds, where each hand's rest starts when it is seen to let go.
+    private fun reconnectBetweenRoundsAsksAgain() = RunnerTrace(
+        "reconnect-between-rounds-asks-again",
+        plan(reps = 2, hold = 2, rest = 0, mode = HandMode.alternateRounds),
+    ).apply {
+        start()
+        hold(pulling, 2.4)
+        send(RunnerEvent.ConnectionLost)
+        show()
+        send(RunnerEvent.ConnectionRestored)
+        hold(pulling, 0.6)
+        show()
+        letGo()
+        show()
+        hold(pulling, 2.4)
     }
 
     /// 12 s with a 4 s lead-in is one countdown of 12, paused in either half; then a lead-in
