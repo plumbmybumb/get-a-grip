@@ -175,7 +175,8 @@ fun SessionSummaryScreen(
                 }
             }
 
-            SetBreakdown(reps, palette, state.setsExpanded, hands = remember(outcome) { TrainingLoad.handTotals(reps) }) {
+            SetBreakdown(reps, planned = remember(outcome) { PlanMath.setReps(outcome.plan) }, palette, state.setsExpanded,
+                hands = remember(outcome) { TrainingLoad.handTotals(reps) }) {
                 state.setsExpanded = !state.setsExpanded
             }
         }
@@ -595,9 +596,10 @@ private fun handName(side: Side): String = L10n.tr(when (side) {
 /// peak, and how it ended — because an old session is opened to see exactly that. The live
 /// summary keeps one line per set. `measured` false (timer-only) drops the peak, which would
 /// read "0.0 kg". `hands` is the finish screen's Left / Right card, first in the open list;
-/// History's detail shows its own above, always.
+/// History's detail shows its own above, always. `planned` is the plan's pulls per set, by the
+/// set's own index, and empty when the plan cannot be read.
 @Composable
-internal fun SetBreakdown(reps: List<RepSummary>, palette: GripPalette,
+internal fun SetBreakdown(reps: List<RepSummary>, planned: List<Int>, palette: GripPalette,
                           expanded: Boolean, showsReps: Boolean = false, measured: Boolean = true,
                           hands: HandTotalsPair? = null,
                           onToggle: () -> Unit) {
@@ -624,11 +626,14 @@ internal fun SetBreakdown(reps: List<RepSummary>, palette: GripPalette,
             }
         }
         if (expanded && hands != null) SessionHandsCard(hands)
-        if (expanded) for ((_, inSet) in order) {
+        if (expanded) for ((index, inSet) in order) {
             val done = inSet.count { it.outcome == RepOutcome.completed }
+            // Against the plan, so nine good pulls of twelve are not all of them. Never fewer
+            // than were reached.
+            val count = maxOf(planned.getOrElse(index) { 0 }, inSet.size)
             val grip = inSet.firstOrNull()?.grip
             // Read outside the semantics lambda, which is not composable.
-            val spoken = tr("%s: %d of %d completed", grip?.spoken ?: tr("Set"), done, inSet.size)
+            val spoken = tr("%s: %d of %d completed", grip?.spoken ?: tr("Set"), done, count)
             Surface(shape = RoundedCornerShape(Metrics.radiusInner), color = palette.card) {
               Column {
                 Row(
@@ -653,11 +658,11 @@ internal fun SetBreakdown(reps: List<RepSummary>, palette: GripPalette,
                         Box(Modifier.weight(1f))
                     }
                     Text(
-                        "$done/${inSet.size}",
+                        "$done/$count",
                         style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.SemiBold,
                         // Amber, not red: an incomplete set is a fact, not an alarm.
-                        color = if (done == inSet.size) palette.inkPrimary else palette.armed,
+                        color = if (done == count) palette.inkPrimary else palette.armed,
                     )
                 }
                 if (showsReps) for (rep in inSet) {
