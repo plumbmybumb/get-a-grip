@@ -73,6 +73,40 @@ final class TrendCacheTests: XCTestCase {
         XCTAssertEqual(loads(cache), [12, 14])
     }
 
+    /// One such load in an imported file, and every visit to History ended the app. The same
+    /// goes for the pulls of a critical force test.
+    func testALoadTooSmallToMeasureIsStillDrawn() async throws {
+        let (tiny, smaller) = (2.0e-323, 4.9e-324)
+        let cache = TrendCache()
+        let logs = [session(kg: tiny, daysAgo: 0), session(kg: smaller, daysAgo: 2)]
+        await cache.refresh(key(1), logs: logs)
+        XCTAssertEqual(loads(cache)?.count, 2)
+        let pulls = [tiny, smaller].enumerated().map {
+            CriticalForceRep(index: $0, meanKg: $1, peakKg: $1, endKg: $1, impulseKgS: 0, coverage: 1, restLoadSeconds: nil)
+        }
+        let test = CriticalForceSummary(
+            CriticalForceResult(protocolUsed: .standard, criticalForceKg: smaller, wPrimeKgS: 0, peakKg: tiny,
+                                endForceKg: smaller, reps: pulls, criticalForceReps: 1...2),
+            maxKg: nil, bodyMassKg: nil)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: VStack {
+            TrendDeck(generation: 1, logs: logs, routineNames: [routine: "Daily"], cache: cache, wide: false)
+            CriticalForcePullChart(summary: test)
+        })
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(500))
+        _ = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true))
+        }
+        // What every chart with an axis of its own goes through, the maxes' too.
+        for unit in WeightUnit.allCases {
+            XCTAssertEqual([smaller, -tiny, 0.009, 0].map(unit.plotted), [0, 0, 0, 0])
+            XCTAssertEqual([0.01, 12, -3].map(unit.plotted), [0.01, 12, -3].map(unit.fromKg))
+        }
+    }
+
     /// The deck goes with the last session. What it drew must go too, or the next session
     /// opens on the trend of the deleted ones.
     func testTheTrendOfDeletedSessionsIsNotKeptForTheNextOne() async throws {

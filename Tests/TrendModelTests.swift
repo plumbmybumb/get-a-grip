@@ -52,6 +52,22 @@ final class TrendModelTests: XCTestCase {
         XCTAssertEqual(model.routines.map(\.name), ["Before IDs"])
     }
 
+    /// An imported history can hold thousands of routines and of grips, and every card and
+    /// chip of the deck is built at once.
+    func testTheDeckStopsAtTheMostRecentlyTrained() {
+        let rows = (0..<5_000).map { row([rep(crimp, kg: 12)], routine: nil, name: "R\($0)", daysAgo: Double($0)) }
+            + [row([rep(crimp, kg: 11)], routine: nil, name: "R3", daysAgo: 6_000)]
+        let model = TrendModel.build(rows: rows, routineNames: [:])
+        XCTAssertEqual(model.routines.map(\.name), (0..<TrendModel.limit).map { "R\($0)" })
+        XCTAssertEqual(model.routines[3].series[crimp.key]?.map(\.avgKg), [11, 12], "none of them loses its older sessions")
+
+        let grips = (1...100).map { GripSpec(edgeMM: $0, fingers: .four, position: .halfCrimp) }
+        let one = TrendModel.build(rows: [row(grips.map { rep($0, kg: 12) } + [rep(grips[70], kg: 12)], routine: nil, daysAgo: 1)],
+                                   routineNames: [:])
+        XCTAssertEqual(one.routines.first?.grips.count, TrendModel.limit)
+        XCTAssertEqual(one.routines.first?.grips.first?.key, grips[70].key, "the most trained")
+    }
+
     /// Gauge-free sessions log 0 kg and skipped reps never finished; neither is a load.
     func testOnlyMeasuredCompletedRepsChart() {
         let daily = UUID()

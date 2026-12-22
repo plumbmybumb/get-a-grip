@@ -25,6 +25,8 @@ final class BackupImport: Identifiable {
     let receiver: String?
     /// You, and you never gave yourself a name to put in a sentence.
     let isYours: Bool
+    /// iCloud takes it on from here. Known a moment after the sheet is up.
+    private(set) var isSynced = false
 
     @ObservationIgnored private let profile: Profile
     @ObservationIgnored private let limit: Duration
@@ -37,9 +39,12 @@ final class BackupImport: Identifiable {
         self.receiver = receiver
         self.isYours = isYours
         self.limit = limit
+        if let iCloud = profile.iCloud {
+            Task { isSynced = await iCloud.takesOn(from: profile.templates.storageMode) }
+        }
         task = Task {
             do {
-                let backup = try await BackupTransfer.check(picked)
+                let backup = try await BackupTransfer.check(picked, for: profile.container)
                 guard !Task.isCancelled else { return backup.discard() }
                 self.backup = backup
                 step = .ready
@@ -60,8 +65,7 @@ final class BackupImport: Identifiable {
     func confirm() {
         guard step == .ready, let backup else { return }
         problem = nil
-        let mode = profile.templates.storageMode
-        let pending = profile.iCloud.flatMap { $0.isSettled(for: mode) ? nil : $0 }
+        let pending = profile.pendingICloud
         step = pending == nil ? .writing : .waiting
         task = Task {
             if let pending {

@@ -25,6 +25,11 @@ final class Profile: Identifiable {
     let templates: TemplateStore
     /// Yours alone syncs, so an import into anybody else has nothing to wait for.
     let iCloud: ICloudArrival?
+    /// While iCloud has yet to bring what is yours. A backup compared with the part that is
+    /// here, or made of it, would be wrong and look right.
+    var pendingICloud: ICloudArrival? {
+        iCloud.flatMap { $0.isSettled(for: templates.storageMode) ? nil : $0 }
+    }
 
     private init(id: ID, container: ModelContainer, personal: PersonalSettings,
                  templates: TemplateStore, iCloud: ICloudArrival? = nil) {
@@ -136,16 +141,14 @@ final class Profiles {
 
     var naming: Naming?
     var problem: Problem?
-    /// A backup is being written, with the share sheet still to come. Nothing may take the
-    /// screen it belongs to away.
-    var isExporting = false
 
     // MARK: - Who is on screen
 
-    /// False when they could not be opened; whoever was on screen still is.
+    /// False when they could not be opened, or a backup is being written; whoever was on
+    /// screen still is.
     @discardableResult
     func show(_ id: Profile.ID) -> Bool {
-        guard bring(id) else { return false }
+        guard !isExporting, bring(id) else { return false }
         var notes = folders.notes()
         notes.lastShown = id.extra
         // A write that fails costs the next launch one tap, nothing else.
@@ -180,6 +183,29 @@ final class Profiles {
         let profile = try Profile.extra(extra, in: folders.folder(of: extra), clock: clock, settings: settings)
         opened[id] = profile
         return profile
+    }
+
+    // MARK: - A backup
+
+    /// It is being written, with the share sheet still to come. Nothing may take the screen it
+    /// belongs to away, so nobody else comes on screen until then.
+    private(set) var isExporting = false
+
+    /// Of whoever is on screen.
+    func exportBackup(within limit: Duration = ICloudArrival.limit) async throws -> BackupTransfer.Export {
+        let (profile, extraName) = (active, extraName)
+        guard profile.templates.storageMode != .isolated else { throw BackupProblem.noSharedStorage }
+        isExporting = true
+        defer { isExporting = false }
+        if let pending = profile.pendingICloud, !(await pending.arrives(within: limit)) {
+            throw BackupProblem.iCloudNotFinished
+        }
+        let header = BackupHeader(exportedAt: .now, profileName: person(profile.id)?.givenName,
+                                  bodyMassKg: profile.personal.bodyWeightKg)
+        // The day it is here; the style's own default is Greenwich's.
+        let day = header.exportedAt.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+        let name = ExportFileName.name("get-a-grip-backup-\(day).\(BackupFormat.fileExtension)", for: extraName)
+        return try await BackupTransfer.export(profile.container, header: header, named: name)
     }
 
     // MARK: - Names
@@ -246,8 +272,9 @@ final class Profiles {
 
     /// Whoever is on screen, unless that is you: yours has nothing to mark.
     func deleteActive() {
-        guard let id = active.id.extra, let person = person(active.id) else { return }
+        guard !isExporting, let id = active.id.extra, let person = person(active.id) else { return }
         guard mark(id, deleted: true) else { return }
+        BackupTransfer.discardExport()
         show(.own)
         lastDeleted = person
         undoExpiry?.cancel()
@@ -260,7 +287,7 @@ final class Profiles {
 
     /// Back as they were, on screen included.
     func undoDelete() {
-        guard let person = lastDeleted, let id = person.id.extra,
+        guard !isExporting, let person = lastDeleted, let id = person.id.extra,
               mark(id, deleted: false) else { return }
         undoExpiry?.cancel()
         lastDeleted = nil

@@ -78,6 +78,7 @@ struct BackupImportSheet: View {
                         counts(file.counts)
                     }
                     if file.skipped > 0 { line(String(localized: "Skipped: \(file.skipped)")) }
+                    if !isDone { warnings(file) }
                     if backup.hasSilencedReminders { line(String(localized: "Reminders are off for the new routines.")) }
                 }
             }
@@ -86,6 +87,16 @@ struct BackupImportSheet: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 40)
         }
+    }
+
+    /// What to know before the confirm, each only where it is true.
+    @ViewBuilder
+    private func warnings(_ file: BackupTransfer.Checked) -> some View {
+        if file.updates > 0 { line(String(localized: "Updates routines you have: \(file.updates)")) }
+        if file.skippedFields > 0 {
+            line(String(localized: "From a newer Get a Grip. Update the app first to keep everything."))
+        }
+        if backup.isSynced { line(String(localized: "iCloud brings this to your other devices. Import it here only.")) }
     }
 
     /// Without a name, a backup is known by its day.

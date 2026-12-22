@@ -203,6 +203,65 @@ final class TemplateStoreTests: XCTestCase {
         XCTAssertNil(withASet.validationIssue, "and it saves the moment one exists")
     }
 
+    // MARK: - What the deck asks for on every rebuild
+
+    /// What is kept from the last time is the plan's, and nothing about the plan can change
+    /// without the card following.
+    func testASummaryFollowsEveryChangeOfItsRoutine() throws {
+        let w = try makeWorld()
+        let template = try XCTUnwrap(w.store.create(.starter))
+        let changes: [(SessionTemplate) -> Void] = [
+            { $0.name = "Other" },
+            { $0.sets = Array($0.sets.prefix(3)) },
+            { $0.handModeRaw = HandMode.bothHands.rawValue },
+            { $0.startingHandRaw = Side.right.rawValue },
+            { $0.holdSeconds = 7 },
+            { $0.restSeconds = 41 },
+            { $0.setBreakSeconds = 200 },
+            { $0.leadInSeconds = 9 },
+            { $0.targetLoPercent = 0.5 },
+            { $0.targetHiPercent = 0.9 },
+            { $0.sets = [SetPlan(grip: GripSpec(edgeMM: 10), repsPerSide: 2, targetLoPercent: 0.3)] },
+        ]
+        var seen: Set<RoutineSummary> = []
+        for (index, change) in ([{ _ in }] + changes).enumerated() {
+            change(template)
+            let summary = w.store.summary(for: template)
+            let fresh = RoutineSummary(previewing: template.draft)
+            XCTAssertEqual(summary.name, fresh.name, "\(index)")
+            XCTAssertEqual(summary.ladder, fresh.ladder, "\(index)")
+            XCTAssertEqual(summary.metaLine, fresh.metaLine, "\(index)")
+            XCTAssertEqual(summary.estimatedSeconds, fresh.estimatedSeconds, "\(index)")
+            XCTAssertEqual(summary.sharedEdgeMM, fresh.sharedEdgeMM, "\(index)")
+            XCTAssertEqual(summary.peakIntensity, fresh.peakIntensity, "\(index)")
+            seen.insert(summary)
+        }
+        XCTAssertGreaterThan(seen.count, 6, "the changes were ones a card shows")
+    }
+
+    /// Two hundred routines, as many as a file may bring: Today asks for all of them each time
+    /// anything on it moves.
+    func testTheSummariesOfManyRoutinesAreNotDecodedAgain() throws {
+        let w = try makeWorld()
+        let sets = (0..<100).map { SetPlan(grip: GripSpec(edgeMM: 10 + $0 % 20), repsPerSide: 3, targetLoPercent: 0.4) }
+        let routines = (0..<200).map { index in
+            var draft = RoutineDraft.blank(named: "R\(index)")
+            draft.plan.sets = sets
+            return SessionTemplate(draft: draft, sortIndex: index)
+        }
+        for routine in routines { w.context.insert(routine) }
+        try w.context.save()
+        func pass() -> (Duration, [RoutineSummary]) {
+            var summaries: [RoutineSummary] = []
+            let took = ContinuousClock().measure { summaries = routines.map(w.store.summary) }
+            return (took, summaries)
+        }
+        let (first, second) = (pass(), pass())
+        print("MEASURE summaries of 200 routines: \(first.0), again \(second.0)")
+        XCTAssertEqual(first.1, second.1)
+        XCTAssertLessThan(second.0, first.0 / 4)
+    }
+
     // MARK: - Create / update / save
 
     /// One test covering every blob accessor at once: sets, reminders, parked

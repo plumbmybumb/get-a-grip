@@ -30,6 +30,11 @@ final class ProfileStorageTests: XCTestCase {
         return try XCTUnwrap(UserDefaults(suiteName: name))
     }
 
+    /// It is in the backups of the phone, so "on this device only" was not true.
+    func testAnExtraProfileIsSaidToBeInTheDevicesBackups() {
+        XCTAssertEqual(StorageMode.deviceOnly.aboutLine, "Stored on this device and in its backups.")
+    }
+
     private struct World {
         let clock: DayClock
         let settings: SettingsStore

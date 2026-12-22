@@ -16,22 +16,28 @@ enum BackupTransfer {
         let leftOut: Int
     }
 
-    /// The file stays until the next export: whoever it is being sent to may still be reading.
+    /// The file stays for whoever it is being sent to, until `discardExport`.
     @concurrent static func export(_ container: ModelContainer, header: BackupHeader,
                                    named name: String) async throws -> Export {
         let rows = try rows(in: container)
-        let file = try emptyFolder("backup-export").appending(path: name)
-        try Data().write(to: file)
-        let handle = try FileHandle(forWritingTo: file)
-        defer { try? handle.close() }
-        var writer = BackupWriter(header: header)
-        try handle.write(contentsOf: writer.firstLine)
-        for row in rows {
-            guard let line = autoreleasepool(invoking: { writer.line(for: row) }) else { continue }
-            try handle.write(contentsOf: line)
+        let file = try emptyFolder(outgoing).appending(path: name)
+        do {
+            try Data().write(to: file)
+            let handle = try FileHandle(forWritingTo: file)
+            defer { try? handle.close() }
+            var writer = BackupWriter(header: header)
+            try handle.write(contentsOf: writer.firstLine)
+            for row in rows {
+                guard let line = autoreleasepool(invoking: { writer.line(for: row) }) else { continue }
+                try handle.write(contentsOf: line)
+            }
+            try handle.write(contentsOf: writer.lastLine)
+            return Export(file: file, leftOut: writer.leftOut)
+        } catch {
+            // Half of one fills a device that is full already.
+            discardExport()
+            throw error
         }
-        try handle.write(contentsOf: writer.lastLine)
-        return Export(file: file, leftOut: writer.leftOut)
     }
 
     /// Everything at once and as values, so that nothing written meanwhile can pull a row
@@ -66,6 +72,10 @@ enum BackupTransfer {
         let header: BackupHeader
         let counts: BackupCounts
         let skipped: Int
+        /// Fields this app does not know and leaves out: a newer one wrote the file.
+        let skippedFields: Int
+        /// Routines that are here already, in an older version that an import replaces.
+        let updates: Int
 
         fileprivate let file: URL
         /// Both readings are dated against it, or the second could refuse what the first took.
@@ -74,13 +84,22 @@ enum BackupTransfer {
         func discard() { try? FileManager.default.removeItem(at: file) }
     }
 
-    @concurrent static func check(_ picked: URL, now: Date = .now) async throws -> Checked {
+    /// `container` is who would receive it. Nothing is written there.
+    @concurrent static func check(_ picked: URL, for container: ModelContainer,
+                                  now: Date = .now) async throws -> Checked {
         let file = try copy(of: picked)
         do {
+            let context = ModelContext(container)
+            // Only for what the sheet says: storing looks again.
+            let ours = (try? routines(in: context)) ?? [:]
+            var updates = 0
             let reader = try reader(file, now)
-            while try autoreleasepool(invoking: { try reader.next() }) != nil { try Task.checkCancellation() }
+            while let row = try autoreleasepool(invoking: { try reader.next() }) {
+                try Task.checkCancellation()
+                if case .routine(let row) = row, !outdated(by: row, among: ours).isEmpty { updates += 1 }
+            }
             return Checked(header: reader.header, counts: reader.counts, skipped: reader.skippedRows,
-                           file: file, now: now)
+                           skippedFields: reader.skippedFields, updates: updates, file: file, now: now)
         } catch {
             try? FileManager.default.removeItem(at: file)
             throw error
@@ -97,14 +116,16 @@ enum BackupTransfer {
 
     /// By id: what is here stays, except a routine the file has a newer version of. One save
     /// at the very end, so a run that dies on the way has stored nothing.
-    @concurrent static func store(_ backup: Checked, in container: ModelContainer) async throws -> Outcome {
+    @concurrent static func store(_ backup: Checked, in container: ModelContainer,
+                                  freeSpace: @Sendable (URL) -> Int64? = BackupTransfer.freeSpace) async throws -> Outcome {
+        guard hasRoom(for: backup, freeSpace) else { throw BackupProblem.notEnoughSpace }
         let context = ModelContext(container)
         context.autosaveEnabled = false
         let here: Here
         let routines: [UUID: [SessionTemplate]]
         do {
             here = try Here(container)
-            routines = try Dictionary(grouping: context.fetch(FetchDescriptor<SessionTemplate>()), by: \.id)
+            routines = try self.routines(in: context)
         } catch { throw BackupProblem.couldNotSave }
         var newRoutines: [BackupRoutine] = []
         var outcome = Outcome()
@@ -114,8 +135,8 @@ enum BackupTransfer {
             var isNew = true
             switch row {
             case .routine(let row):
-                if let ours = routines[row.id] {
-                    let older = ours.filter { BackupFormat.isNewer(row.updatedAt, than: $0.updatedAt) }
+                if routines[row.id] != nil {
+                    let older = outdated(by: row, among: routines)
                     for routine in older { routine.take(row) }
                     isNew = !older.isEmpty
                 } else {
@@ -142,9 +163,34 @@ enum BackupTransfer {
             context.insert(SessionTemplate(row, sortIndex: next + index))
         }
         if context.hasChanges {
-            do { try context.save() } catch { throw BackupProblem.couldNotSave }
+            do { try context.save() } catch {
+                throw hasRoom(for: backup, freeSpace) ? BackupProblem.couldNotSave : .notEnoughSpace
+            }
         }
         return outcome
+    }
+
+    private static func routines(in context: ModelContext) throws -> [UUID: [SessionTemplate]] {
+        try Dictionary(grouping: context.fetch(FetchDescriptor<SessionTemplate>()), by: \.id)
+    }
+
+    /// Those of ours that the file has a newer version of.
+    private static func outdated(by row: BackupRoutine, among ours: [UUID: [SessionTemplate]]) -> [SessionTemplate] {
+        (ours[row.id] ?? []).filter { BackupFormat.isNewer(row.updatedAt, than: $0.updatedAt) }
+    }
+
+    /// The rows are written twice, to the database's log and then into it, and a device filled
+    /// to the brim is one where no database opens at the next launch.
+    private static func hasRoom(for backup: Checked, _ freeSpace: (URL) -> Int64?) -> Bool {
+        guard let size = try? backup.file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              let free = freeSpace(backup.file) else { return true }
+        return free >= 3 * Int64(size)
+    }
+
+    /// With what the system would clear away for it. nil when it cannot say.
+    static func freeSpace(at url: URL) -> Int64? {
+        try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+            .volumeAvailableCapacityForImportantUsage
     }
 
     /// The ids of what is only ever added to. Read on a context that is let go again, so that
@@ -176,7 +222,7 @@ enum BackupTransfer {
     private static func copy(of picked: URL) throws -> URL {
         let isScoped = picked.startAccessingSecurityScopedResource()
         defer { if isScoped { picked.stopAccessingSecurityScopedResource() } }
-        let copy = try emptyFolder("backup-import").appending(path: UUID().uuidString)
+        let copy = try emptyFolder(incoming).appending(path: UUID().uuidString)
         var refusal: NSError?
         var result = Result<Void, any Error>.success(())
         // Coordinated, because a file in somebody's cloud may still have to come down.
@@ -192,23 +238,36 @@ enum BackupTransfer {
         return copy
     }
 
-    /// One of each at a time, and whatever a killed run left is gone with it.
-    private static func emptyFolder(_ name: String) throws -> URL {
-        let folder = URL.temporaryDirectory.appending(path: name, directoryHint: .isDirectory)
+    private static let outgoing = URL.temporaryDirectory.appending(path: "backup-export", directoryHint: .isDirectory)
+    private static let incoming = URL.temporaryDirectory.appending(path: "backup-import", directoryHint: .isDirectory)
+
+    /// One of each at a time.
+    private static func emptyFolder(_ folder: URL) throws -> URL {
         try? FileManager.default.removeItem(at: folder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
+    }
+
+    /// Somebody's whole training, readable: here only for as long as it is being handed over.
+    static func discardExport() { try? FileManager.default.removeItem(at: outgoing) }
+
+    /// What a killed run left behind. Only at launch, and before a database is opened: on a
+    /// full device these can be what leaves it no room to open.
+    static func discardLeftovers() {
+        discardExport()
+        try? FileManager.default.removeItem(at: incoming)
     }
 }
 
 /// Why nothing was imported.
 enum BackupProblem: Error, Equatable {
-    case couldNotRead, needsNewerApp, couldNotSave, iCloudNotFinished, noSharedStorage
+    case couldNotRead, needsNewerApp, couldNotSave, notEnoughSpace, iCloudNotFinished, noSharedStorage
 
     init(_ error: any Error) {
         self = switch error {
         case let problem as BackupProblem: problem
         case BackupRefusal.newerVersion: .needsNewerApp
+        case CocoaError.fileWriteOutOfSpace: .notEnoughSpace
         default: .couldNotRead
         }
     }
@@ -219,6 +278,7 @@ enum BackupProblem: Error, Equatable {
         case .needsNewerApp:
             String(localized: "This backup needs a newer Get a Grip. Update the app to import it.")
         case .couldNotSave: String(localized: "Couldn't save. Try again.")
+        case .notEnoughSpace: String(localized: "Not enough free space.")
         case .iCloudNotFinished: String(localized: "iCloud is still downloading. Try again in a moment.")
         case .noSharedStorage: StorageMode.isolated.aboutLine
         }

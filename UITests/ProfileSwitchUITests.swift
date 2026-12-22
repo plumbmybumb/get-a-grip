@@ -119,6 +119,7 @@ final class ProfileSwitchUITests: XCTestCase {
         let dialog = app.alerts["Add a profile"]
         XCTAssertTrue(dialog.waitForExistence(timeout: 5))
         XCTAssertFalse(dialog.buttons["Save"].isEnabled, "nobody without a name")
+        XCTAssertTrue(dialog.staticTexts["Stays on this device, not in iCloud."].exists)
         type("Alex", in: dialog, of: app)
         dialog.buttons["Save"].tap()
         waitFor(menu(in: app), NSPredicate(format: "value == %@", "Alex"), timeout: 10)

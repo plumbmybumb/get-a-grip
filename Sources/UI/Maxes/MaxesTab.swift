@@ -714,7 +714,7 @@ struct MaxesTab: View {
                     if sides.count == 1, group.tests.isEmpty {
                         ForEach(series) { record in
                             AreaMark(x: .value("Date", record.recordedAt),
-                                     y: .value("Max", weightUnit.fromKg(record.kg)))
+                                     y: .value("Max", weightUnit.plotted(record.kg)))
                                 .interpolationMethod(.monotone)
                                 .foregroundStyle(LinearGradient(
                                     colors: [Accent.bleu.opacity(0.28), Accent.bleu.opacity(0.02)],
@@ -723,13 +723,13 @@ struct MaxesTab: View {
                     }
                     ForEach(series) { record in
                         LineMark(x: .value("Date", record.recordedAt),
-                                 y: .value("Max", weightUnit.fromKg(record.kg)),
+                                 y: .value("Max", weightUnit.plotted(record.kg)),
                                  series: .value("Hand", "max·" + side.name))
                             .interpolationMethod(.monotone)
                             .foregroundStyle(Accent.bleu)
                             .lineStyle(dash(for: side, besideHands: hands))
                         PointMark(x: .value("Date", record.recordedAt),
-                                  y: .value("Max", weightUnit.fromKg(record.kg)))
+                                  y: .value("Max", weightUnit.plotted(record.kg)))
                             .foregroundStyle(Accent.bleu)
                             .symbolSize(24)
                     }
@@ -740,13 +740,13 @@ struct MaxesTab: View {
                 ForEach(criticalForceSides(group), id: \.self) { side in
                     ForEach(group.tests.filter { $0.side == side }) { test in
                         LineMark(x: .value("Date", test.recordedAt),
-                                 y: .value("Critical force", weightUnit.fromKg(test.criticalForceKg)),
+                                 y: .value("Critical force", weightUnit.plotted(test.criticalForceKg)),
                                  series: .value("Hand", "cf·" + side.name))
                             .interpolationMethod(.monotone)
                             .foregroundStyle(StatusTint.calm)
                             .lineStyle(dash(for: side, besideHands: hands))
                         PointMark(x: .value("Date", test.recordedAt),
-                                  y: .value("Critical force", weightUnit.fromKg(test.criticalForceKg)))
+                                  y: .value("Critical force", weightUnit.plotted(test.criticalForceKg)))
                             .foregroundStyle(StatusTint.calm)
                             .symbol(.square)
                             .symbolSize(22)

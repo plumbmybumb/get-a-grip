@@ -40,6 +40,7 @@ struct ProfileMenu: View {
                 .labelStyle(.iconOnly)
         }
         .tint(Accent.graphite)
+        .disabled(profiles.isExporting)
         .accessibilityValue(profiles.person(current)?.name ?? "")
         .accessibilityIdentifier("today.profiles")
     }

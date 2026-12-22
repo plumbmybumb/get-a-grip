@@ -124,7 +124,16 @@ extension SessionTemplate {
 
     /// The engine-facing value type. Every number the app quotes about this routine is a
     /// fold over this plan, never over the columns directly.
-    var plan: SessionPlan {
+    var plan: SessionPlan { plan(with: sets) }
+
+    /// Equal exactly when `plan` is, and nothing is decoded to say so.
+    struct PlanKey: Equatable {
+        let rest: SessionPlan
+        let setsData: Data
+    }
+    var planKey: PlanKey { PlanKey(rest: plan(with: []), setsData: setsData) }
+
+    private func plan(with sets: [SetPlan]) -> SessionPlan {
         SessionPlan(name: name,
                     sets: sets,
                     handMode: HandMode(fallback: handModeRaw),

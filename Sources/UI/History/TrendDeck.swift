@@ -241,7 +241,7 @@ struct TrendDeck: View, Equatable {
         // label the axis, at a few sessions along it.
         let ticks = TrendModel.sessionTicks(count: series.count, desired: narrowChart ? 3 : 4)
         let points = series.enumerated().map {
-            Plotted(session: $0, load: weightUnit.fromKg($1[keyPath: value]))
+            Plotted(session: $0, load: weightUnit.plotted($1[keyPath: value]))
         }
         // PLOTS, not three marks per session: those cost the main thread twice as much every
         // time this screen came back, and seconds of it with four thousand sessions.

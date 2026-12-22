@@ -33,6 +33,10 @@ struct BackupCard: View {
                     .accessibilityIdentifier("backup.export")
                 row(String(localized: "Import a backup"), systemImage: "square.and.arrow.down") { pick() }
                     .accessibilityIdentifier("backup.import")
+                if profiles.people.count > 1 {
+                    Text("One file per profile.")
+                        .font(.system(.caption)).foregroundStyle(Ink.secondary)
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -78,21 +82,10 @@ struct BackupCard: View {
     // MARK: - Out
 
     private func export() {
-        let profile = profiles.active
-        guard profile.templates.storageMode != .isolated else {
-            notice = Notice(title: String(localized: "Couldn't share"), message: BackupProblem.noSharedStorage.message)
-            return
-        }
-        let header = BackupHeader(exportedAt: .now, profileName: profiles.person(profile.id)?.givenName,
-                                  bodyMassKg: profile.personal.bodyWeightKg)
-        // The day it is here; the style's own default is Greenwich's.
-        let day = header.exportedAt.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
-        let name = ExportFileName.name("get-a-grip-backup-\(day).\(BackupFormat.fileExtension)", for: extraName)
-        profiles.isExporting = true
+        sharing = nil
         Task {
-            defer { profiles.isExporting = false }
             do {
-                let export = try await BackupTransfer.export(profile.container, header: header, named: name)
+                let export = try await profiles.exportBackup()
                 if export.leftOut == 0 {
                     sharing = export.file
                 } else {
@@ -100,7 +93,8 @@ struct BackupCard: View {
                                     message: String(localized: "Skipped: \(export.leftOut)"), file: export.file)
                 }
             } catch {
-                notice = Notice(title: String(localized: "Couldn't share"), message: error.localizedDescription)
+                notice = Notice(title: String(localized: "Couldn't share"),
+                                message: (error as? BackupProblem)?.message ?? error.localizedDescription)
             }
         }
     }
@@ -136,7 +130,7 @@ struct BackupCard: View {
 
 /// The system's own share sheet, for a file there is only after the tap: `ShareLink` has to be
 /// given its item before one.
-private struct ShareSheet: UIViewControllerRepresentable {
+struct ShareSheet: UIViewControllerRepresentable {
     @Binding var file: URL?
 
     func makeUIViewController(context: Context) -> UIViewController {
@@ -151,7 +145,12 @@ private struct ShareSheet: UIViewControllerRepresentable {
         guard let file else { return }
         let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
         sheet.popoverPresentationController?.sourceView = host.view
-        sheet.completionWithItemsHandler = { _, _, _, _ in self.file = nil }
+        sheet.completionWithItemsHandler = { activity, isCompleted, _, _ in
+            // Backing out of one app leaves the sheet up, and the file is still to be sent.
+            guard isCompleted || activity == nil else { return }
+            self.file = nil
+            BackupTransfer.discardExport()
+        }
         Task {
             // The alert in front of it may still be on its way out.
             while host.presentedViewController != nil { try? await Task.sleep(for: .milliseconds(50)) }
