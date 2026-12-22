@@ -44,8 +44,6 @@ fun HandOrderStrip(
     modifier: Modifier = Modifier,
     startingHand: Side = Side.left,
 ) {
-    val palette = LocalGripPalette.current
-
     val set = SetPlan(repsPerSide = maxOf(0, repsPerSide))
     val totalPulls = PlanMath.repCount(set, mode)
     // Large sets use a sentence. Do not allocate a hand marker for every pull just
@@ -71,25 +69,19 @@ fun HandOrderStrip(
                 // such container, so the same decision is made from the measured width —
                 // and the count cases above stay separate, because an absent candidate
                 // measuring zero would "fit" and draw nothing at all for an empty set.
+                //
+                // Pulls stand close together when no rest comes between them: both hands of one
+                // rep, when the routine rests after both.
+                val groups = sides.chunked(if (mode == HandMode.alternateRounds) 2 else 1)
+                val gap = if (mode == HandMode.alternateRounds) PAIR_GAP else GAP
                 val needed = sides.sumOf { width(it).value.toDouble() } +
-                    (sides.size - 1) * GAP.value
+                    (groups.size - 1) * gap.value + (sides.size - groups.size) * GAP_IN_PAIR.value
                 if (needed <= maxWidth.value) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
-                        sides.forEach { side ->
-                            val shape = RoundedCornerShape(CAPSULE / 2)
-                            Box(
-                                Modifier
-                                    .width(width(side))
-                                    .height(CAPSULE * 2)
-                                    .then(
-                                        if (side == Side.right) {
-                                            Modifier.border(1.5.dp, palette.inkTertiary.copy(alpha = 0.6f), shape)
-                                        } else {
-                                            Modifier.background(palette.graphite, shape)
-                                        },
-                                    )
-                                    .clearAndSetSemantics {},
-                            )
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        groups.forEach { group ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(GAP_IN_PAIR)) {
+                                group.forEach { Capsule(it) }
+                            }
                         }
                     }
                 } else {
@@ -98,6 +90,25 @@ fun HandOrderStrip(
             }
         }
     }
+}
+
+@Composable
+private fun Capsule(side: Side) {
+    val palette = LocalGripPalette.current
+    val shape = RoundedCornerShape(CAPSULE / 2)
+    Box(
+        Modifier
+            .width(width(side))
+            .height(CAPSULE * 2)
+            .then(
+                if (side == Side.right) {
+                    Modifier.border(1.5.dp, palette.inkTertiary.copy(alpha = 0.6f), shape)
+                } else {
+                    Modifier.background(palette.graphite, shape)
+                },
+            )
+            .clearAndSetSemantics {},
+    )
 }
 
 @Composable
@@ -112,6 +123,8 @@ private fun Sentence(text: String) {
 
 private val CAPSULE = 9.dp
 private val GAP = 5.dp
+private val GAP_IN_PAIR = 2.25.dp
+private val PAIR_GAP = 12.5.dp
 
 /// One pull with two hands on the edge is ONE event, drawn wide rather than as a left and
 /// a right side by side — which would read as two pulls.
@@ -147,6 +160,7 @@ private fun HandOrderStripPreview() {
         ) {
             HandOrderStrip(HandMode.alternateEachRep, 6)
             HandOrderStrip(HandMode.alternateEachRep, 6, startingHand = Side.right)
+            HandOrderStrip(HandMode.alternateRounds, 6)
             HandOrderStrip(HandMode.alternateEachSet, 6)
             HandOrderStrip(HandMode.bothHands, 4)
         }
