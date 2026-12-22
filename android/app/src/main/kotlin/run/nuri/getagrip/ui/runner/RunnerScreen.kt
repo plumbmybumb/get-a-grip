@@ -64,6 +64,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -77,6 +78,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -100,6 +102,7 @@ import run.nuri.getagrip.engine.SessionPlan
 import run.nuri.getagrip.engine.SetPlan
 import run.nuri.getagrip.engine.Side
 import run.nuri.getagrip.runner.KeepScreenOn
+import run.nuri.getagrip.runner.RestFocusPresentation
 import run.nuri.getagrip.runner.RunnerSession
 import run.nuri.getagrip.runner.RunnerSnapshot
 import run.nuri.getagrip.runner.SessionSummaryDecision
@@ -128,6 +131,7 @@ import run.nuri.getagrip.ui.l10n.tr
 import run.nuri.getagrip.ui.theme.GetAGripTheme
 import run.nuri.getagrip.ui.theme.GripPalette
 import run.nuri.getagrip.ui.theme.LocalGripPalette
+import run.nuri.getagrip.ui.theme.armedText
 import run.nuri.getagrip.ui.theme.Motion
 import run.nuri.getagrip.ui.theme.readablePageWidth
 import run.nuri.getagrip.ui.theme.Metrics
@@ -336,7 +340,9 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
     val palette = LocalGripPalette.current
     val snapshot = session.snapshot
     val tint = RunnerTint.of(snapshot, palette, timerOnly, device.state.isConnected)
-    val scrollsForLargeText = LocalDensity.current.fontScale >= 1.5f
+    // A window too short for the ring under two hands scrolls as well.
+    val scrolls = LocalDensity.current.fontScale >= 1.5f ||
+        (timerOnly && snapshot.showsBothHands && !usesStackedHands())
     val scrollState = rememberScrollState()
     val stage = rememberStageGeometry()
 
@@ -366,13 +372,15 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .then(if (scrollsForLargeText) Modifier.verticalScroll(scrollState) else Modifier),
+                .then(if (scrolls) Modifier.verticalScroll(scrollState) else Modifier),
             verticalArrangement = Arrangement.spacedBy(if (timerOnly) 12.dp else 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
             if (timerOnly) {
-                GripNameRow(snapshot, palette, timerOnly = true)
-                GripChangeNotice(snapshot, palette)
+                if (snapshot.showsBothHands) TwoHandsGripRow(session, snapshot, tint) else {
+                    GripNameRow(snapshot, palette, timerOnly = true)
+                    GripChangeNotice(snapshot, palette)
+                }
                 TimerDial(session, snapshot, tint, palette)
                 TimerProgress(session, snapshot, tint)
             } else {
@@ -396,7 +404,7 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
                     modifier = Modifier
                         .widthIn(max = Metrics.maxContentWidth)
                         .fillMaxWidth()
-                        .then(if (scrollsForLargeText) Modifier.height(220.dp) else Modifier.weight(1f))
+                        .then(if (scrolls) Modifier.height(220.dp) else Modifier.weight(1f))
                         .testTag("runner-plot"),
                     trace = {
                         ForceTraceView(
@@ -442,7 +450,10 @@ internal fun RunnerLive(session: RunnerSession, timerOnly: Boolean) {
 @Composable
 internal fun GripNameRow(snapshot: RunnerSnapshot, palette: GripPalette, timerOnly: Boolean) {
     val grip = snapshot.grip ?: return
-    val resting = isResting(snapshot)
+    // Upright, both hands and the grip fill the card's width in every phase: they say what is
+    // next, and a badge that wrapped the grip would move everything under it.
+    val badged = isResting(snapshot) &&
+        (!snapshot.showsBothHands || LocalConfiguration.current.screenWidthDp >= 480)
     val fontScale = LocalDensity.current.fontScale
     // Reserve two text lines at accessibility sizes, even when this particular grip's
     // short name fits one. A rest badge or grip change must never shift the live metrics.
@@ -456,15 +467,16 @@ internal fun GripNameRow(snapshot: RunnerSnapshot, palette: GripPalette, timerOn
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (resting) RestBadge(snapshot.gripChangesNext, palette)
+        if (badged) RestBadge(snapshot.gripChangesNext, palette)
         Text(
             // The full name fits unless a badge or target chip shares the row.
             if (!timerOnly && snapshot.upcomingGrip != null) {
                 "${grip.shortName} → ${snapshot.upcomingGrip.shortName}"
-            } else if (resting || snapshot.targetBand != null) grip.shortName else grip.line,
+            } else if (badged || snapshot.targetBand != null) grip.shortName else grip.line,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium,
-            color = palette.inkSecondary,
+            color = if (snapshot.showsBothHands && snapshot.gripChangesNext && !badged) palette.armedText
+                else palette.inkSecondary,
             maxLines = 2,
             modifier = Modifier.weight(1f, fill = false),
         )
@@ -579,6 +591,10 @@ internal fun Prompt(
     tint: Color,
     timerOnly: Boolean,
     isConnected: Boolean,
+    modifier: Modifier = Modifier,
+    minFontSize: TextUnit = 20.sp,
+    maxLines: Int = if (LocalDensity.current.fontScale >= 1.5f) 2 else 1,
+    spoken: String = spokenPrompt(snapshot, timerOnly, isConnected),
 ) {
     val text = promptText(snapshot, timerOnly, isConnected)
     val style = MaterialTheme.typography.displaySmall
@@ -587,17 +603,15 @@ internal fun Prompt(
         else with(LocalDensity.current) { style.lineHeight.toDp() }
     // Preserve the original full-size prompt line even when a longer translation needs
     // smaller glyphs. Otherwise pausing from HAND NEXT makes the graph jump vertically.
-    Box(Modifier.fillMaxWidth().height(promptHeight).semantics {
-            contentDescription = spokenPrompt(snapshot, timerOnly, isConnected)
-        },
+    Box(modifier.fillMaxWidth().height(promptHeight).semantics { contentDescription = spoken },
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
             text,
             style = style.copy(fontWeight = FontWeight.ExtraBold, color = tint,
                 textAlign = TextAlign.Center, lineHeight = 1.1.em),
-            maxLines = if (fontScale >= 1.5f) 2 else 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 36.sp),
+            maxLines = maxLines,
+            autoSize = TextAutoSize.StepBased(minFontSize = minFontSize, maxFontSize = 36.sp),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -734,7 +748,8 @@ private fun RunnerPanelHeader(
     isConnected: Boolean,
 ) {
     val palette = LocalGripPalette.current
-    val focused = snapshot.showsRestFocus
+    val bothHands = snapshot.showsBothHands
+    val focused = snapshot.showsRestFocus && (!bothHands || usesStackedHands())
     // `results` changes only when the recorded count does, so the snapshot keys the model.
     val model = remember(snapshot.completedRepCount, session) {
         SessionProgressModel.of(session.runner.slots, session.runner.results)
@@ -743,7 +758,9 @@ private fun RunnerPanelHeader(
         // Accessibility sizes reflow the rest into the summary alone. The routine rides above
         // the summary's own compact counts — re-stacking the full labels row there cost 55 pt
         // at AX3 on iOS.
-        RunnerRestFocus(snapshot, routineRow = { RoutinePills(model, currentTint = tint) })
+        val routineRow = @Composable { RoutinePills(model, currentTint = tint) }
+        if (bothHands) TwoHandsRestCard(session, snapshot, tint, isConnected, routineRow)
+        else RunnerRestFocus(snapshot, routineRow)
         return
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -753,15 +770,19 @@ private fun RunnerPanelHeader(
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     GripNameRow(snapshot, palette, timerOnly = false)
-                    Prompt(snapshot, tint, timerOnly, isConnected)
+                    if (bothHands) TwoHandsWord(session, snapshot, tint, isConnected)
+                    else Prompt(snapshot, tint, timerOnly, isConnected)
                     Hero(session, snapshot, palette, timerOnly, measureOnly = focused)
                 }
             },
-            restHeader = { RunnerRestFocus(snapshot) },
+            restHeader = {
+                if (bothHands) TwoHandsRestCard(session, snapshot, tint, isConnected) else RunnerRestFocus(snapshot)
+            },
         )
         Spacer(Modifier.height(8.dp))
         // One bar, always there: the hold while pulling, the rest's countdown while resting.
-        RunnerTimeBar(session, timeBarMode(snapshot.phase), identity = snapshot.phase.slotIndex ?: -1)
+        RunnerTimeBar(session, timeBarMode(snapshot.phase), snapshot.clockIdentity,
+            needsYou = snapshot.isHandSwitch || (bothHands && isWorking(snapshot) && isStalled(snapshot)))
         Spacer(Modifier.height(11.dp))
         RoutinePills(model, currentTint = tint)
         Spacer(Modifier.height(4.dp))
@@ -770,9 +791,9 @@ private fun RunnerPanelHeader(
     }
 }
 
-/// Set and pull as NUMERALS readable with the phone on the floor (tester, 2026-09-30: "very
+/// Set and rep as NUMERALS readable with the phone on the floor (tester, 2026-09-30: "very
 /// hard to see and keep track of set progress"), as on iOS: "1/4 SET" on the leading edge and
-/// "PULL 5/24" on the trailing, each label on its numeral's baseline and facing the centre, so
+/// "REP 3/6" on the trailing, each label on its numeral's baseline and facing the centre, so
 /// both numbers sit flush under the ends of the progress bar. The band stays 40 dp: it was
 /// already sized for a two-line French rest label, a 28 sp numeral fits it, and growing it
 /// pushed the tightest layout's graph under its floor (unlike iOS, the graph gives up nothing).
@@ -781,6 +802,9 @@ internal fun Counters(snapshot: RunnerSnapshot, showsPhaseWord: Boolean = true, 
     val palette = LocalGripPalette.current
     val fontScale = LocalDensity.current.fontScale
     val annotation = if (!showsPhaseWord) null
+        // The word above already names the gap when both hands stand beside it.
+        else if (snapshot.showsBothHands) snapshot.side?.takeIf { RestFocusPresentation.isBetweenPulls(snapshot.phase) }
+            ?.let { handLabel(it, isNext = true) }
         else if (snapshot.phase is RunnerPhase.Paused) nextHandText(snapshot)
         else restPhaseText(snapshot)
     // A routine line draws the whole routine, so the spoken line gains how much is left.
@@ -800,20 +824,23 @@ internal fun Counters(snapshot: RunnerSnapshot, showsPhaseWord: Boolean = true, 
     ) {
         CountFigure(tr("Set"), setValue(snapshot), labelAfter = true,
             Modifier.weight(1f).testTag("runner-set-count"), Alignment.Start)
-        Box(Modifier.weight(1.1f), contentAlignment = Alignment.Center) {
+        // Under both hands the word is always above, and the figures take the middle's room.
+        if (annotation != null || !snapshot.showsBothHands) Box(Modifier.weight(1.1f), contentAlignment = Alignment.Center) {
             if (annotation != null) BasicText(
                 annotation,
-                style = MaterialTheme.typography.titleMedium.copy(
+                style = MaterialTheme.typography.titleMedium.let { style -> style.copy(
                     fontWeight = FontWeight.SemiBold, color = palette.inkSecondary,
                     textAlign = TextAlign.Center,
-                ),
+                    // Two whole lines have to fit the band here: whose turn it is stands nowhere else in words.
+                    lineHeight = if (snapshot.showsBothHands) 1.1.em else style.lineHeight,
+                ) },
                 autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 18.sp),
                 maxLines = 2,
                 modifier = Modifier.fillMaxWidth().testTag("runner-rest-label"),
             )
         }
-        CountFigure(tr("Pull"), pullValue(snapshot), labelAfter = false,
-            Modifier.weight(1f).testTag("runner-pull-count"), Alignment.End)
+        CountFigure(tr("REP"), snapshot.rep?.let { "${it.number}/${it.count}" } ?: "–", labelAfter = false,
+            Modifier.weight(1f).testTag("runner-rep-count"), Alignment.End)
     }
 }
 
@@ -912,6 +939,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.TimerDial(
     palette: GripPalette,
 ) {
     val working = isTimerWorking(snapshot)
+    val bothHands = snapshot.showsBothHands
+    val fontScale = LocalDensity.current.fontScale
+    val short = bothHands && !usesStackedHands()
     val strokeDp = if (working) 12.dp else 7.dp
     val spoken = tr(
         "%s, %d seconds remaining",
@@ -922,27 +952,39 @@ private fun androidx.compose.foundation.layout.ColumnScope.TimerDial(
     Box(
         Modifier
             // The dial is the hero, so it takes the slack (the trace card's job in the measured layout).
-            .then(if (LocalDensity.current.fontScale >= 1.5f) Modifier.height(320.dp) else Modifier.weight(1f))
+            .then(when {
+                short -> Modifier.height((165 * fontScale).dp)
+                fontScale >= 1.5f -> Modifier.height(320.dp)
+                else -> Modifier.weight(1f)
+            })
             .fillMaxWidth()
+            .testTag("runner.timerDial")
             .semantics(mergeDescendants = true) { contentDescription = spoken },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .widthIn(max = 260.dp)
-                .fillMaxWidth()
+                // With both hands above it the ring gives way on a short phone, never drawing
+                // over them or the pills.
+                .then(if (bothHands) Modifier else Modifier.fillMaxWidth())
                 .aspectRatio(1f),
-            contentAlignment = Alignment.Center,
+            // A short window shows only the top of the ring, so the word and the numeral move up there.
+            contentAlignment = if (short) Alignment.TopCenter else Alignment.Center,
         ) {
-            LiveTimerRing(session, snapshot.phase, strokeDp, tint, palette)
+            LiveTimerRing(session, snapshot, strokeDp, tint, palette)
             Column(
-                Modifier.padding(horizontal = 24.dp),
+                // A share of a ring that can be small, so the last line stays inside its curve.
+                if (bothHands) Modifier.padding(top = if (short) 14.dp else 0.dp).fillMaxWidth(0.62f)
+                else Modifier.padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                CountdownNumeral(snapshot.secondsShown, palette.inkPrimary, palette)
                 // In every phase, REST included: the counters row that used to carry the rest word
-                // became the SET / PULL figures, so the dial says it, as on iOS.
-                CapsLabel(phasePromptText(snapshot, timerOnly = true, isConnected = false), color = tint)
+                // became the SET / REP figures, so the dial says it, as on iOS.
+                val word = phasePromptText(snapshot, timerOnly = true, isConnected = false)
+                if (short) CapsLabel(word, color = tint)
+                CountdownNumeral(snapshot.secondsShown, palette.inkPrimary, palette)
+                if (!short) CapsLabel(word, color = tint)
                 nextHandText(snapshot)?.let { nextHand ->
                     BasicText(
                         nextHand,
@@ -952,8 +994,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.TimerDial(
                             textAlign = TextAlign.Center,
                         ),
                         autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 18.sp),
-                        maxLines = if (LocalDensity.current.fontScale >= 1.5f) 2 else 1,
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        maxLines = if (fontScale >= 1.5f || short) 2 else 1,
+                        modifier = Modifier.fillMaxWidth().padding(top = if (short) 0.dp else 6.dp),
                     )
                 }
             }
@@ -967,13 +1009,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.TimerDial(
 @Composable
 private fun LiveTimerRing(
     session: RunnerSession,
-    phase: RunnerPhase,
+    snapshot: RunnerSnapshot,
     strokeDp: Dp,
     tint: Color,
     palette: GripPalette,
 ) {
     val reduced = run.nuri.getagrip.ui.theme.rememberReduceMotion()
-    key(phase) {
+    // A new ring per clock, so one that starts full never sweeps up from the last one's end.
+    key(timeBarMode(snapshot.phase), snapshot.clockIdentity) {
         val fraction by animateFloatAsState(
             targetValue = (session.phaseRemainingFraction ?: 0.0).toFloat(),
             animationSpec = if (reduced) snap() else Motion.live(),
@@ -1009,16 +1052,16 @@ private fun LiveTimerRing(
 
 /// **Where you are, sized for the room the missing graph left** (iOS `timerProgress`, Nuri
 /// 2026-09-28): the measured runner's own vocabulary — the whole routine as pills, then SET
-/// and PULL — scaled up, thicker pills and figures readable from the floor. No time bar: the
+/// and REP — scaled up, thicker pills and figures readable from the floor. No time bar: the
 /// dial above already is one.
 @Composable
 private fun TimerProgress(session: RunnerSession, snapshot: RunnerSnapshot, tint: Color) {
     val model = remember(snapshot.completedRepCount, session) {
         SessionProgressModel.of(session.runner.slots, session.runner.results)
     }
-    val planned = snapshot.plannedRepCount
-    val spoken = setLine(snapshot) + ", " + pullLine(snapshot) +
-        routineLeftSpoken(planned, snapshot.completedRepCount)
+    val rep = snapshot.rep
+    val spoken = setLine(snapshot) + (rep?.let { ", " + L10n.tr("Rep %d of %d", it.number, it.count) } ?: "") +
+        routineLeftSpoken(snapshot.plannedRepCount, snapshot.completedRepCount)
     Column(
         Modifier.widthIn(max = Metrics.maxContentWidth).fillMaxWidth()
             .testTag("runner-counters")
@@ -1029,8 +1072,7 @@ private fun TimerProgress(session: RunnerSession, snapshot: RunnerSnapshot, tint
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             PositionFigure(tr("Set"), snapshot.setNumber ?: snapshot.setCount, snapshot.setCount,
                 Alignment.Start, Modifier.weight(1f))
-            PositionFigure(tr("Pull"), minOf(snapshot.completedRepCount + 1, planned), planned,
-                Alignment.End, Modifier.weight(1f))
+            if (rep != null) PositionFigure(tr("REP"), rep.number, rep.count, Alignment.End, Modifier.weight(1f))
         }
     }
 }
@@ -1245,20 +1287,28 @@ object RunnerTint {
     ): Color {
         // Gauge-free is never "disconnected"; REST in alarm red would be an alarm about the app's
         // own choice.
+        // Nor is the two-hands screen before its gauge first answers: nothing is lost yet.
+        if (snapshot.showsBothHands && snapshot.phase is RunnerPhase.Idle) return palette.calm
         if (!timerOnly && (!isConnected || snapshot.linkIsDown)) return palette.alarm
         return when (snapshot.phase) {
             is RunnerPhase.Working -> if (isStalled(snapshot)) palette.armed else palette.bleu
             // Amber: "waiting on you".
             is RunnerPhase.Armed, is RunnerPhase.Releasing, is RunnerPhase.Paused -> palette.armed
-            is RunnerPhase.Resting, is RunnerPhase.LeadIn, is RunnerPhase.Idle,
-            is RunnerPhase.Finished,
-            -> palette.calm
+            // Amber too while one hand hands over to the other: it is the next one's turn.
+            is RunnerPhase.Resting -> if (snapshot.isHandSwitch) palette.armed else palette.calm
+            is RunnerPhase.LeadIn, is RunnerPhase.Idle, is RunnerPhase.Finished -> palette.calm
         }
     }
 }
 
-/** During rest, the engine's display slot already points at the actual next pull. */
+/** During rest, the engine's display slot already points at the actual next pull. With both
+ * hands on screen it is a sentence under the word, and the count-ins say it too. */
 internal fun nextHandText(snapshot: RunnerSnapshot): String? {
+    if (snapshot.showsBothHands) return when {
+        !RestFocusPresentation.isBetweenPulls(snapshot.phase) -> null
+        snapshot.side == Side.left -> L10n.tr("Left hand next")
+        else -> L10n.tr("Right hand next")
+    }
     if (!isResting(snapshot)) return null
     return when (snapshot.side) {
         Side.left -> L10n.tr("LEFT HAND NEXT")
@@ -1269,12 +1319,17 @@ internal fun nextHandText(snapshot: RunnerSnapshot): String? {
 }
 
 internal fun restPhaseText(snapshot: RunnerSnapshot): String? =
-    if (isResting(snapshot)) {
-        if (snapshot.isSetBreak) L10n.tr("SET BREAK") else L10n.tr("REST")
-    } else null
+    if (isResting(snapshot)) restingText(snapshot) else null
+
+/// Which of the three gaps is running.
+internal fun restingText(snapshot: RunnerSnapshot): String = when {
+    snapshot.isHandSwitch -> L10n.tr("SWITCH")
+    snapshot.isSetBreak -> L10n.tr("SET BREAK")
+    else -> L10n.tr("REST")
+}
 
 internal fun promptText(snapshot: RunnerSnapshot, timerOnly: Boolean, isConnected: Boolean): String =
-    if (snapshot.phase is RunnerPhase.Resting) {
+    if (snapshot.phase is RunnerPhase.Resting && !snapshot.showsBothHands) {
         nextHandText(snapshot) ?: phasePromptText(snapshot, timerOnly, isConnected)
     } else phasePromptText(snapshot, timerOnly, isConnected)
 
@@ -1297,7 +1352,7 @@ private fun phasePromptText(snapshot: RunnerSnapshot, timerOnly: Boolean, isConn
         }
         // Hold banked, rest NOT started — say the one thing that starts it, or it reads as a frozen clock.
         is RunnerPhase.Releasing -> L10n.tr("LET GO")
-        is RunnerPhase.Resting -> if (snapshot.isSetBreak) L10n.tr("SET BREAK") else L10n.tr("REST")
+        is RunnerPhase.Resting -> restingText(snapshot)
         is RunnerPhase.Paused -> L10n.tr("PAUSED")
         is RunnerPhase.Finished -> L10n.tr("DONE")
     }
@@ -1307,33 +1362,21 @@ private fun setValue(snapshot: RunnerSnapshot): String {
     return "$set/${snapshot.setCount}"
 }
 
-private fun pullValue(snapshot: RunnerSnapshot): String {
-    val planned = snapshot.plannedRepCount
-    return "${minOf(snapshot.completedRepCount + 1, planned)}/$planned"
-}
-
 private fun setLine(snapshot: RunnerSnapshot): String {
     val set = snapshot.setNumber ?: return L10n.tr("Session")
     return L10n.tr("Set %d of %d", set, snapshot.setCount)
 }
 
-/// Which pull you are ON, not how many you completed: recorded reps include skipped ones,
-/// so a skipped-through session read "34 of 36 pulls". Matches "Set 6 of 6" beside it.
-private fun pullLine(snapshot: RunnerSnapshot): String {
-    val planned = snapshot.plannedRepCount
-    val position = minOf(snapshot.completedRepCount + 1, planned)
-    return L10n.tr("Pull %d of %d", position, planned)
-}
-
 private fun spokenState(snapshot: RunnerSnapshot): String {
     val grip = snapshot.grip ?: return L10n.tr("Session finished")
     val set = snapshot.setNumber ?: return L10n.tr("Session finished")
+    val rep = snapshot.rep ?: return L10n.tr("Session finished")
     return L10n.tr(
-        "Set %d of %d, pull %d of %d, %s hand, %s",
+        "Set %d of %d, rep %d of %d, %s hand, %s",
         set,
         snapshot.setCount,
-        snapshot.completedRepCount + 1,
-        snapshot.plannedRepCount,
+        rep.number,
+        rep.count,
         snapshot.side?.displayName ?: "",
         grip.spoken,
     )
@@ -1341,7 +1384,7 @@ private fun spokenState(snapshot: RunnerSnapshot): String {
 
 /// The amber badge is the sighted half of the grip-change cue; this is the other half, and
 /// neither may be the only one.
-private fun spokenGrip(snapshot: RunnerSnapshot, grip: GripSpec, timerOnly: Boolean): String {
+internal fun spokenGrip(snapshot: RunnerSnapshot, grip: GripSpec, timerOnly: Boolean): String {
     val resting = isResting(snapshot)
     val changing = snapshot.gripChangesNext
     val band = snapshot.targetBand

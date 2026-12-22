@@ -1179,12 +1179,15 @@ class SessionRunner(
         return slots.lastOrNull { it.side == side }?.grip
     }
 
-    /// Whether a hand's pull is running, slipped or at LET GO. After Skip pull at LET GO the
+    /// The hand whose pull is running, slipped or at LET GO. After Skip pull at LET GO the
     /// phase has moved on to the skipped pull, but the hand has not: hence `edgeSlot`.
-    private fun isOnEdge(side: Side): Boolean = when (unpaused) {
-        is RunnerPhase.Working, is RunnerPhase.Releasing -> edgeSlot?.let { slots[it].side == side } ?: false
-        else -> false
-    }
+    val handOnEdge: Side?
+        get() = when (unpaused) {
+            is RunnerPhase.Working, is RunnerPhase.Releasing -> edgeSlot?.let { slots[it].side }
+            else -> null
+        }
+
+    private fun isOnEdge(side: Side): Boolean = handOnEdge == side
 
     /// The first pull of a hand that is not recorded yet. `results` is in slot order.
     private fun nextPull(side: Side): Int? {

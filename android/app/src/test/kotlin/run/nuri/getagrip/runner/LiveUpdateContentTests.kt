@@ -36,6 +36,7 @@ class LiveUpdateContentTests {
         side: Side = Side.both,
         setNumber: Int = 1,
         repPosition: Int = 1,
+        repTotal: Int? = null,
         lo: Double? = null,
         hi: Double? = null,
     ) = SessionActivityState(
@@ -44,6 +45,7 @@ class LiveUpdateContentTests {
         phase = phase,
         setNumber = setNumber,
         repPosition = repPosition,
+        repTotal = repTotal,
         targetLoKg = lo,
         targetHiKg = hi,
         endsAtEpochMillis = endsAt,
@@ -68,6 +70,7 @@ class LiveUpdateContentTests {
             Triple(SessionActivityPhase.armed, "Pull now", LiveUpdateContent.TINT_ARMED),
             Triple(SessionActivityPhase.pulling, "Holding", LiveUpdateContent.TINT_PULLING),
             Triple(SessionActivityPhase.releasing, "Let go", LiveUpdateContent.TINT_CALM),
+            Triple(SessionActivityPhase.switching, "Switch hands", LiveUpdateContent.TINT_ARMED),
             Triple(SessionActivityPhase.resting, "Rest", LiveUpdateContent.TINT_CALM),
             Triple(SessionActivityPhase.paused, "Paused", LiveUpdateContent.TINT_PAUSED),
         )
@@ -150,9 +153,23 @@ class LiveUpdateContentTests {
     }
 
     /// **"Set 1 of 1" is dropped** — a constant dressed up as a counter, and it was costing
-    /// the pull count the room it needed to stay on one line.
+    /// the rep count the room it needed to stay on one line.
     @Test
     fun oneSetDropsTheSetCounter() {
+        val single = content(state(SessionActivityPhase.resting, repPosition = 4, repTotal = 6), setCount = 1)
+        assertEquals("Rep 4 of 6", single.subText)
+
+        val many = content(
+            state(SessionActivityPhase.resting, setNumber = 2, repPosition = 3, repTotal = 6),
+            plannedReps = 72,
+            setCount = 6,
+        )
+        assertEquals("Set 2 of 6 · Rep 3 of 6", many.subText)
+    }
+
+    /// A state with no rep total still reads: it falls back to the pull in the whole session.
+    @Test
+    fun withoutARepTotalTheCounterIsThePullInTheSession() {
         val single = content(state(SessionActivityPhase.resting, repPosition = 4), setCount = 1)
         assertEquals("Pull 4 of 12", single.subText)
 
@@ -162,6 +179,17 @@ class LiveUpdateContentTests {
             setCount = 6,
         )
         assertEquals("Set 2 of 6 · Pull 7 of 36", many.subText)
+    }
+
+    /// One hand hands over to the other: amber like armed, but it runs a clock, and the hand on
+    /// the card is the one to put on.
+    @Test
+    fun theSwitchCountsDownToTheNextHand() {
+        val card = content(state(SessionActivityPhase.switching, endsAt = 1_005_000L, side = Side.right))
+        assertEquals("Switch hands", card.title)
+        assertEquals(1_005_000L, card.chronometerEndsAtMillis)
+        assertTrue(card.isActive)
+        assertEquals("Right · 20 mm · 4 fingers · half crimp", DisplayText.plain(card.text))
     }
 
     /// The hand LEADS the grip line. iOS carries it in the hand mark the card draws; a
