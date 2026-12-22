@@ -61,11 +61,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import run.nuri.getagrip.engine.MaxAttemptLog
 import run.nuri.getagrip.engine.Side
+import run.nuri.getagrip.ui.LocalExtraName
 import run.nuri.getagrip.ui.components.AdaptiveActionRow
 import run.nuri.getagrip.ui.components.CapsLabel
 import run.nuri.getagrip.ui.components.PrimaryButton
 import run.nuri.getagrip.ui.components.SecondaryButton
 import run.nuri.getagrip.ui.l10n.tr
+import run.nuri.getagrip.ui.named
 import run.nuri.getagrip.ui.theme.InstrumentSurface
 import run.nuri.getagrip.ui.theme.LocalGripPalette
 import run.nuri.getagrip.ui.theme.Metrics
@@ -103,9 +105,9 @@ internal fun MaxAttemptReviewScreen(
                         Text(tr("Review pulls"), style = MaterialTheme.typography.titleMedium)
                         // A timed visit's figures are averages, not peaks — say so once, up top.
                         val window = session.snapshot.windowSeconds
-                        if (window > 0) {
-                            Text(tr("%d s averages", window), style = MaterialTheme.typography.bodySmall,
-                                color = palette.inkSecondary)
+                        val whose = LocalExtraName.current
+                        (if (window > 0) named(tr("%d s averages", window)) else whose)?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
                         }
                     }
                 },

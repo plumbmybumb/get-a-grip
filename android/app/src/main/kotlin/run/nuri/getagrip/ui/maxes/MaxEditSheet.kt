@@ -88,7 +88,7 @@ fun MaxEditSheet(grip: GripSpec, onSaved: () -> Unit = {}, onClose: () -> Unit) 
         }
         return
     }
-    MaxesFlowScaffold(tr("Edit maxes"), onClose = onClose, closeEnabled = !submission.isRunning, actions = {
+    MaxesFlowScaffold(tr("Edit maxes"), onClose = onClose, closeEnabled = !submission.isRunning, named = true, actions = {
         TextButton(onClick = ::save, enabled = !committed && !submission.isRunning && (draft.canSave || hasInputFocus),
             modifier = Modifier.testTag("maxEdit.save")) { Text(tr("Save"), fontWeight = FontWeight.SemiBold) }
     }) { padding ->
