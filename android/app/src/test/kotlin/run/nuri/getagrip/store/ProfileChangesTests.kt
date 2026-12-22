@@ -36,6 +36,7 @@ import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
+import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -473,5 +474,153 @@ class ProfileChangesTests {
         assertTrue(run.profiles.asksForYou, "and you are still wanted")
         assertEquals(alex.id.extra, run.settings.profileList.active)
         assertNull(run.profiles.problem)
+    }
+
+    // MARK: - Any order of events
+
+    /// What ought to be true, kept beside the app while it is put through anything at all:
+    /// people come and go, writes fail, something is up when a change is asked for, and the
+    /// app is killed anywhere in between.
+    private inner class Expected(private val file: FileWithTrouble, private val random: Random) {
+        private inner class Person(val id: ProfileID, var name: String?) {
+            var deleted = false
+            val routines = mutableListOf<String>()
+        }
+
+        private val you = Person(ProfileID.own, null)
+        private val people = mutableListOf(you)
+        private var shown = you
+        private var opensOn = you
+        private var offered: Person? = null
+        private var wanted = false
+        private var made = 0
+        private var run = Run(file)
+        val log = mutableListOf<String>()
+
+        private fun here() = people.filterNot { it.deleted }
+
+        private suspend fun check() {
+            val profiles = run.profiles
+            assertEquals(here().map { it.id }, profiles.people)
+            assertEquals(here().map { it.name ?: "Me" }, run.names())
+            assertEquals(shown.id, profiles.active.id)
+            assertEquals(opensOn.id.extra, run.settings.profileList.active)
+            assertEquals(offered?.id, profiles.lastDeleted)
+            assertEquals(wanted, profiles.asksForYou)
+            assertEquals(shown.routines.toSet(), profiles.active.templates.routines.map { it.name }.toSet())
+            people.forEach { if (it.routines.isNotEmpty()) assertTrue(it.id.exists(), "${it.name} is on disk") }
+        }
+
+        suspend fun start() {
+            run.started()
+            check()
+        }
+
+        suspend fun step() {
+            val profiles = run.profiles
+            val fails = random.nextInt(5) == 0
+            val free = random.nextInt(4) != 0
+            file.onWrite = if (fails) ({ throw IOException("full") }) else null
+            val what = random.nextInt(9)
+            log += "$what fails=$fails free=$free"
+            when (what) {
+                0 -> {
+                    val name = "Person ${made++}"
+                    val id = profiles.add(name)
+                    assertEquals(fails, id == null)
+                    if (id != null) Person(id, name).let { people += it; opensOn = it }
+                }
+                1 -> {
+                    val name = "Renamed ${made++}"
+                    assertEquals(!fails, profiles.rename(shown.id, name))
+                    if (!fails) shown.name = name
+                }
+                2, 3 -> {
+                    val next = here().random(random)
+                    val changed = profiles.show(next.id) { free }
+                    assertEquals(free || next === shown, changed)
+                    if (changed) arrived(next, fails)
+                }
+                4 -> {
+                    val gone = shown
+                    assertEquals(!fails && gone !== you, profiles.delete(gone.id) { free })
+                    if (!fails && gone !== you) {
+                        gone.deleted = true
+                        if (opensOn === gone) opensOn = you
+                        offered = gone
+                        if (free) arrived(you, fails) else wanted = true
+                    }
+                }
+                5 -> {
+                    profiles.undoDelete { free }
+                    val back = offered
+                    if (back != null && !fails) {
+                        back.deleted = false
+                        offered = null
+                        opensOn = back
+                        if (shown === back) wanted = false else if (free) arrived(back, fails)
+                    }
+                }
+                6 -> { profiles.askForYou(); wanted = true }
+                7 -> {
+                    val name = "Routine ${made++}"
+                    assertNotNull(profiles.active.templates.create(routine(name)))
+                    shown.routines += name
+                }
+                8 -> relaunch()
+            }
+            file.onWrite = null
+            profiles.problem = null
+            check()
+        }
+
+        private fun arrived(who: Person, fails: Boolean) {
+            shown = who
+            if (who === you) wanted = false
+            if (!fails) opensOn = who
+        }
+
+        /// The mark is all that says who goes, and only the next run acts on it.
+        private suspend fun relaunch() {
+            file.onWrite = null
+            run.kill()
+            val gone = people.filter { it.deleted }
+            people -= gone.toSet()
+            offered = null
+            wanted = random.nextInt(4) == 0
+            shown = if (wanted) you else opensOn
+            run = Run(file)
+            run.settings.let { assertEquals(opensOn.id.extra, it.profileList.active) }
+            if (wanted) run.profiles.askForYou()
+            run.started()
+            run.profiles.own.templates.syncDerived()
+            gone.forEach { assertFalse(it.id.exists(), "${it.name} is gone") }
+        }
+
+        /// Everybody left has every routine they ever made, and nobody else's.
+        suspend fun finish() {
+            relaunch()
+            here().forEach { person ->
+                val world = run.show(person.id)
+                assertEquals(person.routines.toSet(), world.templates.routines.map { it.name }.toSet(), "${person.name}")
+            }
+        }
+    }
+
+    @Test fun anyOrderOfChangesKeepsEverybodyAsTheyWere() {
+        repeat(12) { seed ->
+            wipe()
+            runBlocking {
+                val expected = Expected(FileWithTrouble(context.settingsDataStore), Random(seed))
+                try {
+                    expected.start()
+                    repeat(40) { expected.step() }
+                    expected.finish()
+                } catch (failure: Throwable) {
+                    throw AssertionError("seed $seed after ${expected.log.joinToString()}", failure)
+                }
+            }
+            runs.toList().forEach { it.kill() }
+        }
     }
 }
