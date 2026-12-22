@@ -127,9 +127,11 @@ internal fun RunnerRestFocus(
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(hand, style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold, color = palette.inkSecondary,
-                textAlign = TextAlign.Center,
+            // One line at any size: the countdown under the card needs the room of a second.
+            val style = MaterialTheme.typography.titleLarge
+            BasicText(hand, style = style.copy(fontWeight = FontWeight.SemiBold, color = palette.inkSecondary,
+                    textAlign = TextAlign.Center),
+                autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = style.fontSize), maxLines = 1,
                 modifier = Modifier.fillMaxWidth().testTag("runner.restFocus.hand"))
             snapshot.grip?.let { grip ->
                 Text(grip.line, style = MaterialTheme.typography.titleMedium,
@@ -143,11 +145,14 @@ internal fun RunnerRestFocus(
                     })
             }
             snapshot.targetBand?.let { band ->
-                Text(tr("Next target: %s–%s %s", WeightUnits.number(band.start),
-                    WeightUnits.number(band.endInclusive), WeightUnits.symbol),
+                val target = tr("Next target: %s–%s %s", WeightUnits.number(band.start),
+                    WeightUnits.number(band.endInclusive), WeightUnits.symbol)
+                // Large text says the load alone: a second line would push the countdown off the screen.
+                Text(if (largeText) WeightUnits.band(band) else target,
                     style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
                     color = palette.inkSecondary, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().testTag("runner.restFocus.target"))
+                    modifier = Modifier.fillMaxWidth().testTag("runner.restFocus.target")
+                        .semantics { contentDescription = target })
             }
         }
         // One headline per surface: the hand is the instruction, and the giant countdown and
@@ -218,7 +223,7 @@ internal fun AmbientRestCountdown(snapshot: RunnerSnapshot, modifier: Modifier =
             style = TextStyle(fontSize = AMBIENT_SIZE, fontWeight = FontWeight.Thin,
                 color = palette.inkSecondary.copy(alpha = 0.75f), fontFeatureSettings = "tnum",
                 letterSpacing = (-0.02).em, textAlign = TextAlign.Center),
-            autoSize = TextAutoSize.StepBased(minFontSize = 40.sp, maxFontSize = AMBIENT_SIZE),
+            autoSize = TextAutoSize.StepBased(minFontSize = 28.sp, maxFontSize = AMBIENT_SIZE),
             modifier = Modifier.fillMaxWidth().testTag("runner.restFocus.countdown")
                 .semantics { contentDescription = L10n.tr("%s, %d seconds remaining", phase, snapshot.secondsShown) },
         )
