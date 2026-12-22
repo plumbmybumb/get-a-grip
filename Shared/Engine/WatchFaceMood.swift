@@ -43,8 +43,10 @@ enum WatchFaceMood: String, CaseIterable, Sendable, Equatable {
     ///   - gripChangesNext: `RunnerSnapshot.gripChangesNext`, true only during a rest.
     ///   - newGrip: `RunnerSnapshot.newGripID != nil` — the displayed slot's grip differs
     ///     from the last recorded pull, which is what colours the count-in before it.
+    ///   - isHandSwitch: the running rest is the short gap between two hands of one rep.
     static func resolve(phase: RunnerPhase, isDropped: Bool, isOverTarget: Bool,
-                        linkIsDown: Bool, gripChangesNext: Bool, newGrip: Bool) -> WatchFaceMood {
+                        linkIsDown: Bool, gripChangesNext: Bool, newGrip: Bool,
+                        isHandSwitch: Bool = false) -> WatchFaceMood {
         switch phase {
         // Before the first count-in the gauge is still being reached, and after the last
         // pull nothing depends on it: neither is a link "down".

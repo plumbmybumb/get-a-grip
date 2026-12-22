@@ -202,6 +202,12 @@ struct GripPosition: RawRepresentable, Hashable, Sendable, Codable {
         }
     }
 
+    /// The name of a custom exercise ("Wrist flexion"), or nil for a finger position. An
+    /// exercise is stored as its name behind a tilde, so no built-in position can collide.
+    var exerciseName: String? {
+        rawValue.hasPrefix("~") ? String(rawValue.dropFirst()) : nil
+    }
+
     /// 0 = fingers straight, 1 = fully closed. The ONE place a grip glyph's corner
     /// radius comes from, so every drawing of a grip in the app agrees. An unknown raw
     /// gets 0.5 — visibly neither extreme, which is the honest answer.

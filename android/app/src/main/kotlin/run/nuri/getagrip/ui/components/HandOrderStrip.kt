@@ -123,6 +123,9 @@ private fun sentence(mode: HandMode, startingHand: Side, count: Int, perSide: In
         HandMode.alternateEachRep ->
             if (startsRight) L10n.tr("Right, left, right, left — %s", pulls(count))
             else L10n.tr("Left, right, left, right — %s", pulls(count))
+        HandMode.alternateRounds ->
+            if (startsRight) L10n.tr("Right, left, then rest.")
+            else L10n.tr("Left, right, then rest.")
         HandMode.alternateEachSet ->
             if (startsRight) L10n.tr("All %d on the right, then all %d on the left", perSide, perSide)
             else L10n.tr("All %d on the left, then all %d on the right", perSide, perSide)

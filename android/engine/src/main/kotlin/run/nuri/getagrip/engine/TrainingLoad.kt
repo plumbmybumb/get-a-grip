@@ -13,6 +13,11 @@ data class LoggedLoad(
     val finger: FingerStrain?,
 )
 
+/// What one hand did in a session. Loads are null when nothing was measured.
+data class HandTotals(val pulls: Int, val seconds: Double, val avgKg: Double?, val peakKg: Double?)
+
+data class HandTotalsPair(val left: HandTotals, val right: HandTotals)
+
 /// Staged, tested calculations for a future trend surface. Current screens store and
 /// display the two effort inputs but do not present these derived load estimates — except
 /// `topLoadKg`, which History's "Load per grip" card draws beside the average.
@@ -28,6 +33,10 @@ object TrainingLoad {
 
     /// Foster's session-RPE: intensity × minutes, in arbitrary units.
     fun sessionLoad(cr10: Double, minutes: Int): Double = cr10 * minutes
+
+    /// Left beside right for one session, or null unless BOTH hands pulled.
+    @Suppress("UNUSED_PARAMETER")
+    fun handTotals(reps: List<RepSummary>): HandTotalsPair? = null
 
     data class DayLoad(
         val day: DayStamp,

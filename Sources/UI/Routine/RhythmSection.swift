@@ -86,13 +86,13 @@ struct RhythmSection: View, Equatable {
             HandModeChipRow(selection: access.binding(\.plan.handMode, current: defaults.handMode))
         } else {
             Picker(String(localized: "Hands"),
-                   selection: access.binding(\.plan.handMode, current: defaults.handMode)) {
-                ForEach(HandMode.allCases, id: \.self) { mode in
+                   selection: access.binding(\.plan.handMode, current: defaults.handMode).pickerChoice) {
+                ForEach(HandMode.pickerCases, id: \.self) { mode in
                     Text(mode.segmentName).tag(mode)
                 }
             }
             .pickerStyle(.segmented)
-            .sensoryFeedback(.selection, trigger: defaults.handMode)
+            .sensoryFeedback(.selection, trigger: defaults.handMode.pickerChoice)
         }
     }
 
@@ -168,7 +168,7 @@ extension HandMode {
     /// The segmented control's short form: the section is labelled HANDS, so the noun goes.
     var segmentName: String {
         switch self {
-        case .alternateEachRep: String(localized: "Alternate")
+        case .alternateEachRep, .alternateRounds: String(localized: "Alternate")
         case .alternateEachSet: String(localized: "One at a time")
         case .bothHands:        String(localized: "Both")
         }

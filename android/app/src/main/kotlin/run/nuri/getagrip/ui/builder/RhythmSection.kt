@@ -106,9 +106,16 @@ fun RhythmSection(
                 HandModeChipRow(rhythm.handMode) { mode -> update { it.copy(plan = it.plan.copy(handMode = mode)) } }
             } else {
                 HouseSegmentedRow(
-                    labels = HandMode.entries.map { it.segmentName },
-                    selectedIndex = rhythm.handMode.ordinal,
-                ) { index -> update { it.copy(plan = it.plan.copy(handMode = HandMode.entries[index])) } }
+                    labels = HandMode.pickerCases.map { it.segmentName },
+                    selectedIndex = HandMode.pickerCases.indexOf(rhythm.handMode.pickerChoice),
+                ) { index ->
+                    // Choosing the choice already showing writes nothing, so it cannot turn
+                    // "rest after both hands" off by accident.
+                    val mode = HandMode.pickerCases[index]
+                    if (mode != rhythm.handMode.pickerChoice) {
+                        update { it.copy(plan = it.plan.copy(handMode = mode)) }
+                    }
+                }
             }
             // The FIRST set's sequence, the one about to be done — centred under the control.
             HandOrderStrip(
@@ -166,7 +173,7 @@ private val BREAK_LADDER = ValueControl.LadderStepper(listOf(0.0, 15.0, 30.0, 45
 /// The segmented control's short form: the row is labelled HANDS, so the noun goes.
 val HandMode.segmentName: String
     get() = when (this) {
-        HandMode.alternateEachRep -> L10n.tr("Alternate")
+        HandMode.alternateEachRep, HandMode.alternateRounds -> L10n.tr("Alternate")
         HandMode.alternateEachSet -> L10n.tr("One at a time")
         HandMode.bothHands -> L10n.tr("Both")
     }

@@ -56,6 +56,9 @@ enum Side: String, Codable, Hashable, Sendable, CaseIterable {
 /// How a set is shared between hands.
 enum HandMode: String, Codable, Hashable, Sendable, CaseIterable {
     case alternateEachRep      // L R L R … one pull at a time
+    /// L R, then the rest: hands swap every pull as in `alternateEachRep`, but the typed
+    /// rest runs only once BOTH hands have pulled. The first hand's gap is a short switch.
+    case alternateRounds
     case alternateEachSet      // all of one side, then all of the other, WITHIN a set
     case bothHands             // one pull, both hands
 
@@ -63,7 +66,7 @@ enum HandMode: String, Codable, Hashable, Sendable, CaseIterable {
     /// `PlanMath.repCount` is the only place that multiplication is allowed to happen.
     var sideCount: Int {
         switch self {
-        case .alternateEachRep, .alternateEachSet: 2
+        case .alternateEachRep, .alternateRounds, .alternateEachSet: 2
         case .bothHands: 1
         }
     }
@@ -73,7 +76,8 @@ enum HandMode: String, Codable, Hashable, Sendable, CaseIterable {
     /// (`SessionPlan.startingHand`); a `.both` passed in reads as the default, left.
     func startSide(startingHand: Side) -> Side {
         switch self {
-        case .alternateEachRep, .alternateEachSet: startingHand == .right ? .right : .left
+        case .alternateEachRep, .alternateRounds, .alternateEachSet:
+            startingHand == .right ? .right : .left
         case .bothHands: .both
         }
     }
@@ -81,6 +85,7 @@ enum HandMode: String, Codable, Hashable, Sendable, CaseIterable {
     var name: String {
         switch self {
         case .alternateEachRep: String(localized: "Alternate each pull")
+        case .alternateRounds:  String(localized: "Alternate, rest after both hands")
         case .alternateEachSet: String(localized: "One hand at a time")
         case .bothHands:        String(localized: "Both hands")
         }
@@ -89,10 +94,18 @@ enum HandMode: String, Codable, Hashable, Sendable, CaseIterable {
     var explainer: String {
         switch self {
         case .alternateEachRep: String(localized: "Hands swap every pull.")
+        case .alternateRounds:  String(localized: "Left, right, then rest.")
         case .alternateEachSet: String(localized: "All pulls on one hand, then the other, in each set.")
         case .bothHands:        String(localized: "Both hands pull together.")
         }
     }
+
+    /// The choices the HANDS control offers. Where the rest falls is a separate question,
+    /// asked on the rest row, so `alternateRounds` is not a fourth choice here.
+    static let pickerCases: [HandMode] = [.alternateEachRep, .alternateEachSet, .bothHands]
+
+    /// Which of `pickerCases` this mode shows as: rounds is a way of alternating.
+    var pickerChoice: HandMode { self == .alternateRounds ? .alternateEachRep : self }
 
     /// The decode door: a newer build's unknown mode becomes the default rather than
     /// throwing, while `SessionTemplate.handModeRaw` keeps the original verbatim.

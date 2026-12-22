@@ -162,7 +162,7 @@ object PlanMath {
     /// only on the position WITHIN the set, and a setIndex argument would be dead weight
     /// that invites someone to "use" it and break the rule.
     ///
-    ///   `alternateEachRep`, 3/side → L R L R L R
+    ///   `alternateEachRep`, 3/side → L R L R L R (`alternateRounds` the same)
     ///   `alternateEachSet`, 3/side → L L L R R R
     ///   `bothHands`,        3/side → B B B
     ///
@@ -173,7 +173,7 @@ object PlanMath {
         val first = mode.startSide(startingHand)
         return when (mode) {
             HandMode.bothHands -> Side.both
-            HandMode.alternateEachRep -> if (rep % 2 == 0) first else first.other
+            HandMode.alternateEachRep, HandMode.alternateRounds -> if (rep % 2 == 0) first else first.other
             HandMode.alternateEachSet -> if (rep < maxOf(0, repsPerSide)) first else first.other
         }
     }

@@ -72,6 +72,10 @@ enum class Side(val rawValue: String) {
 /// How a set is shared between hands.
 enum class HandMode(val rawValue: String) {
     alternateEachRep("alternateEachRep"), // L R L R … one pull at a time
+
+    /// L R, then the rest: hands swap every pull as in `alternateEachRep`, but the typed
+    /// rest runs only once BOTH hands have pulled. The first hand's gap is a short switch.
+    alternateRounds("alternateRounds"),
     alternateEachSet("alternateEachSet"), // all of one side, then all of the other, WITHIN a set
     bothHands("bothHands");               // one pull, both hands
 
@@ -79,7 +83,7 @@ enum class HandMode(val rawValue: String) {
     /// `PlanMath.repCount` is the only place that multiplication is allowed to happen.
     val sideCount: Int
         get() = when (this) {
-            alternateEachRep, alternateEachSet -> 2
+            alternateEachRep, alternateRounds, alternateEachSet -> 2
             bothHands -> 1
         }
 
@@ -87,13 +91,14 @@ enum class HandMode(val rawValue: String) {
     /// count never starts the next set on the wrong hand. WHICH hand is the routine's
     /// (`SessionPlan.startingHand`); a `both` passed in reads as the default, left.
     fun startSide(startingHand: Side): Side = when (this) {
-        alternateEachRep, alternateEachSet -> if (startingHand == Side.right) Side.right else Side.left
+        alternateEachRep, alternateRounds, alternateEachSet -> if (startingHand == Side.right) Side.right else Side.left
         bothHands -> Side.both
     }
 
     val displayName: String
         get() = when (this) {
             alternateEachRep -> L10n.tr("Alternate each pull")
+            alternateRounds -> L10n.tr("Alternate, rest after both hands")
             alternateEachSet -> L10n.tr("One hand at a time")
             bothHands -> L10n.tr("Both hands")
         }
@@ -101,11 +106,19 @@ enum class HandMode(val rawValue: String) {
     val explainer: String
         get() = when (this) {
             alternateEachRep -> L10n.tr("Hands swap every pull.")
+            alternateRounds -> L10n.tr("Left, right, then rest.")
             alternateEachSet -> L10n.tr("All pulls on one hand, then the other, in each set.")
             bothHands -> L10n.tr("Both hands pull together.")
         }
 
+    /// Which of `pickerCases` this mode shows as: rounds is a way of alternating.
+    val pickerChoice: HandMode get() = if (this == alternateRounds) alternateEachRep else this
+
     companion object {
+        /// The choices the HANDS control offers. Where the rest falls is a separate question,
+        /// asked on the rest row, so `alternateRounds` is not a fourth choice here.
+        val pickerCases: List<HandMode> = listOf(alternateEachRep, alternateEachSet, bothHands)
+
         fun fromRaw(raw: String): HandMode? = entries.firstOrNull { it.rawValue == raw }
 
         /// The decode door: a newer build's unknown mode becomes the default rather than

@@ -95,6 +95,10 @@ struct HandOrderStrip: View {
             return startsRight
                 ? String(localized: "Right, left, right, left — \(pulls(totalPulls))")
                 : String(localized: "Left, right, left, right — \(pulls(totalPulls))")
+        case .alternateRounds:
+            return startsRight
+                ? String(localized: "Right, left, then rest.")
+                : String(localized: "Left, right, then rest.")
         case .alternateEachSet:
             return startsRight
                 ? String(localized: "All \(perSide) on the right, then all \(perSide) on the left")

@@ -168,13 +168,22 @@ struct HandModeChipRow: View {
     // Two across at most: "Alternate each pull" cannot be read in a 48pt cell.
     var body: some View {
         ChipGrid(base: 2) {
-            ForEach(HandMode.allCases, id: \.self) { mode in
-                Chip(title: mode.name, isSelected: mode == selection) {
-                    selection = mode
+            ForEach(HandMode.pickerCases, id: \.self) { mode in
+                Chip(title: mode.name, isSelected: mode == selection.pickerChoice) {
+                    $selection.pickerChoice.wrappedValue = mode
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: selection)
+        .sensoryFeedback(.selection, trigger: selection.pickerChoice)
+    }
+}
+
+extension Binding where Value == HandMode {
+    /// The hands control's view of the mode: rounds shows as Alternate, and choosing the
+    /// choice already showing writes nothing, so it cannot turn rounds off by accident.
+    var pickerChoice: Binding<HandMode> {
+        Binding(get: { wrappedValue.pickerChoice },
+                set: { if $0 != wrappedValue.pickerChoice { wrappedValue = $0 } })
     }
 }
 

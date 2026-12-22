@@ -23,9 +23,11 @@ enum RunnerPromptWords {
     ///   - timerOnly: a session running on the clock alone. There is nothing to connect
     ///     to, so it is never CONNECTING.
     ///   - isSetBreak: describes the REST currently running, not the rep ahead of it.
+    ///   - isHandSwitch: the running rest is the short gap between two hands of one rep.
     static func word(phase: RunnerPhase, side: Side?,
                      isConnected: Bool, timerOnly: Bool,
-                     isDropped: Bool, isOverTarget: Bool, isSetBreak: Bool) -> String {
+                     isDropped: Bool, isOverTarget: Bool, isSetBreak: Bool,
+                     isHandSwitch: Bool = false) -> String {
         switch phase {
         case .idle:
             return isConnected || timerOnly

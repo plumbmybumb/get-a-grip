@@ -118,6 +118,10 @@ sealed interface RunnerCue {
     data object ConnectionLost : RunnerCue
 }
 
+/// Where the displayed rep sits in its set, counted the way the builder's "per side"
+/// number is typed: with alternating hands, one rep is a left AND a right.
+data class RepInSet(val number: Int, val count: Int)
+
 // MARK: - Runner
 
 class SessionRunner(
@@ -1008,6 +1012,29 @@ class SessionRunner(
             val slot = displaySlot ?: return null
             return PlanMath.repCount(plan.sets[slot.setIndex], plan.handMode)
         }
+
+    // MARK: - Rest after both hands (`HandMode.alternateRounds`)
+
+    /// Whether the running gap is the short switch between the two hands of one rep.
+    val isHandSwitch: Boolean get() = false
+
+    /// How recovered a hand is, 0…1, for the two-hands view. null ONLY when the routine does
+    /// not use this mode. A paused session reads against the pause time.
+    @Suppress("UNUSED_PARAMETER")
+    fun handRecovery(side: Side, at: Double): Double? = null
+
+    /// The grip to draw on a hand: the one it is holding while it is on the edge or at
+    /// LET GO, otherwise the one its next unrecorded pull uses, or the last one it held when
+    /// none is left. null ONLY when the routine does not use this mode.
+    @Suppress("UNUSED_PARAMETER")
+    fun handGrip(side: Side): GripSpec? = null
+
+    /// Whether the running lead-in was absorbed by the set break before it, also while
+    /// paused. False for the session's first lead-in and after Skip set.
+    val isBreakLeadIn: Boolean get() = false
+
+    /// The rep to show as "REP 3/6". Reads `displaySlot`, like the set, hand and grip.
+    val repInSet: RepInSet? get() = null
 
     val isFinished: Boolean get() = phase is RunnerPhase.Finished
 

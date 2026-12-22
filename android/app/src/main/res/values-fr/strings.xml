@@ -39,6 +39,7 @@
     <string name="s_at_the_gym_today_plus_a_hang_session">%s à la salle aujourd\'hui, plus une séance de poutre</string>
     <string name="s_between_sets">%s entre les séries</string>
     <string name="s_broadcasts_its_weight_instead_of_connecting_so_there_s_n">%s diffuse son poids au lieu de se connecter, il n\'y a donc rien à appairer. La tare se fait dans l\'app. Les séances se mettent en pause quand tu quittes l\'app.</string>
+    <string name="s_deleted">%s supprimé</string>
     <string name="s_finger">doigt %1$s, %2$s</string>
     <string name="s_for_905fc0">%1$s pour %2$s</string>
     <string name="s_hand_4d50dc">main %s</string>
@@ -266,6 +267,7 @@
     <string name="s_add_a_benchmark">Ajouter un test</string>
     <string name="s_add_a_max">Ajouter un max</string>
     <string name="s_add_a_max_review_earlier_records_or_delete_an_incorrect">Ajoutez un max, consultez les anciens relevés ou supprimez une entrée incorrecte ici. Ces mêmes valeurs sont utilisées par vos graphiques et vos cibles en pourcentage.</string>
+    <string name="s_add_a_profile">Ajouter un profil</string>
     <string name="s_add_a_reminder_time_or_turn_reminders_off">Ajoute une heure de rappel, ou désactive les rappels.</string>
     <string name="s_add_a_set">Ajouter une série</string>
     <string name="s_add_at_least_one_set_with_a_pull_in_it">Ajoute au moins une série avec un tirage.</string>
@@ -283,10 +285,12 @@
     <string name="s_all_time_since">Depuis toujours · depuis le %s</string>
     <string name="s_all_time_totals_appear_after_your_first_session">Depuis le début. Les totaux apparaissent après ta première séance.</string>
     <string name="s_allow_camera_access_in_settings_to_scan_a_shared_routine">Autorise l’accès à l’appareil photo dans Réglages pour scanner une routine partagée.</string>
+    <string name="s_already_here_lld">Déjà présents : %d</string>
     <string name="s_already_the_first_set">Déjà la première série</string>
     <string name="s_already_the_last_set">Déjà la dernière série</string>
     <string name="s_alternate">Alterner</string>
     <string name="s_alternate_each_pull">Alterner à chaque tirage</string>
+    <string name="s_alternate_rest_after_both_hands">Alterner, repos après les deux mains</string>
     <string name="s_apply">Appliquer</string>
     <string name="s_at_the_climbing_gym_d41f29">À la salle d\'escalade</string>
     <string name="s_average">Moyenne</string>
@@ -304,6 +308,8 @@
     <string name="s_back_2">Arrière 2</string>
     <string name="s_back_3">Arrière 3</string>
     <string name="s_back_to_the_usual_values">Revenir aux valeurs habituelles</string>
+    <string name="s_backup_from">Sauvegarde du %s</string>
+    <string name="s_backup_of">Sauvegarde de %s</string>
     <string name="s_battery">Batterie</string>
     <string name="s_below_range">Sous la plage</string>
     <string name="s_benchmark">Test de référence</string>
@@ -388,7 +394,9 @@
     <string name="s_couldn_t_find_a_routine_in_what_you_pasted_copy_the_ai_s">Aucune routine dans ce que tu as collé. Copie le bloc de code de l\'IA et réessaie.</string>
     <string name="s_couldn_t_import">Import impossible</string>
     <string name="s_couldn_t_load_your_routines_so_the_new_one_wasn_t_saved">Impossible de charger tes routines, la nouvelle n\'a donc pas été enregistrée.</string>
+    <string name="s_couldn_t_open_this_profile">Impossible d\'ouvrir ce profil</string>
     <string name="s_couldn_t_prepare_a_shareable_image_the_code_above_still">Impossible de préparer une image à partager. Le code ci-dessus se scanne toujours.</string>
+    <string name="s_couldn_t_read_this_backup_nothing_was_changed">Impossible de lire cette sauvegarde. Rien n\'a été modifié.</string>
     <string name="s_couldn_t_read_this_routine_code_it_may_be_damaged">Impossible de lire ce code de routine. Il est peut-être abîmé.</string>
     <string name="s_couldn_t_read_this_routine_ask_the_ai_to_write_it_again">Impossible de lire cette routine. Demande à l\'IA de la réécrire en un seul bloc de code.</string>
     <string name="s_couldn_t_save">Enregistrement impossible</string>
@@ -489,8 +497,10 @@
     <string name="s_every_pull">Chaque traction</string>
     <string name="s_every_rest_kept_on_the_beat">Chaque repos respecté, dans le rythme.</string>
     <string name="s_everything_you_have_logged_as_one_markdown_document_writ">Tout ce que tu as enregistré, dans un seul document Markdown écrit pour être collé dans un assistant IA : tes séances tirage par tirage, tes max, et une légende qui explique la notation pour que rien ne reste à deviner.</string>
+    <string name="s_exercise_name">Nom de l\'exercice</string>
     <string name="s_expand">Déplier</string>
     <string name="s_expanded">Développé</string>
+    <string name="s_export_a_backup">Exporter une sauvegarde</string>
     <string name="s_export_detail">Détail de l’export</string>
     <string name="s_export_for_analysis">Exporter pour analyse</string>
     <string name="s_export_workout">Exporter la séance</string>
@@ -596,6 +606,8 @@
     <string name="s_i_hope_frez_will_be_with_you_for_many_years_to_come">I hope Frez will be with you for many years to come.</string>
     <string name="s_idle">Au repos</string>
     <string name="s_if_you_enjoy_using_frez_dyno_and_would_like_to_support_t">If you enjoy using Frez Dyno and would like to support the future of Frez, please consider trying Frez Pro.</string>
+    <string name="s_import_a_backup">Importer une sauvegarde</string>
+    <string name="s_import_into">Importer dans %s</string>
     <string name="s_in_fact_frez_dyno_was_made_possible_by_our_early_pro_sub">In fact, Frez Dyno was made possible by our early Pro subscribers.</string>
     <string name="s_include_gauge_diagnostics_4522a0">Inclure les diagnostics du capteur</string>
     <string name="s_include_gauge_diagnostics_9ac65b">Inclure les diagnostics du capteur ?</string>
@@ -636,7 +648,9 @@
     <string name="s_left_hand">Main gauche</string>
     <string name="s_left_hand_first_then_right_in_each_set">Main gauche d\'abord, puis droite, dans chaque série.</string>
     <string name="s_left_hand_next_328ac8">Main gauche ensuite</string>
+    <string name="s_left_next">Gauche ensuite</string>
     <string name="s_left_right_left_right">Gauche, droite, gauche, droite — %s</string>
+    <string name="s_left_right_then_rest">Gauche, droite, puis repos.</string>
     <string name="s_let_go_f2de3c">Relâche</string>
     <string name="s_let_go_of_the_edge_first">Lâche d’abord la prise.</string>
     <string name="s_let_go_when_you_are_ready_to_finish">Relâchez lorsque vous souhaitez terminer.</string>
@@ -676,6 +690,7 @@
     <string name="s_maxes_tested_today_plus_lld_hang_sessions">Max testés aujourd\'hui, plus %d séances de poutre</string>
     <string name="s_maxes_tested_today_plus_a_hang_session">Max testés aujourd\'hui, plus une séance de poutre</string>
     <string name="s_maxes_what_you_can_pull_on_each_grip">Max. Ce que tu peux tirer sur chaque prise.</string>
+    <string name="s_me">Moi</string>
     <string name="s_measure">Mesurer</string>
     <string name="s_measure_a_max">Mesurer un max</string>
     <string name="s_measure_again">Mesurer à nouveau</string>
@@ -850,6 +865,9 @@
     <string name="s_previous_kg">Précédent : %s kg</string>
     <string name="s_privacy_policy">Politique de confidentialité</string>
     <string name="s_privacy_policy_opens_in_your_browser">Politique de confidentialité. S\'ouvre dans ton navigateur.</string>
+    <string name="s_profile">Profil</string>
+    <string name="s_profile_name">Nom du profil</string>
+    <string name="s_profiles">Profils</string>
     <string name="s_protocol_support_for_every_gauge_other_than_the_tindeq_p">La prise en charge des protocoles de tous les capteurs autres que le Tindeq Progressor est reprise de hangtime-grip-connect (BSD-2-Clause, © 2024 Stevie-Ray Hartog).</string>
     <string name="s_pull_5219eb">Tirage</string>
     <string name="s_pull_lld">Tirage %d</string>
@@ -871,6 +889,7 @@
     <string name="s_r_041dd0">D %s</string>
     <string name="s_re_grip">REPRISE</string>
     <string name="s_ready_to_save_b13266">PRÊT À ENREGISTRER</string>
+    <string name="s_rep">RÉP</string>
     <string name="s_reserve_w">RÉSERVE (W′)</string>
     <string name="s_rest_cbaaa1">REPOS</string>
     <string name="s_rest_hands">REPOS ET MAINS</string>
@@ -890,11 +909,14 @@
     <string name="s_remind_on_this_iphone">Rappels sur cet iPhone</string>
     <string name="s_remove">Retirer</string>
     <string name="s_remove_this_set">Retirer cette série</string>
+    <string name="s_rename">Renommer</string>
+    <string name="s_rep_lld_of_lld">Rép %1$d sur %2$d</string>
     <string name="s_report_a_bug">Signaler un bug</string>
     <string name="s_request_a_feature">Demander une fonctionnalité</string>
     <string name="s_reset">Remise à zéro</string>
     <string name="s_resets_peak_average_timer_and_pulls_doesn_t_tare">Remet à zéro le pic, la moyenne, le chrono et les tirages. Ne tare pas.</string>
     <string name="s_rest_b79e5f">Repos</string>
+    <string name="s_rest_after_both_hands">Repos après les deux mains</string>
     <string name="s_rest_between_pulls">Repos entre les tirages</string>
     <string name="s_restarts_a_stalled_reading">Relance une mesure bloquée.</string>
     <string name="s_rests_start_when_the_hold_ends_not_when_you_let_go">Le repos démarre à la fin de la tenue, pas quand tu relâches</string>
@@ -910,7 +932,9 @@
     <string name="s_right_hand">Main droite</string>
     <string name="s_right_hand_first_then_left_in_each_set">Main droite d\'abord, puis gauche, dans chaque série.</string>
     <string name="s_right_hand_next_861ec2">Main droite ensuite</string>
+    <string name="s_right_next">Droite ensuite</string>
     <string name="s_right_left_right_left">Droite, gauche, droite, gauche — %s</string>
+    <string name="s_right_left_then_rest">Droite, gauche, puis repos.</string>
     <string name="s_ring">Annulaire</string>
     <string name="s_ritual_or_whenever">Rituel ou libre</string>
     <string name="s_routine_and_its_lld_sessions_deleted">Routine et ses %d séances supprimées</string>
@@ -924,12 +948,14 @@
     <string name="s_routine_target_of_max_no_max_for_this_grip_yet">Cible de la routine : %s du max. Pas encore de max pour cette prise.</string>
     <string name="s_routine_target_of_your_lld_s_max_no_lld_s_max_for_this_g">Cible de la routine : %1$s de ton max sur %2$d s. Pas encore de max sur %3$d s pour cette prise.</string>
     <string name="s_routine_target_so">Cible de la routine : %1$s, soit %2$s.</string>
+    <string name="s_routines_lld_workouts_lld_maxes_lld_tests_lld">Routines : %1$d · Séances : %2$d · Max : %3$d · Tests : %4$d</string>
     <string name="s_saved_24f3f7">ENREGISTRÉ</string>
     <string name="s_session_lld">SÉANCE %d</string>
     <string name="s_set_break">PAUSE</string>
     <string name="s_sets_cba9e4">SÉRIES</string>
     <string name="s_start_from">PARTIR DE</string>
     <string name="s_stopped_a59e35">ARRÊTÉ</string>
+    <string name="s_switch">CHANGE</string>
     <string name="s_save">Enregistrer</string>
     <string name="s_save_and_finish">Enregistrer et terminer</string>
     <string name="s_save_as_max">Enregistrer comme max</string>
@@ -974,6 +1000,7 @@
     <string name="s_set_lld_of_lld_8e1097">Série %1$d sur %2$d</string>
     <string name="s_set_lld_of_lld_f52e6b">Série %1$d sur %2$d · %3$s</string>
     <string name="s_set_lld_of_lld_pull_lld_of_lld_hand">Série %1$d sur %2$d, tirage %3$d sur %4$d, main %5$s, %6$s</string>
+    <string name="s_set_lld_of_lld_rep_lld_of_lld_hand">Série %1$d sur %2$d, répétition %3$d sur %4$d, main %5$s, %6$s</string>
     <string name="s_set_lld_a2a06d">Série %1$d · %2$s</string>
     <string name="s_set_removed">Série retirée</string>
     <string name="s_sets_2ab262">Séries</string>
@@ -1006,6 +1033,7 @@
     <string name="s_skip_pull">Passer le tirage</string>
     <string name="s_skip_set">Passer la série</string>
     <string name="s_skipped">Sauté</string>
+    <string name="s_skipped_lld">Ignorés : %d</string>
     <string name="s_solid">Solide</string>
     <string name="s_some_apps_may_flatten_the_transparent_background">Certaines apps peuvent aplatir le fond transparent.</string>
     <string name="s_some_fixed_weight_targets_moved">Certaines cibles de poids fixes ont changé</string>
@@ -1048,9 +1076,11 @@
     <string name="s_stopped_before_pull_16_so_there_s_no_result">Arrêté avant le tirage 16, donc pas de résultat.</string>
     <string name="s_stopped_before_pull_16_so_there_s_no_result_rest_at_leas">Arrêté avant le tirage 16, donc pas de résultat. Repose-toi au moins 30 minutes avant de refaire le test.</string>
     <string name="s_stored_on_this_device_and_synced_to_your_private_icloud">Enregistré sur cet appareil et synchronisé avec ton iCloud privé quand il est disponible.</string>
+    <string name="s_stored_on_this_device_only">Enregistré sur cet appareil uniquement.</string>
     <string name="s_summary">Résumé</string>
     <string name="s_support">Assistance</string>
     <string name="s_swap">Inverser</string>
+    <string name="s_switch_hands">Change de main</string>
     <string name="s_targets_that_followed">CIBLES QUI ONT SUIVI</string>
     <string name="s_this_max_is_for">CE MAX CONCERNE</string>
     <string name="s_typed_kilograms">KILOS SAISIS</string>
@@ -1103,6 +1133,7 @@
     <string name="s_there_s_on_the_gauge_let_go_then_start">Il y a %s sur le capteur. Relâche, puis lance.</string>
     <string name="s_these_are_workout_peaks_not_necessarily_maximum_efforts">Ces pics de séance ne sont pas forcément des efforts maximaux. Choisissez uniquement ceux à utiliser pour vos prochains objectifs en pourcentage.</string>
     <string name="s_this_dyno_sent_no_serial_number_so_its_calibration_can_t">Ce Dyno n\'a envoyé aucun numéro de série, sa calibration ne peut donc pas être recherchée.</string>
+    <string name="s_this_backup_needs_a_newer_get_a_grip_update_the_app_to_i">Cette sauvegarde demande une version plus récente de Get a Grip. Mets l\'app à jour pour l\'importer.</string>
     <string name="s_this_build_has_no_frez_access_key_so_it_can_t_fetch_the">Cette version n\'a pas de clé d\'accès Frez et ne peut donc pas récupérer la calibration du Dyno.</string>
     <string name="s_this_code_couldn_t_be_drawn">Ce code n\'a pas pu être dessiné.</string>
     <string name="s_this_device_has_no_bluetooth_radio">Cet appareil n\'a pas de radio Bluetooth.</string>
@@ -1147,6 +1178,7 @@
     <string name="s_use_this_max">Utiliser ce max</string>
     <string name="s_used_for_both_hands_pick_a_hand_if_yours_differ_most_peo">Utilisé pour les deux mains. Choisis une main si les tiennes diffèrent — c\'est le cas chez la plupart des gens.</string>
     <string name="s_used_when_a_hand_has_no_max_of_its_own_and_for_two_hande">Utilisé lorsqu’une main n’a pas de max individuel, et pour les tirages à deux mains.</string>
+    <string name="s_vibration">Vibration</string>
     <string name="s_volume_3b18e8">Volume</string>
     <string name="s_volume_climbing">Escalade en volume</string>
     <string name="s_volume_is_load_pulls_under_tension_is_total_time_on_the">Volume : charge × tirages. Sous tension : temps total sur la réglette.</string>
@@ -1155,6 +1187,7 @@
     <string name="s_what_kind_of_session">QUEL TYPE DE SÉANCE</string>
     <string name="s_what_you_ll_pull">CE QUE TU VAS TIRER</string>
     <string name="s_when">QUAND</string>
+    <string name="s_waiting_for_icloud">En attente d\'iCloud…</string>
     <string name="s_waiting_for_readings_from_the_gauge">En attente des valeurs du capteur.</string>
     <string name="s_waiting_for_the_gauge">En attente du capteur</string>
     <string name="s_wake">Réveiller</string>
@@ -1191,6 +1224,7 @@
     <string name="s_your_ceiling_per_grip">Ton plafond, par prise</string>
     <string name="s_your_current_max_on_this_grip_is_recorded_the_old_one_st">Ton max actuel sur cette prise%1$s est de %2$s %3$s, enregistré %4$s. L\'ancien reste dans l\'historique.</string>
     <string name="s_your_current_max_on_this_grip_is_kg_recorded_saving_adds">Ton max actuel sur cette prise%1$s est de %2$s kg, enregistré %3$s. Enregistrer en ajoute un nouveau et garde l\'ancien dans l\'historique.</string>
+    <string name="s_your_data">Tes données</string>
     <string name="s_your_finished_sessions_and_trends_show_up_here">Tes séances terminées et tes tendances s\'affichent ici.</string>
     <string name="s_your_hardest_single_reading">Ta lecture la plus haute.</string>
     <string name="s_your_max_on_each_grip">Ton max sur chaque prise</string>
@@ -1231,6 +1265,7 @@
     <string name="s_held_since">tenu depuis %s</string>
     <string name="s_hour">heure</string>
     <string name="s_hours">heures</string>
+    <string name="s_icloud_is_still_downloading_try_again_in_a_moment">iCloud télécharge encore. Réessaie dans un instant.</string>
     <string name="s_icloud_is_unavailable_data_stays_on_this_device_and_won">iCloud est indisponible. Tes données restent sur cet appareil et ne se synchronisent pas.</string>
     <string name="s_iphone_camera_android_get_a_grip_today_menu_scan_a_routi">iPhone : Appareil photo. Android : Get a Grip → menu Aujourd’hui → Scanner une routine.</string>
     <string name="s_included">inclus</string>

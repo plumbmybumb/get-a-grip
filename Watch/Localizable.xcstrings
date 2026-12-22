@@ -2540,6 +2540,66 @@
           }
         }
       }
+    },
+    "Alternate, rest after both hands" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alterner, repos après les deux mains"
+          }
+        }
+      }
+    },
+    "Left, right, then rest." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gauche, droite, puis repos."
+          }
+        }
+      }
+    },
+    "Right, left, then rest." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Droite, gauche, puis repos."
+          }
+        }
+      }
+    },
+    "SWITCH" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CHANGE"
+          }
+        }
+      }
+    },
+    "Rep %lld of %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rép %lld sur %lld"
+          }
+        }
+      }
+    },
+    "Set %lld of %lld · Rep %lld of %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Série %lld sur %lld · Rép %lld sur %lld"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

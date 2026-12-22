@@ -13,6 +13,19 @@ struct LoggedLoad: Hashable, Sendable {
     let finger: FingerStrain?
 }
 
+/// What one hand did in a session. Loads are nil when nothing was measured.
+struct HandTotals: Equatable, Sendable {
+    let pulls: Int
+    let seconds: Double
+    let avgKg: Double?
+    let peakKg: Double?
+}
+
+struct HandTotalsPair: Equatable, Sendable {
+    let left: HandTotals
+    let right: HandTotals
+}
+
 /// Staged, tested calculations for a future trend surface. Current screens store and
 /// display the two effort inputs but do not present these derived load estimates — except
 /// `topLoadKg`, which History's "Load per grip" card draws beside the average.
@@ -57,6 +70,9 @@ enum TrainingLoad {
             return DayLoad(day: day, systemic: total.systemic, finger: total.finger)
         }
     }
+
+    /// Left beside right for one session, or nil unless BOTH hands pulled.
+    static func handTotals(of reps: [RepSummary]) -> HandTotalsPair? { nil }
 
     /// The share of held time `topLoadKg` reads by default: the hardest 5 %.
     static let topLoadFraction = 0.05

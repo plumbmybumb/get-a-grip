@@ -366,6 +366,16 @@
         }
       }
     },
+    "%@ deleted": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ supprimé"
+          }
+        }
+      }
+    },
     "%@ finger, %@": {
       "localizations": {
         "fr": {
@@ -2554,6 +2564,16 @@
         }
       }
     },
+    "Add a profile": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter un profil"
+          }
+        }
+      }
+    },
     "Add a reminder time, or turn reminders off.": {
       "localizations": {
         "fr": {
@@ -2726,6 +2746,16 @@
         }
       }
     },
+    "Already here: %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déjà présents : %lld"
+          }
+        }
+      }
+    },
     "Already the first set": {
       "localizations": {
         "fr": {
@@ -2762,6 +2792,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alterner à chaque tirage"
+          }
+        }
+      }
+    },
+    "Alternate, rest after both hands": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterner, repos après les deux mains"
           }
         }
       }
@@ -2940,6 +2980,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Revenir aux valeurs habituelles"
+          }
+        }
+      }
+    },
+    "Backup from %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauvegarde du %@"
+          }
+        }
+      }
+    },
+    "Backup of %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauvegarde de %@"
           }
         }
       }
@@ -3827,12 +3887,32 @@
         }
       }
     },
+    "Couldn't open this profile": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d'ouvrir ce profil"
+          }
+        }
+      }
+    },
     "Couldn't prepare a shareable image. The code above still scans.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Impossible de préparer une image à partager. Le code ci-dessus se scanne toujours."
+          }
+        }
+      }
+    },
+    "Couldn't read this backup. Nothing was changed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de lire cette sauvegarde. Rien n'a été modifié."
           }
         }
       }
@@ -4900,6 +4980,16 @@
         }
       }
     },
+    "Exercise name": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom de l'exercice"
+          }
+        }
+      }
+    },
     "Expand": {
       "localizations": {
         "fr": {
@@ -4923,6 +5013,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Développé"
+          }
+        }
+      }
+    },
+    "Export a backup": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter une sauvegarde"
           }
         }
       }
@@ -6082,6 +6182,26 @@
         }
       }
     },
+    "Import a backup": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer une sauvegarde"
+          }
+        }
+      }
+    },
+    "Import into %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer dans %@"
+          }
+        }
+      }
+    },
     "In fact, Frez Dyno was made possible by our early Pro subscribers.": {
       "localizations": {
         "en": {
@@ -6498,12 +6618,32 @@
         }
       }
     },
+    "Left next": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gauche ensuite"
+          }
+        }
+      }
+    },
     "Left, right, left, right — %@": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Gauche, droite, gauche, droite — %@"
+          }
+        }
+      }
+    },
+    "Left, right, then rest.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gauche, droite, puis repos."
           }
         }
       }
@@ -6921,6 +7061,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Max. Ce que tu peux tirer sur chaque prise."
+          }
+        }
+      }
+    },
+    "Me": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moi"
           }
         }
       }
@@ -8349,7 +8499,6 @@
       }
     },
     "Other…": {
-      "extractionState": "stale",
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -8735,6 +8884,36 @@
         }
       }
     },
+    "Profile": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profil"
+          }
+        }
+      }
+    },
+    "Profile name": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom du profil"
+          }
+        }
+      }
+    },
+    "Profiles": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profils"
+          }
+        }
+      }
+    },
     "Protocol support for every gauge other than the Tindeq Progressor is ported from hangtime-grip-connect (BSD-2-Clause, © 2024 Stevie-Ray Hartog).": {
       "extractionState": "stale",
       "localizations": {
@@ -8956,6 +9135,16 @@
         }
       }
     },
+    "REP": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RÉP"
+          }
+        }
+      }
+    },
     "RESERVE (W′)": {
       "localizations": {
         "fr": {
@@ -9169,6 +9358,26 @@
         }
       }
     },
+    "Rename": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renommer"
+          }
+        }
+      }
+    },
+    "Rep %lld of %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rép %lld sur %lld"
+          }
+        }
+      }
+    },
     "Report a bug": {
       "localizations": {
         "fr": {
@@ -9215,6 +9424,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Repos"
+          }
+        }
+      }
+    },
+    "Rest after both hands": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repos après les deux mains"
           }
         }
       }
@@ -9369,6 +9588,16 @@
         }
       }
     },
+    "Right next": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Droite ensuite"
+          }
+        }
+      }
+    },
     "Right, left, right, left — %@": {
       "localizations": {
         "en": {
@@ -9381,6 +9610,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Droite, gauche, droite, gauche — %@"
+          }
+        }
+      }
+    },
+    "Right, left, then rest.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Droite, gauche, puis repos."
           }
         }
       }
@@ -9515,6 +9754,16 @@
         }
       }
     },
+    "Routines: %lld · Workouts: %lld · Maxes: %lld · Tests: %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routines : %lld · Séances : %lld · Max : %lld · Tests : %lld"
+          }
+        }
+      }
+    },
     "SAVED": {
       "localizations": {
         "fr": {
@@ -9571,6 +9820,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ARRÊTÉ"
+          }
+        }
+      }
+    },
+    "SWITCH": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CHANGE"
           }
         }
       }
@@ -10046,6 +10305,16 @@
         }
       }
     },
+    "Set %lld of %lld, rep %lld of %lld, %@ hand, %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Série %lld sur %lld, répétition %lld sur %lld, main %@, %@"
+          }
+        }
+      }
+    },
     "Set %lld · %@": {
       "localizations": {
         "fr": {
@@ -10364,6 +10633,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sauté"
+          }
+        }
+      }
+    },
+    "Skipped: %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorés : %lld"
           }
         }
       }
@@ -10821,6 +11100,16 @@
         }
       }
     },
+    "Stored on this device only.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré sur cet appareil uniquement."
+          }
+        }
+      }
+    },
     "Summary": {
       "localizations": {
         "fr": {
@@ -10853,6 +11142,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inverser"
+          }
+        }
+      }
+    },
+    "Switch hands": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change de main"
           }
         }
       }
@@ -11398,6 +11697,16 @@
         }
       }
     },
+    "This backup needs a newer Get a Grip. Update the app to import it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette sauvegarde demande une version plus récente de Get a Grip. Mets l'app à jour pour l'importer."
+          }
+        }
+      }
+    },
     "This build has no Frez access key, so it can't fetch the Dyno's calibration.": {
       "localizations": {
         "fr": {
@@ -11855,6 +12164,16 @@
         }
       }
     },
+    "Vibration": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibration"
+          }
+        }
+      }
+    },
     "Volume": {
       "localizations": {
         "fr": {
@@ -11931,6 +12250,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "QUAND"
+          }
+        }
+      }
+    },
+    "Waiting for iCloud…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En attente d'iCloud…"
           }
         }
       }
@@ -12306,6 +12635,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ton max actuel sur cette prise%@ est de %@ kg, enregistré %@. Enregistrer en ajoute un nouveau et garde l'ancien dans l'historique."
+          }
+        }
+      }
+    },
+    "Your data": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes données"
           }
         }
       }
@@ -12728,6 +13067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "heures"
+          }
+        }
+      }
+    },
+    "iCloud is still downloading. Try again in a moment.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud télécharge encore. Réessaie dans un instant."
           }
         }
       }

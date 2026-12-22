@@ -206,6 +206,10 @@ struct RoutineOverviewSheet: View {
             return startsRight
                 ? String(localized: "Hands swap every pull, right first.")
                 : String(localized: "Hands swap every pull, left first.")
+        case .alternateRounds:
+            return startsRight
+                ? String(localized: "Right, left, then rest.")
+                : String(localized: "Left, right, then rest.")
         case .alternateEachSet:
             return startsRight
                 ? String(localized: "Right hand first, then left, in each set.")

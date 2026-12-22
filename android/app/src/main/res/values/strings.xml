@@ -39,6 +39,7 @@
     <string name="s_at_the_gym_today_plus_a_hang_session">%s at the gym today, plus a hang session</string>
     <string name="s_between_sets">%s between sets</string>
     <string name="s_broadcasts_its_weight_instead_of_connecting_so_there_s_n">%s broadcasts its weight instead of connecting, so there\'s nothing to pair. Tare works in the app. Sessions pause when you leave the app.</string>
+    <string name="s_deleted">%s deleted</string>
     <string name="s_finger">%1$s finger, %2$s</string>
     <string name="s_for_905fc0">%1$s for %2$s</string>
     <string name="s_hand_4d50dc">%s hand</string>
@@ -267,6 +268,7 @@
     <string name="s_add_a_benchmark">Add a benchmark</string>
     <string name="s_add_a_max">Add a max</string>
     <string name="s_add_a_max_review_earlier_records_or_delete_an_incorrect">Add a max, review earlier records, or delete an incorrect entry here. These are the same numbers used by your charts and percentage targets.</string>
+    <string name="s_add_a_profile">Add a profile</string>
     <string name="s_add_a_reminder_time_or_turn_reminders_off">Add a reminder time, or turn reminders off.</string>
     <string name="s_add_a_set">Add a set</string>
     <string name="s_add_at_least_one_set_with_a_pull_in_it">Add at least one set with a pull in it.</string>
@@ -284,10 +286,12 @@
     <string name="s_all_time_since">All time · since %s</string>
     <string name="s_all_time_totals_appear_after_your_first_session">All time. Totals appear after your first session.</string>
     <string name="s_allow_camera_access_in_settings_to_scan_a_shared_routine">Allow camera access in Settings to scan a shared routine.</string>
+    <string name="s_already_here_lld">Already here: %d</string>
     <string name="s_already_the_first_set">Already the first set</string>
     <string name="s_already_the_last_set">Already the last set</string>
     <string name="s_alternate">Alternate</string>
     <string name="s_alternate_each_pull">Alternate each pull</string>
+    <string name="s_alternate_rest_after_both_hands">Alternate, rest after both hands</string>
     <string name="s_apply">Apply</string>
     <string name="s_at_the_climbing_gym_d41f29">At the climbing gym</string>
     <string name="s_average">Average</string>
@@ -305,6 +309,8 @@
     <string name="s_back_2">Back 2</string>
     <string name="s_back_3">Back 3</string>
     <string name="s_back_to_the_usual_values">Back to the usual values</string>
+    <string name="s_backup_from">Backup from %s</string>
+    <string name="s_backup_of">Backup of %s</string>
     <string name="s_battery">Battery</string>
     <string name="s_below_range">Below range</string>
     <string name="s_benchmark">Benchmark</string>
@@ -389,7 +395,9 @@
     <string name="s_couldn_t_find_a_routine_in_what_you_pasted_copy_the_ai_s">Couldn\'t find a routine in what you pasted. Copy the AI\'s code block and try again.</string>
     <string name="s_couldn_t_import">Couldn\'t import</string>
     <string name="s_couldn_t_load_your_routines_so_the_new_one_wasn_t_saved">Couldn\'t load your routines, so the new one wasn\'t saved.</string>
+    <string name="s_couldn_t_open_this_profile">Couldn\'t open this profile</string>
     <string name="s_couldn_t_prepare_a_shareable_image_the_code_above_still">Couldn\'t prepare a shareable image. The code above still scans.</string>
+    <string name="s_couldn_t_read_this_backup_nothing_was_changed">Couldn\'t read this backup. Nothing was changed.</string>
     <string name="s_couldn_t_read_this_routine_code_it_may_be_damaged">Couldn\'t read this routine code. It may be damaged.</string>
     <string name="s_couldn_t_read_this_routine_ask_the_ai_to_write_it_again">Couldn\'t read this routine. Ask the AI to write it again as one code block.</string>
     <string name="s_couldn_t_save">Couldn\'t save</string>
@@ -490,8 +498,10 @@
     <string name="s_every_pull">Every pull</string>
     <string name="s_every_rest_kept_on_the_beat">Every rest kept on the beat.</string>
     <string name="s_everything_you_have_logged_as_one_markdown_document_writ">Everything you have logged, as one Markdown document written to be pasted into an AI assistant: your sessions pull by pull, your maxes, and a legend that explains the notation so nothing has to be guessed at.</string>
+    <string name="s_exercise_name">Exercise name</string>
     <string name="s_expand">Expand</string>
     <string name="s_expanded">Expanded</string>
+    <string name="s_export_a_backup">Export a backup</string>
     <string name="s_export_detail">Export detail</string>
     <string name="s_export_for_analysis">Export for analysis</string>
     <string name="s_export_workout">Export workout</string>
@@ -597,6 +607,8 @@
     <string name="s_i_hope_frez_will_be_with_you_for_many_years_to_come">I hope Frez will be with you for many years to come.</string>
     <string name="s_idle">Idle</string>
     <string name="s_if_you_enjoy_using_frez_dyno_and_would_like_to_support_t">If you enjoy using Frez Dyno and would like to support the future of Frez, please consider trying Frez Pro.</string>
+    <string name="s_import_a_backup">Import a backup</string>
+    <string name="s_import_into">Import into %s</string>
     <string name="s_in_fact_frez_dyno_was_made_possible_by_our_early_pro_sub">In fact, Frez Dyno was made possible by our early Pro subscribers.</string>
     <string name="s_include_gauge_diagnostics_4522a0">Include gauge diagnostics</string>
     <string name="s_include_gauge_diagnostics_9ac65b">Include gauge diagnostics?</string>
@@ -637,7 +649,9 @@
     <string name="s_left_hand">Left hand</string>
     <string name="s_left_hand_first_then_right_in_each_set">Left hand first, then right, in each set.</string>
     <string name="s_left_hand_next_328ac8">Left hand next</string>
+    <string name="s_left_next">Left next</string>
     <string name="s_left_right_left_right">Left, right, left, right — %s</string>
+    <string name="s_left_right_then_rest">Left, right, then rest.</string>
     <string name="s_let_go_f2de3c">Let go</string>
     <string name="s_let_go_of_the_edge_first">Let go of the edge first.</string>
     <string name="s_let_go_when_you_are_ready_to_finish">Let go when you are ready to finish.</string>
@@ -678,6 +692,7 @@
     <string name="s_maxes_tested_today_plus_lld_hang_sessions">Maxes tested today, plus %d hang sessions</string>
     <string name="s_maxes_tested_today_plus_a_hang_session">Maxes tested today, plus a hang session</string>
     <string name="s_maxes_what_you_can_pull_on_each_grip">Maxes. What you can pull on each grip.</string>
+    <string name="s_me">Me</string>
     <string name="s_measure">Measure</string>
     <string name="s_measure_a_max">Measure a max</string>
     <string name="s_measure_again">Measure again</string>
@@ -852,6 +867,9 @@
     <string name="s_previous_kg">Previous: %s kg</string>
     <string name="s_privacy_policy">Privacy policy</string>
     <string name="s_privacy_policy_opens_in_your_browser">Privacy policy. Opens in your browser.</string>
+    <string name="s_profile">Profile</string>
+    <string name="s_profile_name">Profile name</string>
+    <string name="s_profiles">Profiles</string>
     <string name="s_protocol_support_for_every_gauge_other_than_the_tindeq_p">Protocol support for every gauge other than the Tindeq Progressor is ported from hangtime-grip-connect (BSD-2-Clause, © 2024 Stevie-Ray Hartog).</string>
     <string name="s_pull_5219eb">Pull</string>
     <string name="s_pull_lld">Pull %d</string>
@@ -873,6 +891,7 @@
     <string name="s_r_041dd0">R %s</string>
     <string name="s_re_grip">RE-GRIP</string>
     <string name="s_ready_to_save_b13266">READY TO SAVE</string>
+    <string name="s_rep">REP</string>
     <string name="s_reserve_w">RESERVE (W′)</string>
     <string name="s_rest_cbaaa1">REST</string>
     <string name="s_rest_hands">REST &amp; HANDS</string>
@@ -892,11 +911,14 @@
     <string name="s_remind_on_this_iphone">Remind on this iPhone</string>
     <string name="s_remove">Remove</string>
     <string name="s_remove_this_set">Remove this set</string>
+    <string name="s_rename">Rename</string>
+    <string name="s_rep_lld_of_lld">Rep %1$d of %2$d</string>
     <string name="s_report_a_bug">Report a bug</string>
     <string name="s_request_a_feature">Request a feature</string>
     <string name="s_reset">Reset</string>
     <string name="s_resets_peak_average_timer_and_pulls_doesn_t_tare">Resets peak, average, timer and pulls. Doesn\'t tare.</string>
     <string name="s_rest_b79e5f">Rest</string>
+    <string name="s_rest_after_both_hands">Rest after both hands</string>
     <string name="s_rest_between_pulls">Rest between pulls</string>
     <string name="s_restarts_a_stalled_reading">Restarts a stalled reading.</string>
     <string name="s_rests_start_when_the_hold_ends_not_when_you_let_go">Rests start when the hold ends, not when you let go</string>
@@ -912,7 +934,9 @@
     <string name="s_right_hand">Right hand</string>
     <string name="s_right_hand_first_then_left_in_each_set">Right hand first, then left, in each set.</string>
     <string name="s_right_hand_next_861ec2">Right hand next</string>
+    <string name="s_right_next">Right next</string>
     <string name="s_right_left_right_left">Right, left, right, left — %s</string>
+    <string name="s_right_left_then_rest">Right, left, then rest.</string>
     <string name="s_ring">Ring</string>
     <string name="s_ritual_or_whenever">Ritual or whenever</string>
     <string name="s_routine_and_its_lld_sessions_deleted">Routine and its %d sessions deleted</string>
@@ -926,12 +950,14 @@
     <string name="s_routine_target_of_max_no_max_for_this_grip_yet">Routine target: %s of max. No max for this grip yet.</string>
     <string name="s_routine_target_of_your_lld_s_max_no_lld_s_max_for_this_g">Routine target: %1$s of your %2$d s max. No %3$d s max for this grip yet.</string>
     <string name="s_routine_target_so">Routine target: %1$s, so %2$s.</string>
+    <string name="s_routines_lld_workouts_lld_maxes_lld_tests_lld">Routines: %1$d · Workouts: %2$d · Maxes: %3$d · Tests: %4$d</string>
     <string name="s_saved_24f3f7">SAVED</string>
     <string name="s_session_lld">SESSION %d</string>
     <string name="s_set_break">SET BREAK</string>
     <string name="s_sets_cba9e4">SETS</string>
     <string name="s_start_from">START FROM</string>
     <string name="s_stopped_a59e35">STOPPED</string>
+    <string name="s_switch">SWITCH</string>
     <string name="s_save">Save</string>
     <string name="s_save_and_finish">Save and finish</string>
     <string name="s_save_as_max">Save as max</string>
@@ -976,6 +1002,7 @@
     <string name="s_set_lld_of_lld_8e1097">Set %1$d of %2$d</string>
     <string name="s_set_lld_of_lld_f52e6b">Set %1$d of %2$d · %3$s</string>
     <string name="s_set_lld_of_lld_pull_lld_of_lld_hand">Set %1$d of %2$d, pull %3$d of %4$d, %5$s hand, %6$s</string>
+    <string name="s_set_lld_of_lld_rep_lld_of_lld_hand">Set %1$d of %2$d, rep %3$d of %4$d, %5$s hand, %6$s</string>
     <string name="s_set_lld_a2a06d">Set %1$d · %2$s</string>
     <string name="s_set_removed">Set removed</string>
     <string name="s_sets_2ab262">Sets</string>
@@ -1008,6 +1035,7 @@
     <string name="s_skip_pull">Skip pull</string>
     <string name="s_skip_set">Skip set</string>
     <string name="s_skipped">Skipped</string>
+    <string name="s_skipped_lld">Skipped: %d</string>
     <string name="s_solid">Solid</string>
     <string name="s_some_apps_may_flatten_the_transparent_background">Some apps may flatten the transparent background.</string>
     <string name="s_some_fixed_weight_targets_moved">Some fixed weight targets moved</string>
@@ -1050,9 +1078,11 @@
     <string name="s_stopped_before_pull_16_so_there_s_no_result">Stopped before pull 16, so there\'s no result.</string>
     <string name="s_stopped_before_pull_16_so_there_s_no_result_rest_at_leas">Stopped before pull 16, so there\'s no result. Rest at least 30 minutes before retesting.</string>
     <string name="s_stored_on_this_device_and_synced_to_your_private_icloud">Stored on this device and synced to your private iCloud when available.</string>
+    <string name="s_stored_on_this_device_only">Stored on this device only.</string>
     <string name="s_summary">Summary</string>
     <string name="s_support">Support</string>
     <string name="s_swap">Swap</string>
+    <string name="s_switch_hands">Switch hands</string>
     <string name="s_targets_that_followed">TARGETS THAT FOLLOWED</string>
     <string name="s_this_max_is_for">THIS MAX IS FOR</string>
     <string name="s_typed_kilograms">TYPED KILOGRAMS</string>
@@ -1105,6 +1135,7 @@
     <string name="s_there_s_on_the_gauge_let_go_then_start">There\'s %s on the gauge. Let go, then start.</string>
     <string name="s_these_are_workout_peaks_not_necessarily_maximum_efforts">These are workout peaks, not necessarily maximum efforts. Choose only the ones you want to use for future percentage targets.</string>
     <string name="s_this_dyno_sent_no_serial_number_so_its_calibration_can_t">This Dyno sent no serial number, so its calibration can\'t be looked up.</string>
+    <string name="s_this_backup_needs_a_newer_get_a_grip_update_the_app_to_i">This backup needs a newer Get a Grip. Update the app to import it.</string>
     <string name="s_this_build_has_no_frez_access_key_so_it_can_t_fetch_the">This build has no Frez access key, so it can\'t fetch the Dyno\'s calibration.</string>
     <string name="s_this_code_couldn_t_be_drawn">This code couldn\'t be drawn.</string>
     <string name="s_this_device_has_no_bluetooth_radio">This device has no Bluetooth radio.</string>
@@ -1149,6 +1180,7 @@
     <string name="s_use_this_max">Use this max</string>
     <string name="s_used_for_both_hands_pick_a_hand_if_yours_differ_most_peo">Used for both hands. Pick a hand if yours differ — most people\'s do.</string>
     <string name="s_used_when_a_hand_has_no_max_of_its_own_and_for_two_hande">Used when a hand has no max of its own, and for two-handed pulls.</string>
+    <string name="s_vibration">Vibration</string>
     <string name="s_volume_3b18e8">Volume</string>
     <string name="s_volume_climbing">Volume climbing</string>
     <string name="s_volume_is_load_pulls_under_tension_is_total_time_on_the">Volume is load × pulls. Under tension is total time on the edge.</string>
@@ -1157,6 +1189,7 @@
     <string name="s_what_kind_of_session">WHAT KIND OF SESSION</string>
     <string name="s_what_you_ll_pull">WHAT YOU\'LL PULL</string>
     <string name="s_when">WHEN</string>
+    <string name="s_waiting_for_icloud">Waiting for iCloud…</string>
     <string name="s_waiting_for_readings_from_the_gauge">Waiting for readings from the gauge.</string>
     <string name="s_waiting_for_the_gauge">Waiting for the gauge</string>
     <string name="s_wake">Wake</string>
@@ -1193,6 +1226,7 @@
     <string name="s_your_ceiling_per_grip">Your ceiling, per grip</string>
     <string name="s_your_current_max_on_this_grip_is_recorded_the_old_one_st">Your current max on this grip%1$s is %2$s %3$s, recorded %4$s. The old one stays in history.</string>
     <string name="s_your_current_max_on_this_grip_is_kg_recorded_saving_adds">Your current max on this grip%1$s is %2$s kg, recorded %3$s. Saving adds a new one and keeps the old as history.</string>
+    <string name="s_your_data">Your data</string>
     <string name="s_your_finished_sessions_and_trends_show_up_here">Your finished sessions and trends show up here.</string>
     <string name="s_your_hardest_single_reading">Your hardest single reading.</string>
     <string name="s_your_max_on_each_grip">Your max on each grip</string>
@@ -1233,6 +1267,7 @@
     <string name="s_held_since">held since %s</string>
     <string name="s_hour">hour</string>
     <string name="s_hours">hours</string>
+    <string name="s_icloud_is_still_downloading_try_again_in_a_moment">iCloud is still downloading. Try again in a moment.</string>
     <string name="s_icloud_is_unavailable_data_stays_on_this_device_and_won">iCloud is unavailable. Data stays on this device and won\'t sync.</string>
     <string name="s_iphone_camera_android_get_a_grip_today_menu_scan_a_routi">iPhone: Camera. Android: Get a Grip → Today menu → Scan a routine.</string>
     <string name="s_included">included</string>

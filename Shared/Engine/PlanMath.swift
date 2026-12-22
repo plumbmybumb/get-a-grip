@@ -158,7 +158,7 @@ enum PlanMath {
     /// only on the position WITHIN the set, and a setIndex argument would be dead weight
     /// that invites someone to "use" it and break the rule.
     ///
-    ///   `.alternateEachRep`, 3/side → L R L R L R
+    ///   `.alternateEachRep`, 3/side → L R L R L R (`.alternateRounds` the same)
     ///   `.alternateEachSet`, 3/side → L L L R R R
     ///   `.bothHands`,        3/side → B B B
     ///
@@ -171,7 +171,7 @@ enum PlanMath {
         switch mode {
         case .bothHands:
             return .both
-        case .alternateEachRep:
+        case .alternateEachRep, .alternateRounds:
             return rep.isMultiple(of: 2) ? first : first.other
         case .alternateEachSet:
             return rep < Swift.max(0, repsPerSide) ? first : first.other

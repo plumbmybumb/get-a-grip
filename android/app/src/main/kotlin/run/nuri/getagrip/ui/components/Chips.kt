@@ -276,10 +276,10 @@ fun HandModeChipRow(
     ChipGrid(
         base = 2,
         modifier = modifier,
-        content = HandMode.entries.map { mode ->
+        content = HandMode.pickerCases.map { mode ->
             { cellModifier: Modifier ->
-                Chip(mode.displayName, mode == selection, cellModifier) {
-                    if (mode != selection) {
+                Chip(mode.displayName, mode == selection.pickerChoice, cellModifier) {
+                    if (mode != selection.pickerChoice) {
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onSelect(mode)
                     }

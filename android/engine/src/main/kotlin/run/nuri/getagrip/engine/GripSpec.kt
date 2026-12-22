@@ -205,6 +205,10 @@ value class GripPosition(val rawValue: String) {
             else -> rawValue.uppercase()
         }
 
+    /// The name of a custom exercise ("Wrist flexion"), or null for a finger position. An
+    /// exercise is stored as its name behind a tilde, so no built-in position can collide.
+    val exerciseName: String? get() = if (rawValue.startsWith("~")) rawValue.drop(1) else null
+
     /// 0 = fingers straight, 1 = fully closed. The ONE place a grip glyph's corner
     /// radius comes from, so every drawing of a grip in the app agrees. An unknown raw
     /// gets 0.5 — visibly neither extreme, which is the honest answer.

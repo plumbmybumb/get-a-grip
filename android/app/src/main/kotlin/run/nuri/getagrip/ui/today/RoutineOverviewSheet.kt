@@ -292,6 +292,9 @@ internal fun overviewHandOrder(mode: HandMode, startingHand: Side = Side.left): 
         HandMode.alternateEachRep ->
             if (startsRight) L10n.tr("Hands swap every pull, right first.")
             else L10n.tr("Hands swap every pull, left first.")
+        HandMode.alternateRounds ->
+            if (startsRight) L10n.tr("Right, left, then rest.")
+            else L10n.tr("Left, right, then rest.")
         HandMode.alternateEachSet ->
             if (startsRight) L10n.tr("Right hand first, then left, in each set.")
             else L10n.tr("Left hand first, then right, in each set.")

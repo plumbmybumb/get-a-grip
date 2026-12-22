@@ -89,6 +89,13 @@ enum RunnerCue: Sendable, Equatable {
     case connectionLost
 }
 
+/// Where the displayed rep sits in its set, counted the way the builder's "per side"
+/// number is typed: with alternating hands, one rep is a left AND a right.
+struct RepInSet: Equatable, Sendable {
+    let number: Int
+    let count: Int
+}
+
 // MARK: - Runner
 
 struct SessionRunner: Sendable {
@@ -947,6 +954,27 @@ struct SessionRunner: Sendable {
         guard let slot = displaySlot else { return nil }
         return PlanMath.repCount(plan.sets[slot.setIndex], mode: plan.handMode)
     }
+
+    // MARK: - Rest after both hands (`HandMode.alternateRounds`)
+
+    /// Whether the running gap is the short switch between the two hands of one rep.
+    var isHandSwitch: Bool { false }
+
+    /// How recovered a hand is, 0…1, for the two-hands view. nil ONLY when the routine does
+    /// not use this mode. A paused session reads against the pause time.
+    func handRecovery(_ side: Side, at t: TimeInterval) -> Double? { nil }
+
+    /// The grip to draw on a hand: the one it is holding while it is on the edge or at
+    /// LET GO, otherwise the one its next unrecorded pull uses, or the last one it held when
+    /// none is left. nil ONLY when the routine does not use this mode.
+    func handGrip(_ side: Side) -> GripSpec? { nil }
+
+    /// Whether the running lead-in was absorbed by the set break before it, also while
+    /// paused. False for the session's first lead-in and after Skip set.
+    var isBreakLeadIn: Bool { false }
+
+    /// The rep to show as "REP 3/6". Reads `displaySlot`, like the set, hand and grip.
+    var repInSet: RepInSet? { nil }
 
     var isFinished: Bool { phase == .finished }
     /// A batch is being rejected fail-closed (it began at or behind the high-water mark).

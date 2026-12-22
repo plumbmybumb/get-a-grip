@@ -148,7 +148,7 @@ class ButtonMarginTests {
                 }
             }
             val groups = listOf("positions" to GripPosition.known.map { it.name },
-                "sequence" to HandMode.entries.map { it.displayName },
+                "sequence" to HandMode.pickerCases.map { it.displayName },
                 "max-hand" to listOf(context.tr("Both hands"), context.tr("Left hand"), context.tr("Right hand")))
             for ((group, labels) in groups) for (label in labels) {
                 val control = compose.onNode(hasText(label) and hasClickAction() and hasAnyAncestor(hasTestTag(group)))
