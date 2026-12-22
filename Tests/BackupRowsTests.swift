@@ -39,6 +39,7 @@ final class BackupRowsTests: XCTestCase {
         row.sessionsPerDay = 3
         row.isOnDemand = true
         row.sortIndex = 4
+        row.remindersData = Data("[420]".utf8)
         row.parkedRemindersData = Data("[600]".utf8)
         row.name = "Mornings"
         let fresh = BackupRoutine(SessionTemplate(draft: RoutineDraft(), sortIndex: 0))
