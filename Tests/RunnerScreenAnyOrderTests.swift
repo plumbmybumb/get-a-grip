@@ -173,6 +173,7 @@ final class RunnerScreenAnyOrderTests: XCTestCase {
 
             XCTAssertEqual(shown.repInSet?.number, rep.number, at)
             XCTAssertEqual(shown.repInSet?.count, rep.count, at)
+            XCTAssertEqual(shown.setNumber, slot.setIndex + 1, at)
 
             // The layout, and every other hands mode exactly as it was.
             let between = switch running { case .idle, .leadIn, .resting: true; default: false }
@@ -203,7 +204,7 @@ final class RunnerScreenAnyOrderTests: XCTestCase {
                 } else if let next = runner.slots.dropFirst(runner.results.count).first(where: { $0.side == side }) {
                     XCTAssertEqual(side == .left ? shown.leftGrip : shown.rightGrip, next.grip, at)
                 }
-                if !skipped, before < 1 { XCTAssertGreaterThanOrEqual(fill, before, "\(side) fell. \(at)") }
+                if !skipped, before < 1 { XCTAssertGreaterThanOrEqual(fill, before - 1e-9, "\(side) fell. \(at)") }
                 // The hand asked to pull is ready, unless a skip cut its rest short.
                 if case .armed = running, slot.side == side,
                    !runner.results.contains(where: { $0.outcome == .skipped }) {

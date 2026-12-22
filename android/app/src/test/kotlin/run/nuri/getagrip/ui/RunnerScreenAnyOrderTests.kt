@@ -169,6 +169,7 @@ class RunnerScreenAnyOrderTests {
             val number = if (runner.plan.handMode == HandMode.alternateRounds || runner.plan.handMode == HandMode.alternateEachRep)
                 slot.repIndex / 2 + 1 else slot.repIndex % perSide + 1
             assertEquals(number to perSide, shown.rep!!.number to shown.rep.count, at)
+            assertEquals(slot.setIndex + 1, shown.setNumber, at)
 
             // The layout.
             assertEquals(rounds, shown.showsBothHands, at)
@@ -224,7 +225,7 @@ class RunnerScreenAnyOrderTests {
                 val fill = if (side == Side.left) session.leftRecovery else session.rightRecovery
                 assertTrue(fill in 0f..1f, at)
                 if (runner.handOnEdge == side) assertEquals(1f, fill, at)
-                if (!skipped && before < 1f) assertTrue(fill >= before, "$at: $side fell from $before to $fill")
+                if (!skipped && before < 1f) assertTrue(fill >= before - 1e-6f, "$at: $side fell from $before to $fill")
                 // The hand asked to pull is ready, unless a skip cut its rest short.
                 if (running is RunnerPhase.Armed && slot.side == side && runner.results.none { it.outcome == RepOutcome.skipped }) {
                     assertTrue(abs(fill - 1f) < 0.02f, "$at: $side asked to pull at $fill")

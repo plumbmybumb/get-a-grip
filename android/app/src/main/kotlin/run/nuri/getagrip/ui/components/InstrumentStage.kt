@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -371,7 +370,7 @@ private fun DockAction(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
-        shape = CircleShape,
+        shape = CapsuleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = well,
             contentColor = ink,

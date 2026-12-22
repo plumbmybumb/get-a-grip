@@ -31,7 +31,8 @@ enum UITestLanguage {
 
 extension XCTestCase {
 
-    /// Launch the app in `language`, with `arguments` on top of the language pair.
+    /// Launch the app in `language`, with `arguments` on top of the language pair, and no
+    /// session left unsaved by the test before it.
     ///
     /// `continueAfterFailure = false` because a UI test that keeps going after its first
     /// failure spends minutes driving a screen that is already wrong, and buries the one
@@ -40,7 +41,7 @@ extension XCTestCase {
     func launchApp(arguments: [String] = [], language: String = "en") -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = arguments + ["-AppleLanguages", "(\(language))",
+        app.launchArguments = arguments + ["-discardUnsaved", "-AppleLanguages", "(\(language))",
                                            "-AppleLocale", UITestLanguage.locale(for: language)]
         app.launch()
         return app

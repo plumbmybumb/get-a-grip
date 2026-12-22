@@ -124,8 +124,19 @@ struct SessionRunner: Sendable {
         min(2.0, max(0.5, thresholdKg * 0.05))
     }
 
-    /// The lowest load that can mean "still on the edge" where the next pull would take it
-    /// at once: below this a gauge is reading its own drift.
+    /// Where a pull that starts at `engageKg` counts as let go: the band below it, but never
+    /// under HALF of it. The half is what keeps the line above zero. A 0.5 kg threshold less
+    /// the 0.5 kg band is 0 kg, which a gauge at rest never reads under, so coming off neither
+    /// stopped the clock nor ended LET GO. Half rather than a fixed floor, because a floor
+    /// would sit above the lightest thresholds; and the two meet exactly at 1 kg, so there is
+    /// no jump and no line from 1 kg up moves.
+    static func releaseLine(under engageKg: Double) -> Double {
+        max(engageKg - releaseBand(for: engageKg), engageKg / 2)
+    }
+
+    /// The lowest load that can mean somebody is on the edge where nothing else says so: a
+    /// band that starts at zero, or a next pull that would take the load at once. Below this
+    /// a gauge is reading its own drift.
     private static let minimumEdgeKg = 0.5
 
     /// The window a rep's clock runs inside.
@@ -155,18 +166,22 @@ struct SessionRunner: Sendable {
             return RepGate(engageLo: engageKg, engageHi: .infinity,
                            releaseLo: releaseKg, releaseHi: .infinity)
         }
+        // "Up to 10 kg" still needs a pull: from zero, the gauge's own drift would run the
+        // clock and letting go would never stop it. Never above the middle of the band.
+        let floor = max(band.lowerBound, min(Self.minimumEdgeKg, band.upperBound / 2))
         // A target line (including rounded percentage endpoints) cannot require
         // exact floating-point equality. Half the 0.5 kg display step is a small
-        // engagement tolerance; ordinary bands keep their authored bounds.
+        // engagement tolerance; ordinary bands keep their authored bounds. Under 1 kg it
+        // shrinks with the line, to stay above the release line.
         let tolerance = band.lowerBound == band.upperBound ? 0.25 : 0
         // `.below` keeps the floor and drops the ceiling (GitHub issue, 2026-10-01): an
         // overshoot counts, so a pull that lands at 82 % of a 70–80 % band starts the
         // clock instead of making you ease off into an undershoot on a laggy scale.
         let ceiling = referee == .outside
         return RepGate(
-            engageLo: max(Double.leastNonzeroMagnitude, band.lowerBound - tolerance),
+            engageLo: floor - min(tolerance, floor / 4),
             engageHi: ceiling ? band.upperBound + tolerance : .infinity,
-            releaseLo: max(0, band.lowerBound - Self.releaseBand(for: band.lowerBound)),
+            releaseLo: Self.releaseLine(under: floor),
             releaseHi: ceiling ? band.upperBound + Self.releaseBand(for: band.upperBound) : .infinity)
     }
 
@@ -252,7 +267,8 @@ struct SessionRunner: Sendable {
     private var pausedAt: TimeInterval = 0
 
     /// The pull that was last armed or running: its hand is the one on the edge. A pull
-    /// skipped from a rest, a lead-in or LET GO was neither, so it never moves this.
+    /// skipped from a rest, a lead-in or LET GO was neither, so it never moves this; nor does
+    /// one that is armed while `releaseUnseen`.
     private var edgeSlot: Int?
     /// The last pull each hand actually STARTED, for `handRecovery` and `handGrip`.
     private var lastStartedLeft: Int?
@@ -260,6 +276,12 @@ struct SessionRunner: Sendable {
     /// Skip set owes no rest and no break: what follows the last recorded pull is the next
     /// set itself. Holds until that set's first pull is recorded.
     private var restIsWaived = false
+    /// The link went, and no reading has come since to say whether anybody is on the edge.
+    private var isBlind = false
+    /// The other hand's pull is armed, but nobody has seen `edgeSlot`'s hand let go and nothing
+    /// counted down in between: the link went at LET GO, or a pull was skipped without one.
+    /// Until a reading falls below the line, the load on the edge is not the armed pull's.
+    private var releaseUnseen = false
 
     /// Previous sample, for wrap-aware deltas. Set to nil whenever the timeline breaks
     /// (pause, reconnect, tare) so an outage is never credited as hang time.
@@ -302,7 +324,7 @@ struct SessionRunner: Sendable {
         self.slots = slots
         self.setCount = executable.sets.count
         self.engageKg = executable.thresholdKg
-        self.releaseKg = max(0, executable.thresholdKg - Self.releaseBand(for: executable.thresholdKg))
+        self.releaseKg = Self.releaseLine(under: executable.thresholdKg)
         self.timerOnly = timerOnly
         self.maxCreditedSampleGapSeconds = maxCreditedSampleGapSeconds
         self.engagesOnFirstReading = engagesOnFirstReading
@@ -365,7 +387,7 @@ struct SessionRunner: Sendable {
     /// Hand the rep over. With a gauge that means WAITING for the load; without one the
     /// hold starts on the same beat, which is what a count-in is for.
     private mutating func arm(slot index: Int, at t: TimeInterval) -> [RunnerCue] {
-        edgeSlot = index
+        if timerOnly || !releaseUnseen { edgeSlot = index }
         guard timerOnly else {
             phase = .armed(slot: index)
             return [.armed(slots[index].side)]
@@ -466,7 +488,10 @@ struct SessionRunner: Sendable {
     /// deadline has no tick left to finish on.
     private mutating func moveOn(after index: Int, at t: TimeInterval) -> [RunnerCue] {
         let rest = restOwed(after: index)
-        guard rest > 0 else { return enter(slot: index + 1, at: t) }
+        guard rest > 0 else {
+            releaseUnseen = isBlind && isOtherHandNext(after: index)
+            return enter(slot: index + 1, at: t)
+        }
         phase = .resting(slot: index)
         // A set break counts down to the next set, so its ticks include the lead-in that
         // follows it: the numeral and the cues run on into the lead-in without restarting.
@@ -487,8 +512,19 @@ struct SessionRunner: Sendable {
     private func waitsForRelease(after index: Int) -> Bool {
         guard !timerOnly, !linkIsDown, currentKg >= edgeLine(after: index) else { return false }
         if countsDown(after: index) { return plan.waitForReleaseBeforeRest && !restIsWaived }
+        return isOtherHandNext(after: index)
+    }
+
+    /// Whether the pull after slot `index` belongs to the hand that is not on the edge.
+    private func isOtherHandNext(after index: Int) -> Bool {
         guard let edgeSlot else { return false }
         return slots[edgeSlot].side != slots[index + 1].side
+    }
+
+    /// The release nobody had seen has been: the armed pull has the edge.
+    private mutating func handOver(to index: Int) {
+        releaseUnseen = false
+        edgeSlot = index
     }
 
     /// At or above this, the hand is still on the edge: the session's release line. Where the
@@ -496,10 +532,7 @@ struct SessionRunner: Sendable {
     /// pull — a 1.0–1.5 kg band under a 2 kg threshold would otherwise start itself.
     private func edgeLine(after index: Int) -> Double {
         guard !countsDown(after: index) else { return releaseKg }
-        let nextStarts = max(Self.minimumEdgeKg, gate(for: slots[index + 1]).engageLo)
-        // A threshold of 0.5 kg or less leaves a release line of zero, which no reading can
-        // be sure to fall below.
-        return releaseKg > 0 ? min(releaseKg, nextStarts) : nextStarts
+        return min(releaseKg, max(Self.minimumEdgeKg, gate(for: slots[index + 1]).engageLo))
     }
 
     private func countsDown(after index: Int) -> Bool {
@@ -567,6 +600,8 @@ struct SessionRunner: Sendable {
 
     private mutating func beginCountdown(seconds: Int, at t: TimeInterval,
                                          tick: (Int) -> RunnerCue) -> [RunnerCue] {
+        // A gap that counts down has its own rule, whatever the edge holds.
+        releaseUnseen = false
         countdownEndsAt = t + TimeInterval(seconds)
         countdownDuration = TimeInterval(seconds)
         lastAnnouncedSecond = seconds
@@ -631,11 +666,22 @@ struct SessionRunner: Sendable {
     private mutating func receive(_ sample: ForceSample, at t: TimeInterval) -> [RunnerCue] {
         guard accept(sample) else { return [] }
         currentKg = sample.kg
+        isBlind = linkIsDown
         defer { lastSample = sample }
+        // Seen at last, also behind a pause.
+        if releaseUnseen, let next = pending(in: phase), sample.kg < edgeLine(after: next - 1) {
+            handOver(to: next)
+        }
 
         switch phase {
         case .armed(let index):
-            return armedSample(sample, slot: index, at: t)
+            guard releaseUnseen else { return armedSample(sample, slot: index, at: t) }
+            // The link is back and the edge is still loaded: LET GO, as if it had never gone.
+            if !linkIsDown {
+                releaseUnseen = false
+                phase = .releasing(slot: index - 1)
+            }
+            return []
         case .working(let index):
             return workingSample(sample, slot: index, at: t)
         case .releasing(let index):
@@ -791,10 +837,12 @@ struct SessionRunner: Sendable {
     private mutating func linkLost(at t: TimeInterval) -> [RunnerCue] {
         guard !linkIsDown else { return [] }
         linkIsDown = true
+        isBlind = true
         currentKg = 0
         breakTimeline()
         // A rep waits for the gauge; LET GO does not. Waiting for a release nobody can
-        // observe would strand the session with no clock and no way out but Skip.
+        // observe would strand the session with no clock and no way out but Skip. What the
+        // edge holds is asked again when the link is back — see `releaseUnseen`.
         if case .releasing(let index) = phase {
             return [.connectionLost] + moveOn(after: index, at: t)
         }
@@ -1025,7 +1073,8 @@ struct SessionRunner: Sendable {
 
     /// 1-based set position, for "SET 2 OF 6". Reads `displaySlot`, so a set break names
     /// the set you are about to start, in the same forward tense as the grip line.
-    var setNumber: Int? { displaySlot.map { $0.setIndex + 1 } }
+    /// Before the start it is the first set, like `repInSet`.
+    var setNumber: Int? { countedSlot.map { $0.setIndex + 1 } }
     /// STORED, not computed: `RunnerSession.publish()` reads it on EVERY sample, where
     /// recomputing it cost ~96,000 map-and-Set passes a session.
     let setCount: Int
@@ -1036,11 +1085,16 @@ struct SessionRunner: Sendable {
         return PlanMath.repCount(plan.sets[slot.setIndex], mode: plan.handMode)
     }
 
-    /// The rep to show as "REP 3/6", counted the way "per side" is typed. Reads
-    /// `displaySlot`, like the set, hand and grip. Before the start it is the first pull,
-    /// which is what the climber is getting ready for; nil when the session is over.
+    /// The pull the SET and REP counters stand on: `displaySlot`, like the hand and the grip,
+    /// and before the start the first one, which is what the climber is getting ready for.
+    /// nil when the session is over.
+    private var countedSlot: RepSlot? {
+        displaySlot ?? (phase == .idle ? slots.first : nil)
+    }
+
+    /// The rep to show as "REP 3/6", counted the way "per side" is typed.
     var repInSet: RepInSet? {
-        guard let slot = displaySlot ?? (phase == .idle ? slots.first : nil) else { return nil }
+        guard let slot = countedSlot else { return nil }
         let perSide = plan.sets[slot.setIndex].repsPerSide
         return switch plan.handMode {
         case .alternateEachRep, .alternateRounds: RepInSet(number: slot.repIndex / 2 + 1, count: perSide)

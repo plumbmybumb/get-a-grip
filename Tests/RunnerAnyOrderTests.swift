@@ -31,7 +31,32 @@ final class RunnerAnyOrderTests: XCTestCase {
         return SessionPlan(sets: sets, handMode: mode, startingHand: dice.pick([.left, .right]),
                            holdSeconds: 1 + dice.roll(3), restSeconds: dice.pick([0, 0, 3, 5, 8]),
                            setBreakSeconds: dice.pick([0, 3, 6, 9]), leadInSeconds: dice.pick([0, 0, 3, 5]),
-                           waitForReleaseBeforeRest: dice.roll(2) == 0)
+                           thresholdKg: dice.pick([2, 2, 1, 0.5]), waitForReleaseBeforeRest: dice.roll(2) == 0)
+    }
+
+    /// Whose load is on the edge, from the readings alone. A pull never starts on the other
+    /// hand's, not even one from before the link went.
+    private struct Edge {
+        private var holder: Side?
+
+        mutating func follow(_ event: RunnerEvent, from was: SessionRunner, to now: SessionRunner, started: Bool,
+                             _ name: String) {
+            switch event {
+            case .sample(let sample):
+                guard was.results.count < was.slots.count else { return }
+                let next = was.slots[was.results.count]
+                let line = min(SessionRunner.releaseLine(under: was.plan.thresholdKg),
+                               max(0.5, next.targetBand?.lowerBound ?? was.plan.thresholdKg))
+                if sample.kg < line { holder = nil }
+                if started, let holder { XCTAssertEqual(holder, next.side, "\(name): started on the \(holder) hand") }
+                switch was.phase {
+                case .armed, .working: if sample.kg >= line, holder == nil { holder = next.side }
+                default: break
+                }
+            default: break
+            }
+            if now.countdownTotalSeconds != nil { holder = nil }
+        }
     }
 
     func testTheRulesHoldInAnyOrderOfEvents() {
@@ -41,6 +66,7 @@ final class RunnerAnyOrderTests: XCTestCase {
             let timerOnly = dice.roll(5) == 0
             var session = SessionDriver(plan, timerOnly: timerOnly)
             var linkUp = !timerOnly
+            var edge = Edge()
 
             func step(_ move: Int, _ session: inout SessionDriver) {
                 switch move {
@@ -63,6 +89,11 @@ final class RunnerAnyOrderTests: XCTestCase {
                     let before = session
                     step(move, &session)
                     check(session, after: before, skipped: move == 10 || move == 11, linkUp: linkUp, "seed \(seed)")
+                    if !timerOnly {
+                        edge.follow(session.last, from: before.runner, to: session.runner,
+                                    started: session.cues.dropFirst(before.cues.count).contains(.repStarted),
+                                    "seed \(seed)")
+                    }
                 }
             }
 

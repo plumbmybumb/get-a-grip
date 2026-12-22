@@ -181,8 +181,17 @@ class SessionRunner(
         /// chatter the rep on and off: 5% of the threshold, clamped to what a hand can feel.
         fun releaseBand(thresholdKg: Double): Double = min(2.0, max(0.5, thresholdKg * 0.05))
 
-        /// The lowest load that can mean "still on the edge" where the next pull would take
-        /// it at once: below this a gauge is reading its own drift.
+        /// Where a pull that starts at `engageKg` counts as let go: the band below it, but never
+        /// under HALF of it. The half is what keeps the line above zero. A 0.5 kg threshold less
+        /// the 0.5 kg band is 0 kg, which a gauge at rest never reads under, so coming off neither
+        /// stopped the clock nor ended LET GO. Half rather than a fixed floor, because a floor
+        /// would sit above the lightest thresholds; and the two meet exactly at 1 kg, so there is
+        /// no jump and no line from 1 kg up moves.
+        fun releaseLine(engageKg: Double): Double = max(engageKg - releaseBand(engageKg), engageKg / 2)
+
+        /// The lowest load that can mean somebody is on the edge where nothing else says so: a
+        /// band that starts at zero, or a next pull that would take the load at once. Below this
+        /// a gauge is reading its own drift.
         private const val minimumEdgeKg = 0.5
     }
 
@@ -216,17 +225,21 @@ class SessionRunner(
                 releaseLo = releaseKg, releaseHi = Double.POSITIVE_INFINITY,
             )
         }
+        // "Up to 10 kg" still needs a pull: from zero, the gauge's own drift would run the
+        // clock and letting go would never stop it. Never above the middle of the band.
+        val floor = max(band.start, min(minimumEdgeKg, band.endInclusive / 2))
         // A target line cannot require exact floating-point equality. Ordinary
-        // bands retain their authored bounds; lines tolerate half a 0.5 kg step.
+        // bands retain their authored bounds; lines tolerate half a 0.5 kg step. Under
+        // 1 kg it shrinks with the line, to stay above the release line.
         val tolerance = if (band.start == band.endInclusive) 0.25 else 0.0
         // `below` keeps the floor and drops the ceiling (GitHub issue, 2026-10-01): an
         // overshoot counts, so a pull that lands at 82 % of a 70–80 % band starts the
         // clock instead of making you ease off into an undershoot on a laggy scale.
         val ceiling = referee == TargetBandGate.outside
         return RepGate(
-            engageLo = max(Double.MIN_VALUE, band.start - tolerance),
+            engageLo = floor - min(tolerance, floor / 4),
             engageHi = if (ceiling) band.endInclusive + tolerance else Double.POSITIVE_INFINITY,
-            releaseLo = max(0.0, band.start - releaseBand(band.start)),
+            releaseLo = releaseLine(floor),
             releaseHi = if (ceiling) band.endInclusive + releaseBand(band.endInclusive) else Double.POSITIVE_INFINITY,
         )
     }
@@ -249,8 +262,7 @@ class SessionRunner(
     val slots: List<RepSlot> = PlanMath.sequence(this.plan, maxes, criticalForces)
 
     private val engageKg: Double = this.plan.thresholdKg
-    private val releaseKg: Double =
-        max(0.0, this.plan.thresholdKg - releaseBand(this.plan.thresholdKg))
+    private val releaseKg: Double = releaseLine(this.plan.thresholdKg)
 
     /// `maxCreditedSampleGapSeconds` in the accumulator's own units, resolved once.
     ///
@@ -303,7 +315,8 @@ class SessionRunner(
     private var pausedAt: Double = 0.0
 
     /// The pull that was last armed or running: its hand is the one on the edge. A pull
-    /// skipped from a rest, a lead-in or LET GO was neither, so it never moves this.
+    /// skipped from a rest, a lead-in or LET GO was neither, so it never moves this; nor does
+    /// one that is armed while `releaseUnseen`.
     private var edgeSlot: Int? = null
 
     /// The last pull each hand actually STARTED, for `handRecovery` and `handGrip`.
@@ -313,6 +326,14 @@ class SessionRunner(
     /// Skip set owes no rest and no break: what follows the last recorded pull is the next
     /// set itself. Holds until that set's first pull is recorded.
     private var restIsWaived = false
+
+    /// The link went, and no reading has come since to say whether anybody is on the edge.
+    private var isBlind = false
+
+    /// The other hand's pull is armed, but nobody has seen `edgeSlot`'s hand let go and nothing
+    /// counted down in between: the link went at LET GO, or a pull was skipped without one.
+    /// Until a reading falls below the line, the load on the edge is not the armed pull's.
+    private var releaseUnseen = false
 
     /// Previous sample, for wrap-aware deltas. Set to null whenever the timeline breaks
     /// (pause, reconnect, tare) so an outage is never credited as hang time.
@@ -410,7 +431,7 @@ class SessionRunner(
     /// Hand the rep over. With a gauge that means WAITING for the load; without one the
     /// hold starts on the same beat, which is what a count-in is for.
     private fun arm(index: Int, t: Double): List<RunnerCue> {
-        edgeSlot = index
+        if (timerOnly || !releaseUnseen) edgeSlot = index
         if (!timerOnly) {
             phase = RunnerPhase.Armed(index)
             return listOf(RunnerCue.Armed(slots[index].side))
@@ -509,7 +530,10 @@ class SessionRunner(
     /// its deadline has no tick left to finish on.
     private fun moveOn(afterIndex: Int, t: Double): List<RunnerCue> {
         val rest = restOwed(afterIndex)
-        if (rest <= 0) return enter(afterIndex + 1, t)
+        if (rest <= 0) {
+            releaseUnseen = isBlind && isOtherHandNext(afterIndex)
+            return enter(afterIndex + 1, t)
+        }
         phase = RunnerPhase.Resting(afterIndex)
         // A set break counts down to the next set, so its ticks include the lead-in that
         // follows it: the numeral and the cues run on into the lead-in without restarting.
@@ -530,8 +554,19 @@ class SessionRunner(
     private fun waitsForRelease(afterIndex: Int): Boolean {
         if (timerOnly || linkIsDown || currentKg < edgeLine(afterIndex)) return false
         if (countsDown(afterIndex)) return plan.waitForReleaseBeforeRest && !restIsWaived
+        return isOtherHandNext(afterIndex)
+    }
+
+    /// Whether the pull after slot `afterIndex` belongs to the hand that is not on the edge.
+    private fun isOtherHandNext(afterIndex: Int): Boolean {
         val edge = edgeSlot ?: return false
         return slots[edge].side != slots[afterIndex + 1].side
+    }
+
+    /// The release nobody had seen has been: the armed pull has the edge.
+    private fun handOver(index: Int) {
+        releaseUnseen = false
+        edgeSlot = index
     }
 
     /// At or above this, the hand is still on the edge: the session's release line. Where the
@@ -539,10 +574,7 @@ class SessionRunner(
     /// pull — a 1.0–1.5 kg band under a 2 kg threshold would otherwise start itself.
     private fun edgeLine(afterIndex: Int): Double {
         if (countsDown(afterIndex)) return releaseKg
-        val nextStarts = max(minimumEdgeKg, gate(slots[afterIndex + 1]).engageLo)
-        // A threshold of 0.5 kg or less leaves a release line of zero, which no reading can
-        // be sure to fall below.
-        return if (releaseKg > 0) min(releaseKg, nextStarts) else nextStarts
+        return min(releaseKg, max(minimumEdgeKg, gate(slots[afterIndex + 1]).engageLo))
     }
 
     private fun countsDown(afterIndex: Int): Boolean =
@@ -609,6 +641,8 @@ class SessionRunner(
     // MARK: - Countdowns (wall clock)
 
     private fun beginCountdown(seconds: Int, t: Double, tick: (Int) -> RunnerCue): List<RunnerCue> {
+        // A gap that counts down has its own rule, whatever the edge holds.
+        releaseUnseen = false
         countdownEndsAt = t + seconds.toDouble()
         countdownDuration = seconds.toDouble()
         lastAnnouncedSecond = seconds
@@ -678,9 +712,24 @@ class SessionRunner(
     private fun receive(sample: ForceSample, t: Double): List<RunnerCue> {
         if (!accept(sample)) return emptyList()
         currentKg = sample.kg
+        isBlind = linkIsDown
+        // Seen at last, also behind a pause.
+        if (releaseUnseen) {
+            val next = pending(phase)
+            if (next != null && sample.kg < edgeLine(next - 1)) handOver(next)
+        }
         try {
             return when (val current = phase) {
-                is RunnerPhase.Armed -> armedSample(sample, current.slot, t)
+                is RunnerPhase.Armed -> {
+                    if (!releaseUnseen) return armedSample(sample, current.slot, t)
+                    // The link is back and the edge is still loaded: LET GO, as if it had never
+                    // gone.
+                    if (!linkIsDown) {
+                        releaseUnseen = false
+                        phase = RunnerPhase.Releasing(current.slot - 1)
+                    }
+                    emptyList()
+                }
                 is RunnerPhase.Working -> workingSample(sample, current.slot, t)
                 is RunnerPhase.Releasing -> {
                     // The ONE place a sample starts a countdown, below the same line that
@@ -838,10 +887,12 @@ class SessionRunner(
     private fun linkLost(t: Double): List<RunnerCue> {
         if (linkIsDown) return emptyList()
         linkIsDown = true
+        isBlind = true
         currentKg = 0.0
         breakTimeline()
         // A rep waits for the gauge; LET GO does not. Waiting for a release nobody can
-        // observe would strand the session with no clock and no way out but Skip.
+        // observe would strand the session with no clock and no way out but Skip. What the
+        // edge holds is asked again when the link is back — see `releaseUnseen`.
         val current = phase
         if (current is RunnerPhase.Releasing) {
             return listOf(RunnerCue.ConnectionLost) + moveOn(current.slot, t)
@@ -1081,7 +1132,8 @@ class SessionRunner(
 
     /// 1-based set position, for "SET 2 OF 6". Reads `displaySlot`, so a set break names
     /// the set you are about to start, in the same forward tense as the grip line.
-    val setNumber: Int? get() = displaySlot?.let { it.setIndex + 1 }
+    /// Before the start it is the first set, like `repInSet`.
+    val setNumber: Int? get() = countedSlot?.let { it.setIndex + 1 }
 
     /// STORED, not computed: `RunnerSession.publish()` reads it on EVERY sample, where
     /// recomputing it cost ~96,000 map-and-Set passes a session.
@@ -1096,13 +1148,16 @@ class SessionRunner(
             return PlanMath.repCount(plan.sets[slot.setIndex], plan.handMode)
         }
 
-    /// The rep to show as "REP 3/6", counted the way "per side" is typed. Reads
-    /// `displaySlot`, like the set, hand and grip. Before the start it is the first pull,
-    /// which is what the climber is getting ready for; null when the session is over.
+    /// The pull the SET and REP counters stand on: `displaySlot`, like the hand and the grip,
+    /// and before the start the first one, which is what the climber is getting ready for.
+    /// null when the session is over.
+    private val countedSlot: RepSlot?
+        get() = displaySlot ?: if (phase is RunnerPhase.Idle) slots.firstOrNull() else null
+
+    /// The rep to show as "REP 3/6", counted the way "per side" is typed.
     val repInSet: RepInSet?
         get() {
-            val slot = displaySlot
-                ?: (if (phase is RunnerPhase.Idle) slots.firstOrNull() else null) ?: return null
+            val slot = countedSlot ?: return null
             val perSide = plan.sets[slot.setIndex].repsPerSide
             return when (plan.handMode) {
                 HandMode.alternateEachRep, HandMode.alternateRounds -> RepInSet(slot.repIndex / 2 + 1, perSide)

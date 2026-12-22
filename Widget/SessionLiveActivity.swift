@@ -146,37 +146,41 @@ struct SessionLiveActivity: Widget {
                 // the weight says whether it is on you now.
                 .opacity(context.state.phase.isActive ? 1 : 0.7)
 
+            // Each trailing figure shares a line with a short text, so the grip has the whole
+            // width and "12.5–14.0 kg" never has to break after its dash.
             VStack(alignment: .leading, spacing: 3) {
-                Text(context.state.phase.word)
-                    .font(.system(.headline, weight: .semibold))
-                    .foregroundStyle(context.state.phase.tint)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(context.state.phase.word)
+                        .font(.system(.headline, weight: .semibold))
+                        .foregroundStyle(context.state.phase.tint)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                    countdown(context, font: .system(.title2, weight: .medium))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
                 Text(context.state.grip.line)
                     .font(.system(.footnote))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                Text(positionLine(context))
-                    .font(.system(.caption))
-                    .monospacedDigit()
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1)
-            }
-            // The text column gets the slack, or the clock's reserved width truncates the
-            // grip and wraps the counters.
-            .layoutPriority(1)
-
-            Spacer(minLength: 8)
-
-            VStack(alignment: .trailing, spacing: 2) {
-                countdown(context, font: .system(.title2, weight: .medium))
-                // The TARGET, which is constant for the whole rep — the only load
-                // figure a surface that updates on state changes can state honestly.
-                if let band = context.state.targetBand {
-                    let unit = context.state.displayWeightUnit ?? .kg
-                    Text(unit.bandText(band))
-                        .accessibilityLabel("\(unit.number(band.lowerBound))–\(unit.number(band.upperBound)) \(unit.spokenName)")
+                HStack(spacing: 8) {
+                    Text(positionLine(context))
                         .font(.system(.caption))
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
+                    // The TARGET, which is constant for the whole rep — the only load
+                    // figure a surface that updates on state changes can state honestly.
+                    if let band = context.state.targetBand {
+                        let unit = context.state.displayWeightUnit ?? .kg
+                        Text(unit.bandText(band))
+                            .accessibilityLabel("\(unit.number(band.lowerBound))–\(unit.number(band.upperBound)) \(unit.spokenName)")
+                            .font(.system(.caption))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .fixedSize()
+                    }
                 }
             }
         }

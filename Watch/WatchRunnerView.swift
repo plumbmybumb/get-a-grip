@@ -209,6 +209,9 @@ struct WatchRunnerView: View {
                     .font(.caption2)
                     .foregroundStyle(quiet)
                     .monospacedDigit()
+                    // The 40 mm face is a few points short of one line.
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             if !timerOnly, !snapshot.hasSignal {
                 Text("waiting for the gauge")
@@ -246,8 +249,7 @@ struct WatchRunnerView: View {
     /// numbers.
     private func positionLine(_ session: RunnerSession) -> String {
         let snapshot = session.snapshot
-        guard let rep = snapshot.repInSet else { return "" }
-        guard let set = snapshot.setNumber else { return String(localized: "Rep \(rep.number) of \(rep.count)") }
+        guard let set = snapshot.setNumber, let rep = snapshot.repInSet else { return "" }
         return String(localized: "Set \(set) of \(snapshot.setCount) · Rep \(rep.number) of \(rep.count)")
     }
 

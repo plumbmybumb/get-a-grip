@@ -8,10 +8,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.CompositionTracer
 import androidx.compose.runtime.InternalComposeTracingApi
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -31,8 +34,11 @@ import run.nuri.getagrip.store.DeviceStore
 import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.ui.runner.RunnerLive
 import run.nuri.getagrip.ui.theme.GetAGripTheme
+import run.nuri.getagrip.ui.theme.LightPalette
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.abs
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /// The runner's progress rows: one time bar and the routine's pills, identical in every phase, with
@@ -67,9 +73,9 @@ class RunnerProgressBarsTests {
         session.tickNow()
     }
 
-    private fun show() {
+    private fun show(direction: LayoutDirection = LayoutDirection.Ltr) {
         compose.setContent {
-            CompositionLocalProvider(LocalDeviceStore provides device) {
+            CompositionLocalProvider(LocalDeviceStore provides device, LocalLayoutDirection provides direction) {
                 GetAGripTheme(darkTheme = false) { RunnerLive(session, timerOnly = false) }
             }
         }
@@ -118,6 +124,25 @@ class RunnerProgressBarsTests {
             val n = counts.filterKeys { it.contains(still) }.values.maxOfOrNull { it.get() } ?: 0
             assertTrue(n <= 2, "$still recomposed $n times across 80 readings")
         }
+    }
+
+    @Test fun theTimeBarFillsFromTheLeft() = fillsHalf(LayoutDirection.Ltr)
+
+    @Test fun theTimeBarFillsFromTheRightWhereReadingDoes() = fillsHalf(LayoutDirection.Rtl)
+
+    private fun fillsHalf(direction: LayoutDirection) {
+        show(direction)
+        // Half of the 7 s hold: the clock starts on the first few readings.
+        compose.runOnIdle { while (session.repProgress < 0.5f) sample(20.0) }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        val image = compose.onNodeWithTag("runner.timeBar").captureToImage().asAndroidBitmap()
+        val filled = (0 until image.width).filter { image.getPixel(it, image.height / 2) == LightPalette.bleu.toArgb() }
+        assertEquals(filled.last() - filled.first() + 1, filled.size, "one piece")
+        // The outermost pixel is the track's own round end, softened.
+        val end = if (direction == LayoutDirection.Ltr) filled.first() else image.width - 1 - filled.last()
+        assertTrue(end <= 1, "$direction starts $end in")
+        assertTrue(abs(filled.size - image.width * session.repProgress) <= 2f, "${filled.size} of ${image.width}")
     }
 
     @Test fun aLongRestKeepsTheRoutineAndTheCountersUnderTheSummary() {

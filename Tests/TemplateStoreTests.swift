@@ -800,6 +800,30 @@ final class TemplateStoreTests: XCTestCase {
         XCTAssertEqual(w.store.lastDeleted?.sessions.count, 0)
     }
 
+    /// iCloud can leave a routine here twice. Clearing away the extra card must not take the
+    /// training of the one that stays; deleting that one too still does.
+    func testDeletingTheExtraCopyOfADoubledRoutineKeepsItsSessions() throws {
+        let w = try makeWorld()
+        let daily = try XCTUnwrap(w.store.create(.starter))
+        let log = try insertLog(w, template: daily, day: DayStamp.today() - 1)
+        let twin = SessionTemplate(draft: w.store.draft(editing: daily), sortIndex: 1)
+        twin.id = daily.id
+        w.context.insert(twin)
+        try w.context.save()
+
+        XCTAssertTrue(w.store.delete(twin))
+        XCTAssertEqual(routines(w).map(\.id), [daily.id])
+        XCTAssertEqual(workoutLogs(w).map(\.id), [log.id])
+
+        w.store.undoDelete()
+        XCTAssertEqual(routines(w).count, 2)
+        XCTAssertEqual(workoutLogs(w).map(\.id), [log.id])
+
+        for routine in routines(w) { XCTAssertTrue(w.store.delete(routine)) }
+        XCTAssertTrue(workoutLogs(w).isEmpty)
+        XCTAssertEqual(w.store.lastDeleted?.sessions.map(\.id), [log.id])
+    }
+
     /// The frozen-name rule, stated as a test because it is the one people "fix".
     func testRenamingARoutineDoesNotRetroRenameOldSessions() throws {
         let w = try makeWorld()

@@ -44,8 +44,33 @@ class RunnerAnyOrderTests {
             restSeconds = dice.pick(0, 0, 3, 5, 8),
             setBreakSeconds = dice.pick(0, 3, 6, 9),
             leadInSeconds = dice.pick(0, 0, 3, 5),
+            thresholdKg = dice.pick(2.0, 2.0, 1.0, 0.5),
             waitForReleaseBeforeRest = dice.roll(2) == 0,
         )
+    }
+
+    /// Whose load is on the edge, from the readings alone. A pull never starts on the other
+    /// hand's, not even one from before the link went.
+    private class Edge {
+        private var holder: Side? = null
+
+        fun follow(event: RunnerEvent, was: Before, now: SessionRunner, started: Boolean, name: String) {
+            when (event) {
+                is RunnerEvent.Sample -> {
+                    val next = now.slots.getOrNull(was.results) ?: return
+                    val line = minOf(
+                        SessionRunner.releaseLine(now.plan.thresholdKg),
+                        maxOf(0.5, next.targetBand?.start ?: now.plan.thresholdKg),
+                    )
+                    if (event.sample.kg < line) holder = null
+                    if (started) assertTrue(holder == null || holder == next.side, "$name: started on the $holder hand")
+                    val pulls = was.phase is RunnerPhase.Armed || was.phase is RunnerPhase.Working
+                    if (pulls && event.sample.kg >= line && holder == null) holder = next.side
+                }
+                else -> Unit
+            }
+            if (now.countdownTotalSeconds != null) holder = null
+        }
     }
 
     /// What `check` compares a step against; the runner itself moves on.
@@ -53,6 +78,7 @@ class RunnerAnyOrderTests {
         val phase = session.runner.phase
         val slot = session.runner.currentSlot
         val cues = session.cues.size
+        val results = session.runner.results.size
         val total = session.runner.countdownTotalSeconds
         val isBreak = session.runner.isSetBreak || session.runner.isBreakLeadIn
         val fraction = session.runner.phaseRemainingFraction(session.now)
@@ -68,6 +94,7 @@ class RunnerAnyOrderTests {
             val timerOnly = dice.roll(5) == 0
             val session = SessionDriver(plan, timerOnly = timerOnly)
             var linkUp = !timerOnly
+            val edge = Edge()
 
             fun step(move: Int) {
                 when (move) {
@@ -98,6 +125,10 @@ class RunnerAnyOrderTests {
                     val before = Before(session)
                     step(move)
                     check(session, before, skipped = move == 10 || move == 11, linkUp = linkUp, name = "seed $seed")
+                    if (!timerOnly) {
+                        val started = RunnerCue.RepStarted in session.cues.drop(before.cues)
+                        edge.follow(session.last, before, session.runner, started, "seed $seed")
+                    }
                 }
             }
 

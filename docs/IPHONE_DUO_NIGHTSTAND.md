@@ -83,13 +83,19 @@ time bar, `farPlot` and the face/column split are deleted.
   row at 356 and at 440, so no third row). The Pro Max's column is 400 pt and the Duo's
   412, against 396 at 1.0 and 416 at 1.1: **both phones draw 1.0**; 1.1 would engage only
   on a compact-height window at least 4 pt taller than the Duo's.
+- **Below 1.0 on every shorter phone** (columns of 362 pt on a 17, 355 on an SE, 334 on a
+  13 mini): at 1.0 the dock ended under the home indicator and the page scrolled. The word,
+  the numerals and the space between take what the names and the dock leave; names, hands
+  and counts keep the reader's size, the dock's labels keep the default size, and a longer
+  language shrinks them a little before it takes a third row. The long-rest summary draws
+  its glyph beside the hand sentence and its badge beside the target.
 - **To fit at 1.0 at all**, three things on a phone on its side only (`sidewaysPanel` —
   compact height, below the accessibility sizes): the grip glyph sits BESIDE the name at
   0.7 instead of above it (one identity row: the stacked glyph cost ~40 pt and ran the
   dock off the bottom of the Pro Max), the identity block's spacing is 8 instead of 12,
   and the panel's vertical padding is 10/10 instead of 14/12. Before those the panel was
   321 pt and panel + dock overflowed the 420 pt safe height with no padding at all. The
-  type is never drawn below 1.0. The rest summary still fits inside the hidden identity
+  type is never drawn below 1.0 on the two phones it was built for. The rest summary still fits inside the hidden identity
   block (panel 264 in a rest, measured).
 - **The column scrolls only when it must**: on a phone on its side it sits in a
   `ScrollView` (`.basedOnSize`, shadow unclipped) whose content has the column's height as
