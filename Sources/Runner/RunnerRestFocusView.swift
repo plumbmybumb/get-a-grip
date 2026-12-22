@@ -21,62 +21,58 @@ struct RunnerRestFocusSummary: View {
     /// The routine pills, drawn above the two counts when given (accessibility sizes,
     /// where the summary replaces the whole panel).
     var progressRow: AnyView? = nil
+    /// A phone on its side with no height to spare: the picture beside the hand it names and
+    /// the phase beside the target, instead of a row each.
+    var isSideways = false
     @Environment(\.weightUnit) private var weightUnit
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 10 * scale) {
-            if showsGlyph, let grip = snapshot.grip {
+            if showsGlyph, !isSideways, let grip = snapshot.grip {
                 RunnerGripGlyph(grip: grip, emphasized: snapshot.gripChangesNext)
                     .scaleEffect(snapshot.gripChangesNext && !reduceMotion ? 1 : 1.2)
                     .padding(.vertical, 3)
                     .accessibilityHidden(true)
             }
             VStack(spacing: 6) {
-                Text(snapshot.nextHandSentence)
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(Ink.secondary)
-                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                    .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.75)
-                    .accessibilityIdentifier("runner.restFocus.hand")
+                HStack(spacing: 10) {
+                    if showsGlyph, isSideways, let grip = snapshot.grip {
+                        RunnerGripGlyph(grip: grip, emphasized: snapshot.gripChangesNext, scale: 0.7)
+                            .accessibilityHidden(true)
+                    }
+                    Text(snapshot.nextHandSentence)
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(Ink.secondary)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.75)
+                        .accessibilityIdentifier("runner.restFocus.hand")
+                }
                 if let grip = snapshot.grip {
                     Text(grip.line)
                         .font(.title3.weight(.semibold))
                         // Use the existing readable orange text tone; the brighter
                         // signal orange remains on the larger glyph and graph outline.
                         .foregroundStyle(snapshot.gripChangesNext ? GlassTint.armed.text : Ink.secondary)
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : scale < 1 ? 1 : 2)
+                        .minimumScaleFactor(scale < 1 ? 0.7 : 1)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityLabel(snapshot.gripChangesNext
                             ? String(localized: "New grip next: \(grip.spoken)") : grip.spoken)
                         .accessibilityIdentifier("runner.restFocus.grip")
                 }
-                if let band = snapshot.targetBand {
-                    let lower = weightUnit.number(band.lowerBound)
-                    let upper = weightUnit.number(band.upperBound)
-                    Text(String(localized: "Next target: \(lower)–\(upper) \(weightUnit.symbol)"))
-                        .font(.body)
-                        .foregroundStyle(Ink.secondary)
-                        .monospacedDigit()
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("runner.restFocus.target")
+                if isSideways {
+                    HStack(spacing: 10) {
+                        targetLine
+                        phaseBadge
+                    }
+                } else {
+                    targetLine
                 }
             }
             VStack(spacing: 8) {
-                // One headline per surface: the hand word is the instruction, and the
-                // giant countdown and the wash already say "rest" at screen scale, so the
-                // phase word steps down to a badge in the instrument voice. PAUSED keeps
-                // its amber as a FILL with dark ink — amber text measures 1.7:1 on the
-                // light field and cannot carry a word this small.
-                CapsLabel(phaseLabel, size: 13,
-                          tint: snapshot.phase.isPaused ? Color(hex: "1B1F25") : Ink.secondary)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(snapshot.phase.isPaused ? StatusTint.armed
-                                                                       : Ink.tertiary.opacity(0.16)))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("runner.restFocus.phase")
+                if !isSideways { phaseBadge }
                 if let progressRow {
                     progressRow
                 }
@@ -93,6 +89,38 @@ struct RunnerRestFocusSummary: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("runner.restFocus")
         .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
+    private var targetLine: some View {
+        if let band = snapshot.targetBand {
+            let lower = weightUnit.number(band.lowerBound)
+            let upper = weightUnit.number(band.upperBound)
+            Text(String(localized: "Next target: \(lower)–\(upper) \(weightUnit.symbol)"))
+                .font(.body)
+                .foregroundStyle(Ink.secondary)
+                .monospacedDigit()
+                // A target never breaks after its dash, except where the reader asked for size.
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.7)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("runner.restFocus.target")
+        }
+    }
+
+    /// One headline per surface: the hand word is the instruction, and the giant countdown
+    /// and the wash already say "rest" at screen scale, so the phase word steps down to a
+    /// badge in the instrument voice. PAUSED keeps its amber as a FILL with dark ink — amber
+    /// text measures 1.7:1 on the light field and cannot carry a word this small.
+    private var phaseBadge: some View {
+        CapsLabel(phaseLabel, size: 13,
+                  tint: snapshot.phase.isPaused ? Color(hex: "1B1F25") : Ink.secondary)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(snapshot.phase.isPaused ? StatusTint.armed
+                                                               : Ink.tertiary.opacity(0.16)))
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("runner.restFocus.phase")
     }
 
     private var setCount: some View {

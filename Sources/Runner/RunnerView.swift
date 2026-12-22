@@ -82,6 +82,9 @@ struct RunnerView: View {
     /// Where the stacked layout's full-bleed graph goes, measured from the layout that
     /// sits on top of it — see `backgroundTrace`.
     @State private var traceGeometry = BackgroundTraceGeometry()
+    /// The dock's own height on a phone on its side: a longer language can take a third row,
+    /// and the panel above it gives that row its height — see `phoneScale`.
+    @State private var wideDockHeight = RunnerLayout.measuredDock
     /// The trace's colour GLIDES between phases — see `BlendedTint`.
     @State private var traceTintFrom: Color = StatusTint.calm
     @State private var traceTintTo: Color = StatusTint.calm
@@ -316,9 +319,11 @@ struct RunnerView: View {
                 let layout: RunnerLayout = geometry.size.width > geometry.size.height
                     ? .wide(Self.wideColumn(size: geometry.size, insets: geometry.safeAreaInsets,
                                             compactHeight: verticalSizeClass == .compact,
-                                            typeSize: typeSize))
+                                            typeSize: typeSize, typeGrowth: typeGrowth,
+                                            dock: wideDockHeight))
                     : .stacked
-                liveContent(session, layout: layout, narrowDock: Self.isNarrow(geometry.size.width))
+                liveContent(session, layout: layout, narrowDock: Self.isNarrow(geometry.size.width),
+                            isShort: Self.isShort(geometry.size.height))
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     // The graph is the SCREEN in both layouts — see `backgroundTrace`.
                     .background {
@@ -329,11 +334,11 @@ struct RunnerView: View {
     }
 
     private func liveContent(_ session: RunnerSession, layout: RunnerLayout,
-                             narrowDock: Bool = false) -> some View {
+                             narrowDock: Bool = false, isShort: Bool = false) -> some View {
         Group {
             switch layout {
             case .wide(let column): wideContent(session, column: column)
-            case .stacked: stackedContent(session, narrowDock: narrowDock)
+            case .stacked: stackedContent(session, narrowDock: narrowDock, isShort: isShort)
             }
         }
         .padding(.leading, layout.wide?.leadingPadding ?? Metrics.hPadding)
@@ -364,9 +369,21 @@ struct RunnerView: View {
     static func isNarrow(_ width: CGFloat) -> Bool { width < narrowDockWidth }
     private static let narrowDockWidth: CGFloat = 360
 
-    private var stackedScale: CGFloat {
-        sizeClass == .regular && !typeSize.isAccessibilitySize ? Self.wideScale : 1
+    /// An upright phone without the height for everything to grow with the text — an SE, the
+    /// Duo's cover. Above the default size the big numbers and the dock keep their standard
+    /// size there, which is what the names and the graph grow into; with all of it growing,
+    /// the hands ran off the top and Hold to end off the bottom.
+    static func isShort(_ height: CGFloat) -> Bool { height < shortHeight }
+    private static let shortHeight: CGFloat = 700
+
+    private func stackedScale(isShort: Bool) -> CGFloat {
+        if typeSize.isAccessibilitySize { return 1 }
+        if sizeClass == .regular { return Self.wideScale }
+        return isShort ? min(1, 1 / typeGrowth) : 1
     }
+
+    /// How much larger than at the default text size the identity block's type is.
+    private var typeGrowth: CGFloat { heroSize / 76 }
 
     /// **The enlarged grip-change hand pushes the panel down** by the distance its
     /// fingertips grow (`IslandHand.tipDrop`), in the same transaction, so the fingers
@@ -390,18 +407,20 @@ struct RunnerView: View {
     /// One `GlassEffectContainer` for the panel and the dock, so Liquid Glass renders
     /// them in a single pass rather than blurring the live canvas twice. Nothing changes
     /// shape between phases, so no morphing identities are needed.
-    private func stackedContent(_ session: RunnerSession, narrowDock: Bool = false) -> some View {
-        GlassEffectContainer(spacing: 24) {
+    private func stackedContent(_ session: RunnerSession, narrowDock: Bool = false,
+                                isShort: Bool = false) -> some View {
+        let scale = stackedScale(isShort: isShort)
+        return GlassEffectContainer(spacing: 24) {
             VStack(spacing: 12) {
                 if timerOnly {
-                    timerOnlyIdentity(session, scale: stackedScale)
+                    timerOnlyIdentity(session, scale: scale)
                     timerDial(session)
                     timerProgress(session)
                 } else {
-                    infoPanel(session, scale: stackedScale)
+                    infoPanel(session, scale: scale)
                     graphRegion(session)
                 }
-                controls(session, narrow: narrowDock)
+                controls(session, narrow: narrowDock, keepsStandardType: isShort)
             }
         }
     }
@@ -454,7 +473,11 @@ struct RunnerView: View {
                 infoPanel(session, scale: column.scale)
             }
             Spacer(minLength: column.gap)
-            controls(session)
+            controls(session, keepsStandardType: column.scrollHeight != nil,
+                     shrinksLabels: column.scrollHeight != nil)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                    wideDockHeight = $0
+                }
         }
         if let height = column.scrollHeight {
             ScrollView {
@@ -482,9 +505,10 @@ struct RunnerView: View {
     ///   bars, a Pro Max's island) — that column already is the margin; our 20 pt beside
     ///   the Duo's 84 was 105 pt of nothing on Nuri's Duo. A bare side keeps 20.
     /// - Scale: the iPad's 1.4 at regular height; on a phone on its side (compact height), the
-    ///   largest of 1.2 / 1.1 / 1.0 whose panel and dock fit the height (`phoneScale`).
+    ///   largest whose panel and dock fit the height (`phoneScale`).
     static func wideColumn(size: CGSize, insets: EdgeInsets, compactHeight: Bool,
-                           typeSize: DynamicTypeSize) -> RunnerLayout.WideColumn {
+                           typeSize: DynamicTypeSize, typeGrowth: CGFloat = 1,
+                           dock: CGFloat = RunnerLayout.measuredDock) -> RunnerLayout.WideColumn {
         let width = min(wideColumnWidth, (size.width * 0.6).rounded(.down))
         let leading = insets.leading > 0 ? 0 : Metrics.hPadding
         let trailing = insets.trailing > 0 ? 0 : Metrics.hPadding
@@ -499,7 +523,8 @@ struct RunnerView: View {
         }
         let bottom = RunnerLayout.compactBottomPadding
         let height = max(0, size.height - RunnerLayout.topPadding - bottom)
-        var scale = phoneScale(columnHeight: height, typeSize: typeSize)
+        var scale = phoneScale(columnHeight: height, typeSize: typeSize,
+                               typeGrowth: typeGrowth, dock: dock)
         #if DEBUG
         // `-runnerWideScale 1.1`: force a step, to re-measure the panel at it.
         let arguments = ProcessInfo.processInfo.arguments
@@ -507,26 +532,33 @@ struct RunnerView: View {
            let forced = Double(arguments[i + 1]) { scale = forced }
         #endif
         return RunnerLayout.WideColumn(width: width, scale: scale,
-                                       gap: RunnerLayout.compactGap,
+                                       gap: scale < 1 ? RunnerLayout.shortGap : RunnerLayout.compactGap,
                                        leadingPadding: leading, trailingPadding: trailing,
                                        bottomPadding: bottom, scrollHeight: height,
                                        headClearance: headClearance)
     }
 
     /// The panel's scale on a phone on its side, from the column's HEIGHT: the largest
-    /// step whose measured panel, gap and dock fit (`RunnerLayout.measuredPanel`). Only
-    /// at the default text size and smaller — above it the type itself has grown, the
-    /// panel is drawn at 1.0 and the column scrolls if it must.
+    /// step whose measured panel, gap and dock fit (`RunnerLayout.measuredPanel`). The steps
+    /// above 1.0 are for the default text size and smaller — above it the type itself has
+    /// grown.
     ///
-    /// Both phones it was built for land on 1.0: the Pro Max's column is 400 pt and the
-    /// Duo's outer display 412, against 396 at 1.0 and 416 at 1.1.
-    static func phoneScale(columnHeight: CGFloat, typeSize: DynamicTypeSize) -> CGFloat {
-        guard typeSize <= .large else { return 1 }
-        for (scale, panel) in RunnerLayout.measuredPanel
-        where panel + RunnerLayout.compactGap + RunnerLayout.measuredDock <= columnHeight {
-            return scale
+    /// The phones it was built for land on 1.0: the Pro Max's column is 400 pt and the
+    /// Duo's outer display 412, against 396 at 1.0 and 416 at 1.1. **Every other phone is
+    /// shorter** (362 on a 17, 355 on an SE, 334 on a 13 mini), so below 1.0 the numbers take
+    /// exactly what the names and the dock leave: controls off the bottom of the screen cost
+    /// more than a smaller numeral.
+    static func phoneScale(columnHeight: CGFloat, typeSize: DynamicTypeSize, typeGrowth: CGFloat = 1,
+                           dock: CGFloat = RunnerLayout.measuredDock) -> CGFloat {
+        if typeSize <= .large {
+            for (scale, panel) in RunnerLayout.measuredPanel
+            where panel + RunnerLayout.compactGap + dock <= columnHeight {
+                return scale
+            }
         }
-        return 1
+        let names = RunnerLayout.panelNames + RunnerLayout.panelNamesGrowth * (typeGrowth - 1)
+        let left = columnHeight - RunnerLayout.shortGap - dock - names
+        return min(1, max(0.5, left / (RunnerLayout.panelNumbers * typeGrowth)))
     }
 
     /// Only while the rep is actually live. A lane drawn during the rest would ask you
@@ -570,7 +602,7 @@ struct RunnerView: View {
                 .displayTracking(ambientSize)
                 .monospacedDigit()
                 .lineLimit(1)
-                .minimumScaleFactor(0.35)
+                .minimumScaleFactor(0.28)
         }
             .foregroundStyle(Ink.secondary.opacity(0.75))
             .padding(.horizontal, 12)
@@ -820,7 +852,8 @@ struct RunnerView: View {
                 .overlay {
                     if focused {
                         RunnerRestFocusSummary(snapshot: session.snapshot, showsGlyph: !islandHandShown,
-                                               scale: scale, showsCounts: false)
+                                               scale: scale, showsCounts: false,
+                                               isSideways: sidewaysPanel && scale < 1)
                             .transition(.opacity)
                     }
                 }
@@ -905,7 +938,10 @@ struct RunnerView: View {
     /// set, out of the "per side" number the routine was built with; the pills above it are
     /// the whole session.
     private func counters(_ session: RunnerSession, showsPhaseWord: Bool = true) -> some View {
-        let middle = counterMiddle(session, showsPhaseWord: showsPhaseWord)
+        // Both hands have the word on their rest card in every gap, so the row reserves nothing:
+        // at larger text its place was an empty line of its own.
+        let middle = session.snapshot.showsTwoHands
+            ? nil : counterMiddle(session, showsPhaseWord: showsPhaseWord)
         return ViewThatFits(in: .horizontal) {
             HStack(alignment: .bottom, spacing: 8) {
                 countBlock(label: String(localized: "Set"), value: setValue(session), alignment: .leading, labelAfter: true)
@@ -1074,7 +1110,7 @@ struct RunnerView: View {
                                 restBadge(session)
                             }
                             Text(gripDisplayName(session, grip: grip))
-                                .font(.system(size: nameSize * scale, weight: .medium))
+                                .font(.system(size: nameSize * max(scale, 1), weight: .medium))
                                 .foregroundStyle(Ink.secondary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
@@ -1109,7 +1145,7 @@ struct RunnerView: View {
                             restBadge(session)
                         }
                         Text(gripDisplayName(session, grip: grip))
-                            .font(.system(size: nameSize * scale, weight: .medium))
+                            .font(.system(size: nameSize * max(scale, 1), weight: .medium))
                             .foregroundStyle(Ink.secondary)
                             .lineLimit(stacks ? 2 : 1)
                             .multilineTextAlignment(.center)
@@ -1443,7 +1479,7 @@ struct RunnerView: View {
         let name = VStack(spacing: 3) {
             if let grip = snapshot.grip {
                 Text(gripDisplayName(session, grip: grip))
-                    .font(.system(size: nameSize * scale, weight: .medium))
+                    .font(.system(size: nameSize * max(scale, 1), weight: .medium))
                     .foregroundStyle(snapshot.newGripID != nil ? GlassTint.armed.text : Ink.secondary)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .minimumScaleFactor(0.7)
@@ -1682,7 +1718,12 @@ struct RunnerView: View {
     /// its own row — and then one. At XXXL the three-up row had truncated "Hold t…"
     /// beside a two-line "Skip / pull" (13 mini and 17 Pro). An icon steps aside before
     /// any of that (`DockActionLabel`).
-    private func controls(_ session: RunnerSession, narrow: Bool = false) -> some View {
+    ///
+    /// Where the height is short, its labels keep the standard text size as a system bar's do
+    /// (`keepsStandardType`), and on a phone on its side a longer language shrinks a little
+    /// (`shrinksLabels`) before it takes a third row from the numbers.
+    private func controls(_ session: RunnerSession, narrow: Bool = false,
+                          keepsStandardType: Bool = false, shrinksLabels: Bool = false) -> some View {
         VStack(spacing: Self.dockSpacing) {
             AdaptiveActionRow(spacing: Self.dockSpacing, oneLinePerCell: true) {
                 pauseButton(session, docked: true)
@@ -1690,18 +1731,19 @@ struct RunnerView: View {
             }
             if narrow {
                 AdaptiveActionRow(spacing: Self.dockSpacing, oneLinePerCell: true) {
-                    skipButtons(session, docked: true)
+                    skipButtons(session, docked: true, shrinks: shrinksLabels)
                 }
                 AdaptiveActionRow(spacing: Self.dockSpacing, oneLinePerCell: true) {
                     endButton(session)
                 }
             } else {
                 AdaptiveActionRow(spacing: Self.dockSpacing, oneLinePerCell: true) {
-                    skipButtons(session, docked: true)
+                    skipButtons(session, docked: true, shrinks: shrinksLabels)
                     endButton(session)
                 }
             }
         }
+        .dynamicTypeSize(...(keepsStandardType ? .large : .accessibility5))
         .padding(Self.dockSpacing)
         .accessibleGlass(nil, in: RunnerGlass.surfaceShape)
         .runnerFloatingShadow()
@@ -1758,16 +1800,17 @@ struct RunnerView: View {
     }
 
     @ViewBuilder
-    private func skipButtons(_ session: RunnerSession, docked: Bool = false) -> some View {
+    private func skipButtons(_ session: RunnerSession, docked: Bool = false,
+                             shrinks: Bool = false) -> some View {
         let phase = session.snapshot.phase
         let skipEnabled = RunnerControlPolicy.skipEnabled(for: phase)
         let skipReason = RunnerControlPolicy.skipDisabledReason(for: phase)
         dockButton(String(localized: "Skip pull"), enabled: skipEnabled,
-                   disabledReason: skipReason, docked: docked) { session.send(.skipRep) }
+                   disabledReason: skipReason, docked: docked, shrinks: shrinks) { session.send(.skipRep) }
             .keyboardShortcut("s", modifiers: [])
             .accessibilityIdentifier("runner.skipPull")
         dockButton(String(localized: "Skip set"), enabled: skipEnabled,
-                   disabledReason: skipReason, docked: docked) { session.send(.skipSet) }
+                   disabledReason: skipReason, docked: docked, shrinks: shrinks) { session.send(.skipSet) }
             .accessibilityIdentifier("runner.skipSet")
     }
 
@@ -1785,10 +1828,12 @@ struct RunnerView: View {
     private func dockButton(_ title: String, systemImage: String? = nil,
                             tint: Color = Ink.primary,
                             enabled: Bool = true, disabledReason: String? = nil,
-                            docked: Bool = false,
+                            docked: Bool = false, shrinks: Bool = false,
                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             DockActionLabel(title: title, systemImage: systemImage)
+            .lineLimit(shrinks ? 1 : nil)
+            .minimumScaleFactor(shrinks ? HoldToEndButton.restingScale : 1)
             .font(.system(.subheadline, weight: .semibold))
             .foregroundStyle(enabled ? tint : Ink.tertiary.opacity(0.5))
             .actionLabelLayout(fullWidth: true, fillsRowHeight: true)
@@ -1798,6 +1843,7 @@ struct RunnerView: View {
         .buttonStyle(PressFeedbackButtonStyle())
         .disabled(!enabled)
         .accessibilityHint(disabledReason ?? "")
+        .actionLabelFit(shrinks ? .shrinks(minimumScale: HoldToEndButton.restingScale) : .wraps)
     }
 
     private func spokenState(_ session: RunnerSession) -> String {
@@ -1857,6 +1903,8 @@ enum RunnerLayout: Equatable {
     static let compactBottomPadding: CGFloat = 12
     /// The least space between the panel and the dock on a phone on its side.
     static let compactGap: CGFloat = 12
+    /// The same where the panel is already below 1.0 to fit.
+    static let shortGap: CGFloat = 8
 
     /// The panel's height at each scale on a phone on its side, at the default text size
     /// (measured with `-dumpRunnerLayout -runnerWideScale <s>` on a 17 Pro Max in
@@ -1866,4 +1914,10 @@ enum RunnerLayout: Equatable {
     /// widths (Pause · Tare, then Skip pull · Skip set · Hold to end), 120 pt.
     static let measuredPanel: [(scale: CGFloat, height: CGFloat)] = [(1.2, 304), (1.1, 284), (1.0, 264)]
     static let measuredDock: CGFloat = 120
+    /// The panel in two parts, measured on an SE: the rows that keep their size below 1.0
+    /// (names, bars, counts, padding), of which only the type grows with the reader's, and
+    /// the word, the numerals and the space between, which scale.
+    static let panelNames: CGFloat = 88
+    static let panelNamesGrowth: CGFloat = 60
+    static let panelNumbers: CGFloat = 172
 }
