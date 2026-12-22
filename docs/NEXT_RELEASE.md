@@ -10,7 +10,8 @@ ship together: the shared cases are in `Fixtures/`, and a routine made on one op
 - **Rest after both hands** (GitHub issue 8). `HandMode.alternateRounds`: one hand, a fixed 5 s to
   switch, the other hand, then the whole rest. Chosen from the title of "Rest between pulls";
   existing routines are never converted. The runner draws both hands: the one that pulled empties
-  and refills while it rests, and both show the coming grip during a rest.
+  and refills while it rests, and both show the coming grip during a rest. Waiting to start the
+  next pull counts as rest for the hand that is off, so its refill never stops; Pause stops it.
 - **The set break includes the lead-in** (GitHub issue 18, pull request 19). A 60 s break with a
   5 s lead-in lasts 60 s and plays one countdown. **Older routines with a lead-in get breaks that
   are shorter by it.** The screen's bar runs down with the number.
@@ -20,9 +21,11 @@ ship together: the shared cases are in `Fixtures/`, and a routine made on one op
   phone, the watch, the Live Activity and the Android notification.
 - **Profiles.** Each extra person is a folder (iOS) or a database (Android) of their own with
   routines, history, maxes and settings. Extras stay on the device: no iCloud, no watch, no
-  reminders. The owner's store keeps its name, path and sync.
+  reminders. The owner's store keeps its name, path and sync. Somebody new can copy the routines
+  of somebody who has some, in one tap: new ids, reminders off, maxes and history left behind.
 - **Own exercises.** `GripPosition` holds a typed name. An exercise has its own max, targets and
-  trend, and never borrows a grip's. Drawn as a pull handle wherever a hand is drawn.
+  trend, and never borrows a grip's. Drawn as a pull handle wherever a hand is drawn. "Other
+  exercise…" is the last choice under GRIP, which now comes first on New max and critical force.
 - **Backup file** (`docs/BACKUP_FORMAT.md`): one person to one file, merged by id on import, in one
   save. iPhone and Android read each other's files.
 - **Left and right**: a card after a session and in History, and a line per hand in the max chart,
@@ -31,7 +34,12 @@ ship together: the shared cases are in `Fixtures/`, and a routine made on one op
   **What's new** sheet once after an update.
 - **Set-up kept short:** targets as a percentage of critical force appear only once there is one on
   file, "Pause the clock" only with a target, and New max keeps its two buttons in view.
-- **Speed**: PENDING
+- **Speed.** Scrolling on the iPhone Duo no longer redraws the glass and the background on every
+  frame; screens that are not showing no longer work. A session costs the main thread about half
+  of what it did (Duo simulator 208 to 109 ms/s closed, 202 to 129 unfolded; Android emulator 359
+  to 211 ms/s). History with 4,000 sessions returns in 0.8 s instead of 1.5.
+- **Said more clearly:** LET GO reads 0 s instead of the whole hold, a gauge lost in a pull is named
+  on the iPhone too, and amber words are dark enough to read in light mode.
 
 ## iOS 1.5.2 (32) and Android 1.5.1 (20) — the hardening pass (released 13 and 14 Nov 2026)
 

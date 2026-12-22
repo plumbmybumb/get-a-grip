@@ -175,9 +175,7 @@ hand with no test, two at most.
 | shut set row | {70–80 %} of critical force | {…} de la force critique |
 | inherited, resolves | Routine target: {range} of critical force, so {load}. | Cible de la routine : {…} de la force critique, soit {…}. |
 | inherited, no CF | Routine target: {range} of critical force. No critical force for this grip yet. | Cible de la routine : {…} de la force critique. Pas encore de force critique pour cette prise. |
-| routine page, per missing | No critical force for {20 mm · 3 fingers · Half crimp} · {left} (no hand for both-hands) | Pas de force critique pour {…} · {gauche} |
-| routine page, overflow | and {n} more without a critical force test. (plural) | et {n} autre(s) sans test de force critique. |
-| routine page, footer | Their sets have no target until you test them in Benchmarks. | Leurs séries n'ont pas de cible tant que tu ne les as pas testées dans Tests. |
+| routine page | Some grips have no critical force test yet, so their sets have no target. | Certaines prises n'ont pas encore de test de force critique, leurs séries n'ont donc pas de cible. |
 | import / overview | {lo}–{hi} % of critical force · {hi} % of critical force | {…} % de la force critique |
 | import note | Some targets use your critical force. Sets on a grip you haven't tested have no target. | Certaines cibles utilisent ta force critique. Les séries sur une prise que tu n'as pas testée n'ont pas de cible. |
 | spoken set override | target {lo} to {hi} percent of your critical force | cible de {lo} à {hi} pour cent de ta force critique |
