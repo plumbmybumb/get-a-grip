@@ -275,8 +275,8 @@ struct RunnerView: View {
         .onChange(of: device.state.isConnected) { _, connected in
             session?.connectionChanged(isConnected: connected)
         }
-        .sensoryFeedback(.impact(weight: .heavy, intensity: 0.8), trigger: session?.repTick ?? 0)
-        .sensoryFeedback(.selection, trigger: session?.phaseTick ?? 0)
+        .sessionFeedback(.impact(weight: .heavy, intensity: 0.8), trigger: session?.repTick ?? 0)
+        .sessionFeedback(.selection, trigger: session?.phaseTick ?? 0)
     }
 
     // MARK: - The session screen
