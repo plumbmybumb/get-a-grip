@@ -398,7 +398,7 @@ class BackupFormatTests {
     /// Somebody's odd weight or name is not a reason to have no backup.
     @Test
     fun aHeaderIsAlwaysReadable() {
-        for (kg in listOf(Double.NaN, -1.0, 0.0, 4.9e-324, 0.009, 1000.5, Double.POSITIVE_INFINITY)) {
+        for (kg in listOf(Double.NaN, -1.0, 0.0, 4.9e-324, 0.009, 1500.5, Double.POSITIVE_INFINITY)) {
             val header = BackupHeader(exportedAt = BackupSample.now, profileName = " \n", bodyMassKg = kg)
             assertEquals(BackupHeader(exportedAt = BackupSample.now), read(BackupSample.file(emptyList(), header).first).header)
         }

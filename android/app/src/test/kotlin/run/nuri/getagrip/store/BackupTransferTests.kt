@@ -625,6 +625,10 @@ class BackupTransferTests {
 
     /// The longest line the format allows. A row Android could store and never read back would
     /// take the whole history with it.
+    /// Whatever a gauge may report, a backup takes: one wild reading must not cost the session.
+    @Test fun aBackupTakesEveryReadingAGaugeMayGive() =
+        assertEquals(DeviceStore.maxAcceptedKilograms, BackupFormat.maxKg)
+
     @Test fun theLargestWorkoutCanBeReadBack() = runBlocking<Unit> {
         fun large(pulls: Int) = workout.copy(resultsData = List(pulls) { workout.resultsData.removeSurrounding("[", "]") }
             .joinToString(",", "[", "]"))

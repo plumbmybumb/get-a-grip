@@ -55,7 +55,7 @@ class BackupWriter(
         // Neither is worth losing a backup over.
         val name = RoutineShare.sanitizedName(header.profileName ?: "")
         if (name.isNotEmpty()) fields["profileName"] = BackupJson.Text(name)
-        header.bodyMassKg?.takeIf { it > 0 && it <= 1000 }?.let { fields["bodyMassKg"] = BackupJson.Number(it) }
+        header.bodyMassKg?.takeIf { it > 0 && it <= BackupFormat.maxKg }?.let { fields["bodyMassKg"] = BackupJson.Number(it) }
         firstLine = line(fields)
         bytes = firstLine.size
     }

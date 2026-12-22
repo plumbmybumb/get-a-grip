@@ -492,6 +492,11 @@ final class BackupTransferTests: XCTestCase {
         try await waitUntil { iCloud.hasArrived }
     }
 
+    /// Whatever a gauge may report, a backup takes: one wild reading must not cost the session.
+    func testABackupTakesEveryReadingAGaugeMayGive() {
+        XCTAssertEqual(BackupFormat.maxKg, DeviceStore.maxAcceptedKilograms)
+    }
+
     func testNobodySignedInMeansNothingToWaitFor() async throws {
         let iCloud = ICloudArrival(defaults: defaults, findsNoAccount: { true })
         let settled = await iCloud.arrives(within: .seconds(5))

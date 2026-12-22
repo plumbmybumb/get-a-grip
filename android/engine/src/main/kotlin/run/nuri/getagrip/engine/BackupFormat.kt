@@ -44,6 +44,9 @@ object BackupFormat {
 
     /// Less is nothing a gauge measured, and no chart can be drawn to it.
     const val minKg = 0.01
+    /// The most a gauge's reading may be (`SamplePlausibility.maxAcceptedKilograms`): a session the
+    /// app kept is never left out of a backup for one wild reading.
+    const val maxKg = 1500.0
 
     val firstDate: Instant = Instant.parse("2015-01-01T00:00:00Z")
     const val maxAheadSeconds = 2 * 86_400L
@@ -232,7 +235,7 @@ sealed interface BackupRule {
     data class Whole(val range: IntRange = 0..100_000) : BackupRule
     data class Decimal(val range: ClosedFloatingPointRange<Double> = 0.0..1_000_000.0) : BackupRule
 
-    /// Up to 1,000. Below `minKg` it reads as 0.
+    /// Up to `maxKg`. Below `minKg` it reads as 0.
     data object Kg : BackupRule
 
     /// Whole milliseconds, from 2015 to two days ahead.
@@ -255,7 +258,7 @@ sealed interface BackupRule {
 
     companion object {
         /// The load a row is about. Without one there is no row.
-        val measuredKg = Decimal(BackupFormat.minKg..1000.0)
+        val measuredKg = Decimal(BackupFormat.minKg..BackupFormat.maxKg)
     }
 }
 
@@ -314,7 +317,7 @@ class BackupCheck(now: Instant) {
     private fun isAccepted(number: Double, rule: BackupRule): Boolean = when (rule) {
         is BackupRule.Whole -> isWhole(number) && number >= rule.range.first && number <= rule.range.last
         is BackupRule.Decimal -> number in rule.range
-        BackupRule.Kg -> number in 0.0..1000.0
+        BackupRule.Kg -> number in 0.0..BackupFormat.maxKg
         BackupRule.Time -> isWhole(number) && number in times
         BackupRule.Day -> isWhole(number) && number in days
         else -> false

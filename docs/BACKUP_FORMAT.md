@@ -34,7 +34,7 @@ keys, no spaces, `/` escaped, and the shortest number that reads back the same.
 | Field | Accepted |
 | --- | --- |
 | Dates | Whole milliseconds since 1970, rounded down, from 2015 to two days ahead. `dayKey` is a day number in the same span |
-| Kilograms | 0 to 1,000, also inside the blobs. Below 0.01 reads as 0. The `kg` of a max and the `criticalForceKg` of a test must be 0.01 or more |
+| Kilograms | 0 to 1,500, the most a gauge's reading may be, also inside the blobs. Below 0.01 reads as 0. The `kg` of a max and the `criticalForceKg` of a test must be 0.01 or more |
 | `durationSeconds` of a max | 0 to 120, the longest hold |
 | Other numbers | The app's own range in a routine's columns. Elsewhere 0 to 100,000 for whole numbers, 0 to 1,000,000 for seconds and kg·s |
 | Ids | 36 characters, any case. Written in upper case |

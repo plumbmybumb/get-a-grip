@@ -40,7 +40,7 @@ struct BackupWriter {
         // Neither is worth losing a backup over.
         let name = RoutineShare.sanitizedName(header.profileName ?? "")
         if !name.isEmpty { fields["profileName"] = .text(name) }
-        if let kg = header.bodyMassKg, kg > 0, kg <= 1000 { fields["bodyMassKg"] = .number(kg) }
+        if let kg = header.bodyMassKg, kg > 0, kg <= BackupFormat.maxKg { fields["bodyMassKg"] = .number(kg) }
         firstLine = BackupJSON.object(fields).line
         check = BackupCheck(now: header.exportedAt)
         bytes = firstLine.count

@@ -34,6 +34,9 @@ enum BackupFormat {
     static let maxFileNames = 200
     /// Less is nothing a gauge measured, and no chart can be drawn to it.
     static let minKg = 0.01
+    /// The most a gauge's reading may be (`DeviceStore.maxAcceptedKilograms`): a session the app
+    /// kept is never left out of a backup for one wild reading.
+    static let maxKg = 1500.0
 
     static let firstDate = Date(timeIntervalSince1970: 1_420_070_400)   // 2015-01-01 UTC
     static let maxAhead: TimeInterval = 2 * 86_400
@@ -240,7 +243,7 @@ indirect enum BackupRule: Sendable {
     /// number only has to be one no arithmetic can trip on.
     case whole(ClosedRange<Int> = 0...100_000)
     case decimal(ClosedRange<Double> = 0...1_000_000)
-    /// Up to 1,000. Below `minKg` it reads as 0.
+    /// Up to `maxKg`. Below `minKg` it reads as 0.
     case kg
     /// Whole milliseconds, from 2015 to two days ahead.
     case time
@@ -259,7 +262,7 @@ indirect enum BackupRule: Sendable {
     case object([BackupField])
 
     /// The load a row is about. Without one there is no row.
-    static let measuredKg = BackupRule.decimal(BackupFormat.minKg...1000)
+    static let measuredKg = BackupRule.decimal(BackupFormat.minKg...BackupFormat.maxKg)
 }
 
 struct BackupField: Sendable {
@@ -324,7 +327,7 @@ struct BackupCheck {
         case (.decimal(let range), .number(let number)):
             return range.contains(number) ? value : nil
         case (.kg, .number(let number)):
-            guard (0...1000).contains(number) else { return nil }
+            guard (0...BackupFormat.maxKg).contains(number) else { return nil }
             return number < BackupFormat.minKg ? .number(0) : value
         case (.time, .number(let number)):
             return number == number.rounded() && times.contains(number) ? value : nil

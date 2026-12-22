@@ -386,7 +386,7 @@ final class BackupFormatTests: XCTestCase {
 
     /// Somebody's odd weight or name is not a reason to have no backup.
     func testAHeaderIsAlwaysReadable() throws {
-        for kg in [Double.nan, -1, 0, 4.9e-324, 0.009, 1000.5, .infinity] {
+        for kg in [Double.nan, -1, 0, 4.9e-324, 0.009, 1500.5, .infinity] {
             let header = BackupHeader(exportedAt: BackupSample.now, profileName: " \n", bodyMassKg: kg)
             let outcome = try read(BackupSample.file([], header: header).data)
             XCTAssertEqual(outcome.header, BackupHeader(exportedAt: BackupFormat.date(millis: 1_766_300_000_123)))
