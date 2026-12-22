@@ -45,6 +45,14 @@ ship together: the shared cases are in `Fixtures/`, and a routine made on one op
   to 211 ms/s). History with 4,000 sessions returns in 0.8 s instead of 1.5.
 - **Said more clearly:** LET GO reads 0 s instead of the whole hold, a gauge lost in a pull is named
   on the iPhone too, and amber words are dark enough to read in light mode.
+- **Safe with other people's files and full devices**, from an audit of everything new. A backup is
+  bounded as a whole (`docs/BACKUP_FORMAT.md`), so a small file cannot fill the memory or freeze a
+  screen, and a load too small to measure no longer ends the app in a chart. An import checks for
+  room first and says which routines it updates, when a newer app wrote the file and when iCloud
+  will carry it to other devices. No copy of a backup stays behind. Android reads long histories a
+  few sessions at a time and starts with fresh settings when their file is damaged.
+- **Privacy policy and terms of 22 December 2026** name profiles, backup files, typed exercise names
+  and Apple Health (`Legal/`).
 
 ## iOS 1.5.2 (32) and Android 1.5.1 (20) — the hardening pass (released 13 and 14 Nov 2026)
 
