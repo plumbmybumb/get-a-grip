@@ -34,5 +34,13 @@ data class ProfileID(
 
     companion object {
         val own = ProfileID(null)
+
+        /// Whose database a file name is: an extra's, or null for yours, for SQLite's side
+        /// files and for anything else in the folder.
+        fun ofDatabase(name: String): ProfileID? = name.removePrefix("${GetAGripDatabase.NAME}-")
+            .takeIf { it != name }
+            ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+            ?.let(::ProfileID)
+            ?.takeIf { it.databaseName == name }
     }
 }
