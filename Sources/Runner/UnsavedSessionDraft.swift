@@ -37,8 +37,9 @@ struct UnsavedSessionDraftStore: Sendable {
         self.directory = directory
     }
 
-    /// Plain Application Support, beside the legal-acceptance record — NOT the App Group:
-    /// nothing else reads these, and the widget has no business seeing a workout.
+    /// Yours on the phone, and the watch's own. Plain Application Support, beside the
+    /// legal-acceptance record — NOT the App Group: nothing else reads these, and the
+    /// widget has no business seeing a workout.
     static var standard: UnsavedSessionDraftStore {
         UnsavedSessionDraftStore(directory: URL.applicationSupportDirectory
             .appending(path: "unsaved-sessions", directoryHint: .isDirectory))

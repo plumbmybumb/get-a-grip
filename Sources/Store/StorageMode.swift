@@ -19,6 +19,9 @@ enum StorageMode {
     /// Anything previously saved to the group container is not in this one, so an
     /// existing user opens the app to an empty history — it must never pass silently.
     case isolated
+    /// A profile's own store, opened without iCloud on purpose — see
+    /// `ProfileStorage.extraConfiguration`.
+    case deviceOnly
 
     var aboutLine: String {
         switch self {
@@ -28,6 +31,8 @@ enum StorageMode {
             String(localized: "iCloud is unavailable. Data stays on this device and won't sync.")
         case .isolated:
             String(localized: "Can't reach shared storage. Earlier routines may be missing.")
+        case .deviceOnly:
+            String(localized: "Stored on this device only.")
         }
     }
 }

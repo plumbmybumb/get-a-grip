@@ -20,6 +20,14 @@ final class TemplateStore {
     private let context: ModelContext
     private let clock: DayClock
     private let settings: SettingsStore
+    /// Whose routine was last started, whose half-built draft this is.
+    private let personal: PersonalSettings
+    /// nil for everybody but you: a plan replaces every reminder the app owns, so an extra
+    /// profile's would wipe yours. Without it no routine here can have reminders on — see
+    /// `storable(_:)`.
+    private let reminders: ReminderPlanner?
+    /// Where this person's finished-but-unsaved sessions wait.
+    let unsavedSessions: UnsavedSessionDraftStore
     /// The session write itself — one implementation, shared with the watch.
     private let ledger: SessionLedger
 
@@ -221,16 +229,22 @@ final class TemplateStore {
     private var undoExpiry: Task<Void, Never>?
     private var sessionUndoExpiry: Task<Void, Never>?
 
+    /// `reminders` and `unsavedSessions` have no default ON PURPOSE: a store built without
+    /// thinking about either would plan, or write, over somebody else's.
     init(context: ModelContext, clock: DayClock, settings: SettingsStore,
-         storageMode: StorageMode = .cloud) {
+         personal: PersonalSettings, storageMode: StorageMode = .cloud,
+         reminders: ReminderPlanner?, unsavedSessions: UnsavedSessionDraftStore) {
         self.context = context
         self.clock = clock
         self.settings = settings
+        self.personal = personal
         self.storageMode = storageMode
+        self.reminders = reminders
+        self.unsavedSessions = unsavedSessions
         self.ledger = SessionLedger(context: context)
         self.syncedDay = clock.today
         observeExternalChanges()
-        clock.onDayChanged = { [weak self] in self?.refreshIfDayChanged() }
+        clock.onDayChanged { [weak self] in self?.refreshIfDayChanged() }
         syncDerived()
     }
 
@@ -359,8 +373,9 @@ final class TemplateStore {
         // Replanned on the same pass as the completion counts, so finishing a session
         // re-plans the day's reminders as Today's "2 of 2" appears; midnight's run
         // restores tomorrow's full set. A device with reminders off contributes an EMPTY
-        // plan, which `ReminderPlanner.run` clears without asking for authorization —
+        // plan, which `ReminderPlanner.install` clears without asking for authorization —
         // so flipping the switch off retires this device's reminders on the spot.
+        guard let reminders else { return }
         let inputs: [ReminderPlanner.RoutinePlanInput] = settings.remindsOnThisDevice ? routines.map { template in
             // `completed(_:)`, not the raw map: a hand-logged hang must silence the
             // evening reminder too, or the card and the reminder drift apart.
@@ -380,7 +395,7 @@ final class TemplateStore {
                 outstandingToday: outstanding
             )
         } : []
-        Task { await ReminderPlanner.replan(inputs) }
+        Task { await reminders.replan(inputs) }
     }
 
     /// Assign only on a real change — see `syncDerived`.
@@ -730,8 +745,8 @@ final class TemplateStore {
     /// DEVICE-LOCAL and day-scoped — a synced "primary" flag is the classic
     /// second-device bug, and yesterday's choice is not evidence about today.
     var suggestedRoutineID: UUID? {
-        guard settings.lastStartedDayRaw == clock.today.raw else { return nil }
-        return settings.lastStartedRoutineID
+        guard personal.lastStartedDayRaw == clock.today.raw else { return nil }
+        return personal.lastStartedRoutineID
     }
 
     // MARK: - Mutations
@@ -756,6 +771,15 @@ final class TemplateStore {
         return saved
     }
 
+    /// What a routine is written as. A store with no planner writes every routine with
+    /// its reminders off, whichever way it came in: a switch that is on and rings nothing
+    /// is a lie, and the times are kept.
+    private func storable(_ draft: RoutineDraft) -> RoutineDraft {
+        var out = draft.normalized
+        if reminders == nil { out.remindersEnabled = false }
+        return out
+    }
+
     @discardableResult
     func create(_ draft: RoutineDraft) -> SessionTemplate? {
         guard let siblings = fetchRoutines() else {
@@ -764,7 +788,7 @@ final class TemplateStore {
             saveError = String(localized: "Couldn't load your routines, so the new one wasn't saved.")
             return nil
         }
-        let normalized = draft.normalized
+        let normalized = storable(draft)
         let template = SessionTemplate(draft: normalized,
                                        sortIndex: (siblings.map(\.sortIndex).max() ?? -1) + 1)
         context.insert(template)
@@ -779,7 +803,7 @@ final class TemplateStore {
         // A routine deleted by a CloudKit merge is a faulted object; mutating it throws
         // an ObjC exception that no Swift `catch` can reach.
         guard template.modelContext != nil else { return false }
-        let normalized = draft.normalized
+        let normalized = storable(draft)
         template.apply(normalized)
         persistAndSync(maxesChanged: false)
         guard saveError == nil else { return false }
@@ -980,7 +1004,7 @@ final class TemplateStore {
         template.sessionsPerDay = restorable.sessionsPerDay
         template.remindersData = restorable.remindersData
         template.parkedRemindersData = restorable.parkedRemindersData
-        template.remindersEnabled = restorable.remindersEnabled
+        template.remindersEnabled = restorable.remindersEnabled && reminders != nil
         template.isOnDemand = restorable.isOnDemand
         template.sortIndex = restorable.sortIndex
         template.createdAt = restorable.createdAt
@@ -1034,8 +1058,8 @@ final class TemplateStore {
     /// finish, because the useful question at 19:00 is "which one am I in the middle
     /// of", not "which one did I complete".
     func noteSessionStarted(_ template: SessionTemplate) {
-        settings.lastStartedRoutineID = template.id
-        settings.lastStartedDayRaw = clock.today.raw
+        personal.lastStartedRoutineID = template.id
+        personal.lastStartedDayRaw = clock.today.raw
     }
 
     /// Log a session after the fact — at the climbing gym or a hang session done away
@@ -1432,7 +1456,7 @@ final class TemplateStore {
                 if let hi = scaled.targetHiKg { scaled.targetHiKg = MaxReceiptMath.scaledKg(hi, by: ratio) }
                 return scaled
             }
-            template.apply(draft.normalized)
+            template.apply(storable(draft))
             applied = true
         }
 
@@ -1451,15 +1475,15 @@ final class TemplateStore {
     /// Cleared on BOTH Save and Cancel — a stash that outlives an explicit Cancel comes
     /// back as a ghost the next time the builder opens.
     func stashDraft(_ draft: RoutineDraft) {
-        settings.draftStash = BlobCodec.encode(draft)
+        personal.draftStash = BlobCodec.encode(draft)
     }
 
     func restoreDraft() -> RoutineDraft? {
-        settings.draftStash.flatMap { BlobCodec.decode(RoutineDraft.self, from: $0) }
+        personal.draftStash.flatMap { BlobCodec.decode(RoutineDraft.self, from: $0) }
     }
 
     func clearDraft() {
-        settings.draftStash = nil
+        personal.draftStash = nil
     }
 
     // MARK: - Side-effect pipeline
@@ -1498,12 +1522,12 @@ final class TemplateStore {
     /// user has been through the builder and seen both times on screen, so the OS alert
     /// arrives with its reason already on the previous screen.
     private func askNotificationPermissionOnce(for draft: RoutineDraft) {
-        guard draft.remindersEnabled, !draft.reminders.isEmpty,
+        guard let reminders, draft.remindersEnabled, !draft.reminders.isEmpty,
               settings.remindsOnThisDevice,
               !settings.didAskNotificationPermission else { return }
         Task { [weak self] in
             guard let self else { return }
-            await ReminderPlanner.requestAuthorizationIfNeeded(settings: settings)
+            await reminders.requestAuthorizationIfNeeded(settings: settings)
             // Plan immediately if granted: the replan that ran inside the save saw an
             // unauthorized center and scheduled nothing.
             syncDerived()

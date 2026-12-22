@@ -196,7 +196,8 @@ final class RunnerSession {
     /// Every default below is PRODUCTION's; tests and previews pass their own.
     ///
     /// `draftStore` is where a finished-but-unsaved session is kept until Save or Discard;
-    /// nil writes nothing.
+    /// nil writes nothing. No default: it is one PERSON's, and the session keeps the one
+    /// it started with.
     ///
     /// `activityStartDelay` holds the Live Activity back off the presenting frame; nil
     /// starts it inside `begin()`, which is what tests that read the first card use.
@@ -208,7 +209,7 @@ final class RunnerSession {
          timerOnly: Bool = false,
          liveActivity: any RunnerActivityPublishing = RunnerSession.defaultLiveActivity(),
          cues: any RunnerCuePlaying = RunnerSession.defaultCues(),
-         draftStore: UnsavedSessionDraftStore? = .standard,
+         draftStore: UnsavedSessionDraftStore?,
          activityStartDelay: Duration? = RunnerSession.liveActivityStartDelay,
          finishCueTail: Duration? = RunnerSession.standardFinishCueTail) {
         self.template = template

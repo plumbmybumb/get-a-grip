@@ -27,6 +27,9 @@ struct TodayView: View {
     @Environment(TemplateStore.self) private var templates
     @Environment(SettingsStore.self) private var settings
     @Environment(\.requestReview) private var requestReview
+    /// The store's save counter as the runner opened. Set by `start`, never left at zero:
+    /// the store outlives this view, so a view that began at zero would take an earlier
+    /// save for this session's and ask for a rating after a discarded one.
     @State private var sessionSavesSeen = 0
     @Environment(DayClock.self) private var clock
     @Environment(\.scenePhase) private var scenePhase
@@ -70,7 +73,7 @@ struct TodayView: View {
     /// "Edit before adding": the import to open in the builder once its preview is gone.
     @State private var importToEdit: RoutineDraft?
     /// The scanned routine ON SCREEN, claimed from the store's inbox by
-    /// `drainImportInbox()`. Here, not in `RootTabView` where the link arrives, because
+    /// `drainImportInbox()`. Here, not in `AppRootView` where the link arrives, because
     /// this view owns every presentation a scan can collide with: presenting from the root
     /// over the builder or runner cover tore the cover down (a session died unlogged, a
     /// dirty builder lost its edits).
@@ -94,7 +97,6 @@ struct TodayView: View {
     /// discarded session never counts.
     private func askForReviewIfDue() {
         guard templates.sessionsSavedThisLaunch > sessionSavesSeen else { return }
-        sessionSavesSeen = templates.sessionsSavedThisLaunch
         guard ReviewRequestPolicy.shouldAsk(hangSessionsLogged: templates.hangSessionCount(),
                                             alreadyAsked: settings.reviewRequested) else { return }
         settings.reviewRequested = true
@@ -714,6 +716,7 @@ struct TodayView: View {
         // Set BEFORE `running`, which presents the cover: a flag written afterwards
         // arrives a frame late, a lead-in spent connecting to an unwanted gauge.
         runningTimerOnly = timerOnly
+        sessionSavesSeen = templates.sessionsSavedThisLaunch
         running = routine
     }
 
