@@ -28,9 +28,9 @@ import run.nuri.getagrip.engine.Side
 /// grip: it is the one load figure a state-pushed surface can state honestly (see
 /// `SessionActivityState`), on the line it applies to.
 data class LiveUpdateContent(
-    /// The phase word — plus, while armed, the length of the hold ahead. **Armed runs no
-    /// clock**, so there is no chronometer deadline; iOS draws the length dimmed, here it
-    /// joins the title, the first thing read.
+    /// The phase word — plus, while no clock runs, the seconds standing still: the length of
+    /// the hold ahead while armed, what is left of it while it is stopped. iOS draws them
+    /// dimmed, here they join the title, the first thing read.
     val title: String,
     /// The grip, with the rep's target band when it has one.
     val text: String,
@@ -91,7 +91,9 @@ data class LiveUpdateContent(
             // clock running.
             val endsAt = state.endsAtEpochMillis
                 ?.takeIf { it > nowMillis && state.phase.runsCountdown }
-            val pending = state.pendingSeconds.takeIf { state.phase == SessionActivityPhase.armed }
+            val pending = state.pendingSeconds.takeIf {
+                state.phase == SessionActivityPhase.armed || state.phase == SessionActivityPhase.pulling
+            }
             return LiveUpdateContent(
                 title = if (endsAt == null && pending != null) {
                     L10n.tr("%s · %ds", word, pending)
