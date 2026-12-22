@@ -266,7 +266,7 @@
     <string name="s_about_the_test">À propos du test</string>
     <string name="s_add_a_benchmark">Ajouter un test</string>
     <string name="s_add_a_max">Ajouter un max</string>
-    <string name="s_add_a_max_review_earlier_records_or_delete_an_incorrect">Ajoutez un max, consultez les anciens relevés ou supprimez une entrée incorrecte ici. Ces mêmes valeurs sont utilisées par vos graphiques et vos cibles en pourcentage.</string>
+    <string name="s_add_a_max_review_earlier_records_or_delete_an_incorrect">Ajoute un max, consulte les anciens relevés ou supprime une entrée incorrecte ici. Ces mêmes valeurs sont utilisées par tes graphiques et tes cibles en pourcentage.</string>
     <string name="s_add_a_profile">Ajouter un profil</string>
     <string name="s_add_a_reminder_time_or_turn_reminders_off">Ajoute une heure de rappel, ou désactive les rappels.</string>
     <string name="s_add_a_set">Ajouter une série</string>
@@ -333,7 +333,7 @@
     <string name="s_both_open_an_email_your_app_version_ios_version_device_a">Les deux ouvrent un e-mail. Ta version de l\'app, ta version d\'iOS, ton appareil et le capteur sélectionné sont ajoutés à la fin du message, pour qu\'un signalement arrive avec le contexte nécessaire.</string>
     <string name="s_both_sessions_done_today">Les deux séances faites aujourd\'hui</string>
     <string name="s_break_between_sets">Pause entre séries</string>
-    <string name="s_build_force_gradually_and_stop_if_it_hurts_this_measures">Augmentez la force progressivement et arrêtez en cas de douleur. Ce test mesure un pic, pas une limite d’entraînement sans risque.</string>
+    <string name="s_build_force_gradually_and_stop_if_it_hurts_this_measures">Augmente la force progressivement et arrête en cas de douleur. Ce test mesure un pic, pas une limite d’entraînement sans risque.</string>
     <string name="s_build_my_routine">Créer ma routine</string>
     <string name="s_build_your_hang_routine">Crée ta routine de suspensions</string>
     <string name="s_c4_max">Max C4</string>
@@ -348,7 +348,7 @@
     <string name="s_change">Modifier</string>
     <string name="s_characteristic_discovery_failed">Échec de la découverte des caractéristiques : %s</string>
     <string name="s_check_on_the_gauge">Vérifie sur le capteur</string>
-    <string name="s_choose_a_different_time_for_each_daily_reminder">Choisissez une heure différente pour chaque rappel quotidien.</string>
+    <string name="s_choose_a_different_time_for_each_daily_reminder">Choisis une heure différente pour chaque rappel quotidien.</string>
     <string name="s_choose_a_session_kind_first">Choisis d\'abord un type de séance</string>
     <string name="s_choose_a_session_kind_to_see_how_it_counts">Choisis un type de séance pour voir comment elle compte.</string>
     <string name="s_clear">Effacer</string>
@@ -546,7 +546,7 @@
     <string name="s_gauge_61b5af">Capteur</string>
     <string name="s_gauge_battery_at_lld_charge_it_soon">Batterie du capteur à %d %%. Recharge-le bientôt.</string>
     <string name="s_gauge_control_point_cannot_acknowledge_tare_writes">Le point de contrôle du capteur ne peut pas accuser réception des tares</string>
-    <string name="s_gauge_did_not_acknowledge_the_command_reconnect_and_try">La jauge n’a pas confirmé la commande. Reconnectez-la et réessayez.</string>
+    <string name="s_gauge_did_not_acknowledge_the_command_reconnect_and_try">Le capteur n’a pas confirmé la commande. Reconnecte-le et réessaie.</string>
     <string name="s_gauge_not_connected">Capteur non connecté</string>
     <string name="s_gauge_protocols_by_stevie_ray_hartog_2024_bsd_2_clause">Protocoles des capteurs par Stevie-Ray Hartog (© 2024, BSD-2-Clause).</string>
     <string name="s_gauge_currently_ee3b46">Capteur. Actuellement %s.</string>
@@ -597,7 +597,7 @@
     <string name="s_holding_steady_around">Stable autour de %1$s %2$s.</string>
     <string name="s_holding_steady_around_kg">Stable autour de %s kg.</string>
     <string name="s_how_are_you_measuring">Comment mesures-tu ?</string>
-    <string name="s_how_hard_did_it_feel">Quel effort avez-vous ressenti ?</string>
+    <string name="s_how_hard_did_it_feel">Quel effort as-tu ressenti ?</string>
     <string name="s_how_hard_it_was_on_your_fingers">À quel point c\'était dur pour tes doigts</string>
     <string name="s_how_hard_the_session_was_overall">À quel point la séance était dure dans l\'ensemble</string>
     <string name="s_how_hard_was_that">C\'était dur ?</string>
@@ -624,7 +624,7 @@
     <string name="s_keep_pulling">Continuer</string>
     <string name="s_keep_pulling_to_beat_it_or_let_go_to_finish">Continue de tirer pour le battre, ou relâche pour terminer.</string>
     <string name="s_keep_tests_comparable">Garde des tests comparables</string>
-    <string name="s_keep_the_gauge_unloaded_while_it_connects_and_tares">Laissez le capteur déchargé pendant la connexion et la tare.</string>
+    <string name="s_keep_the_gauge_unloaded_while_it_connects_and_tares">Laisse le capteur déchargé pendant la connexion et la tare.</string>
     <string name="s_kilograms_1dc308">Kilogrammes</string>
     <string name="s_l_d160e0">G</string>
     <string name="s_l_4a7991">G %s</string>
@@ -653,7 +653,7 @@
     <string name="s_left_right_then_rest">Gauche, droite, puis repos.</string>
     <string name="s_let_go_f2de3c">Relâche</string>
     <string name="s_let_go_of_the_edge_first">Lâche d’abord la prise.</string>
-    <string name="s_let_go_when_you_are_ready_to_finish">Relâchez lorsque vous souhaitez terminer.</string>
+    <string name="s_let_go_when_you_are_ready_to_finish">Relâche lorsque tu souhaites terminer.</string>
     <string name="s_light">Léger</string>
     <string name="s_limit">Limite</string>
     <string name="s_limit_climbing">Escalade à la limite</string>
@@ -765,7 +765,7 @@
     <string name="s_no_measured_pulls_to_chart_yet">Aucun tirage mesuré à tracer pour l\'instant.</string>
     <string name="s_no_measurement_yet">Aucune mesure pour l\'instant</string>
     <string name="s_no_new_pull_recorded_your_previous_measurement_is_still">Aucun nouveau tirage enregistré. Ta mesure précédente est toujours prête à être enregistrée.</string>
-    <string name="s_no_pull_was_recorded_you_can_close_this_or_try_again">Aucune traction enregistrée. Vous pouvez fermer cet écran ou réessayer.</string>
+    <string name="s_no_pull_was_recorded_you_can_close_this_or_try_again">Aucune traction enregistrée. Tu peux fermer cet écran ou réessayer.</string>
     <string name="s_no_pull_yet">Aucun tirage pour l\'instant</string>
     <string name="s_no_pulls_held_nothing_to_log">Aucun tirage tenu. Rien à enregistrer.</string>
     <string name="s_no_pulls_recorded_tare_the_gauge_and_pull_through_it">Aucun tirage enregistré. Tare le capteur et tire à travers lui.</string>
@@ -798,7 +798,7 @@
     <string name="s_oh">TE</string>
     <string name="s_ok">OK</string>
     <string name="s_on_your_fingers_c2cf0b">SUR TES DOIGTS</string>
-    <string name="s_on_your_fingers_359b43">Pour vos doigts</string>
+    <string name="s_on_your_fingers_359b43">Pour tes doigts</string>
     <string name="s_once_a_day_a9afbb">Une fois par jour</string>
     <string name="s_once_a_day_782e23">Une fois par jour · %s</string>
     <string name="s_one_at_a_time">Une à la fois</string>
@@ -981,7 +981,7 @@
     <string name="s_searching_for_your_gauge">Recherche de ton capteur…</string>
     <string name="s_searching">Recherche…</string>
     <string name="s_selected">Sélectionné</string>
-    <string name="s_selected_peaks_are_saved_as_maxes_when_you_save_this_wor">Les pics sélectionnés sont enregistrés comme max lorsque vous enregistrez cette séance.</string>
+    <string name="s_selected_peaks_are_saved_as_maxes_when_you_save_this_wor">Les pics sélectionnés sont enregistrés comme max lorsque tu enregistres cette séance.</string>
     <string name="s_send_without">Envoyer sans</string>
     <string name="s_service_discovery_failed">Échec de la découverte des services : %s</string>
     <string name="s_session_f7f199">Séance</string>
@@ -1022,7 +1022,7 @@
         <item quantity="one">Afficher %d séance plus ancienne</item>
         <item quantity="other">Afficher %d séances plus anciennes</item>
     </plurals>
-    <string name="s_shown_once_the_first_time_you_pick_the_dyno">Affiché une seule fois, la première fois que vous choisissez le Dyno.</string>
+    <string name="s_shown_once_the_first_time_you_pick_the_dyno">Affiché une seule fois, la première fois que tu choisis le Dyno.</string>
     <string name="s_shows_critical_force_as_a_share_of_body_weight_past_test">Affiche la force critique en part du poids du corps. Les tests passés gardent leur poids.</string>
     <string name="s_shows_critical_force_the_chart_and_measure_again">Affiche la force critique, le graphique et Mesurer à nouveau</string>
     <string name="s_shows_the_earlier_maxes_for_this_grip">Affiche les max antérieurs pour cette prise</string>
@@ -1039,7 +1039,7 @@
     <string name="s_some_fixed_weight_targets_moved">Certaines cibles de poids fixes ont changé</string>
     <string name="s_some_grips_have_no_lld_s_max_yet_so_their_sets_have_no_t">Certaines prises n\'ont pas encore de max sur %d s, leurs séries n\'ont donc pas de cible.</string>
     <string name="s_some_grips_have_no_max_yet_so_their_sets_have_no_target">Certaines prises n\'ont pas encore de max, leurs séries n\'ont donc pas de cible.</string>
-    <string name="s_some_kilogram_targets_were_set_by_the_sender_review_them">Certaines cibles en kilogrammes viennent de l’expéditeur. Vérifiez qu’elles conviennent à votre entraînement.</string>
+    <string name="s_some_kilogram_targets_were_set_by_the_sender_review_them">Certaines cibles en kilogrammes viennent de l’expéditeur. Vérifie qu’elles conviennent à ton entraînement.</string>
     <string name="s_some_sets_carry_kilogram_targets_typed_by_whoever_shared">Certaines séries portent des cibles en kilos saisies par la personne qui a partagé ceci.</string>
     <string name="s_some_sets_have_fixed_weight_targets_check_they_suit_you">Certaines séries ont des cibles de poids fixes. Vérifie qu\'elles te conviennent.</string>
     <string name="s_some_targets_use_your_critical_force_sets_on_a_grip_you">Certaines cibles utilisent ta force critique. Les séries sur une prise que tu n\'as pas testée n\'ont pas de cible.</string>
@@ -1131,7 +1131,7 @@
     <string name="s_there_s_on_the_gauge_taring_now_counts_it_as_zero">Il y a %1$s %2$s sur le capteur. Tarer maintenant le compte comme zéro.</string>
     <string name="s_there_s_kg_on_the_gauge_zero_it">Il y a %s kg sur le capteur. Le mettre à zéro ?</string>
     <string name="s_there_s_on_the_gauge_let_go_then_start">Il y a %s sur le capteur. Relâche, puis lance.</string>
-    <string name="s_these_are_workout_peaks_not_necessarily_maximum_efforts">Ces pics de séance ne sont pas forcément des efforts maximaux. Choisissez uniquement ceux à utiliser pour vos prochains objectifs en pourcentage.</string>
+    <string name="s_these_are_workout_peaks_not_necessarily_maximum_efforts">Ces pics de séance ne sont pas forcément des efforts maximaux. Choisis uniquement ceux à utiliser pour tes prochains objectifs en pourcentage.</string>
     <string name="s_this_dyno_sent_no_serial_number_so_its_calibration_can_t">Ce Dyno n\'a envoyé aucun numéro de série, sa calibration ne peut donc pas être recherchée.</string>
     <string name="s_this_backup_needs_a_newer_get_a_grip_update_the_app_to_i">Cette sauvegarde demande une version plus récente de Get a Grip. Mets l\'app à jour pour l\'importer.</string>
     <string name="s_this_build_has_no_frez_access_key_so_it_can_t_fetch_the">Cette version n\'a pas de clé d\'accès Frez et ne peut donc pas récupérer la calibration du Dyno.</string>
