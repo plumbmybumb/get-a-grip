@@ -2984,6 +2984,16 @@
         }
       }
     },
+    "Backup": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauvegarde"
+          }
+        }
+      }
+    },
     "Backup from %@": {
       "localizations": {
         "fr": {
@@ -3579,6 +3589,16 @@
         }
       }
     },
+    "Compare your hands after a session and in the max chart.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare tes mains après une séance et dans le graphique des max."
+          }
+        }
+      }
+    },
     "Connect": {
       "localizations": {
         "fr": {
@@ -3742,6 +3762,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Délai de connexion dépassé"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuer"
           }
         }
       }
@@ -6578,6 +6608,16 @@
         }
       }
     },
+    "Left and right": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gauche et droite"
+          }
+        }
+      }
+    },
     "Left first": {
       "localizations": {
         "fr": {
@@ -6644,6 +6684,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gauche, droite, puis repos."
+          }
+        }
+      }
+    },
+    "Left, right, then rest. Choose it when you edit a routine.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gauche, droite, puis repos. À choisir en modifiant une routine."
           }
         }
       }
@@ -7371,6 +7421,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Monter"
+          }
+        }
+      }
+    },
+    "Move your training to another device, from Settings.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emporte ton entraînement sur un autre appareil, depuis Réglages."
           }
         }
       }
@@ -11485,6 +11545,16 @@
         }
       }
     },
+    "The break between sets now includes the lead-in.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La pause entre séries inclut maintenant le décompte."
+          }
+        }
+      }
+    },
     "The camera isn't available. Try again later, or open the routine link.": {
       "localizations": {
         "fr": {
@@ -11977,6 +12047,16 @@
         }
       }
     },
+    "Train and test other people, each with their own history.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entraîne et teste d'autres personnes, chacune avec son historique."
+          }
+        }
+      }
+    },
     "Trained on %lld of %lld tracked days, %lld of them fully.": {
       "localizations": {
         "fr": {
@@ -12417,6 +12497,16 @@
         }
       }
     },
+    "What's new": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveautés"
+          }
+        }
+      }
+    },
     "When the AI has written the code block, copy it and paste it here. You'll see the routine before it's saved.": {
       "localizations": {
         "fr": {
@@ -12513,6 +12603,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Explosé"
+          }
+        }
+      }
+    },
+    "Wrists, biceps, anything. Tap Other… when you pick a grip.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poignets, biceps, ce que tu veux. Touche Autre… en choisissant une prise."
           }
         }
       }
@@ -12687,6 +12787,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tes chiffres"
+          }
+        }
+      }
+    },
+    "Your own exercises": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes propres exercices"
           }
         }
       }

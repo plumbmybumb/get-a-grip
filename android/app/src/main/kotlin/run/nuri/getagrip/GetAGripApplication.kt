@@ -27,10 +27,12 @@ import run.nuri.getagrip.store.AndroidGaugeClientFactory
 import run.nuri.getagrip.store.DayClock
 import run.nuri.getagrip.store.DayClockReceiver
 import run.nuri.getagrip.store.DeviceStore
+import run.nuri.getagrip.store.ProfileID
 import run.nuri.getagrip.store.Profiles
 import run.nuri.getagrip.store.ReminderAlarms
 import run.nuri.getagrip.store.SettingsStore
 import run.nuri.getagrip.store.TemplateStore
+import run.nuri.getagrip.store.WhatsNew
 import run.nuri.getagrip.ui.history.ShareCache
 
 /// Process-wide setup lives here, the engine's string lookup included.
@@ -53,8 +55,11 @@ class GetAGripApplication : Application() {
 
     val clock: DayClock by lazy { DayClock() }
 
+    val whatsNew: WhatsNew by lazy { WhatsNew(settings) }
+
     /// Every person's database, store and feed, held for the PROCESS's life.
     val profiles: Profiles by lazy {
+        whatsNew.decide { getDatabasePath(ProfileID.own.databaseName).exists() }
         Profiles(this, clock, settings, reminders = AndroidAlarmScheduler(this, settings), scope = storeScope)
     }
 
@@ -69,6 +74,7 @@ class GetAGripApplication : Application() {
     fun startStores(intent: Intent?) {
         if (started) return
         started = true
+        whatsNew.follow(intent)
         ReminderAlarms.ensureChannel(this)
         // The session channel exists from launch, so the first Live Update has somewhere to
         // post; a notification to a missing channel is silently dropped.

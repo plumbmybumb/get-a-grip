@@ -14,9 +14,11 @@ enum ProfileStorage {
     /// ad-hoc-signed simulator builds strip the iCloud entitlements, so the CloudKit
     /// configuration throws there — the app must still work fully offline (sync is a
     /// bonus, never a requirement).
-    static func openOwn() -> (ModelContainer, StorageMode) {
+    static func openOwn(
+        _ configurations: [(configuration: ModelConfiguration, mode: StorageMode)] = ownConfigurations()
+    ) -> (ModelContainer, StorageMode) {
         var failure: (any Error)?
-        for (configuration, mode) in ownConfigurations() {
+        for (configuration, mode) in configurations {
             do {
                 return (try ModelContainer(for: schema, configurations: [configuration]), mode)
             } catch {
@@ -45,6 +47,11 @@ enum ProfileStorage {
             // row in Settings › About.
             (ModelConfiguration("Doigt", schema: schema, cloudKitDatabase: .none), .isolated),
         ]
+    }
+
+    /// Whether yours was already there. A look at the disk: nothing is opened or created.
+    static func exists(_ configurations: [(configuration: ModelConfiguration, mode: StorageMode)]) -> Bool {
+        Set(configurations.map(\.configuration.url.path)).contains { FileManager.default.fileExists(atPath: $0) }
     }
 
     /// An extra profile's database, in its own folder. Throws rather than falling back:

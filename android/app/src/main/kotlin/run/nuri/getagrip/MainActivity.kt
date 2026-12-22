@@ -21,6 +21,7 @@ import run.nuri.getagrip.store.DeviceStore
 import run.nuri.getagrip.store.LocalDayClock
 import run.nuri.getagrip.store.LocalDeviceStore
 import run.nuri.getagrip.store.LocalSettingsStore
+import run.nuri.getagrip.store.LocalWhatsNew
 import run.nuri.getagrip.store.NotificationPermissionGate
 import run.nuri.getagrip.store.PermissionGate
 import run.nuri.getagrip.store.Profiles
@@ -151,6 +152,7 @@ class MainActivity : ComponentActivity() {
                     LocalSettingsStore provides app.settings,
                     LocalDayClock provides clock,
                     LocalProfiles provides profiles,
+                    LocalWhatsNew provides app.whatsNew,
                 ) {
                     if (profiles.isOpening) return@CompositionLocalProvider
                     val world = profiles.active
