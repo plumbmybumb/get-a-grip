@@ -69,6 +69,7 @@ import run.nuri.getagrip.data.GetAGripDatabase
 import run.nuri.getagrip.data.MaxRecordEntity
 import run.nuri.getagrip.data.SessionTemplateEntity
 import run.nuri.getagrip.data.WorkoutLogEntity
+import run.nuri.getagrip.engine.CriticalForceHands
 import run.nuri.getagrip.engine.DayStamp
 import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.MaxSource
@@ -79,6 +80,7 @@ import run.nuri.getagrip.engine.RunnerEvent
 import run.nuri.getagrip.engine.SessionPlan
 import run.nuri.getagrip.engine.SetPlan
 import run.nuri.getagrip.engine.Side
+import run.nuri.getagrip.runner.CueSink
 import run.nuri.getagrip.runner.FinishedSessionDraft
 import run.nuri.getagrip.runner.FinishedSessionDraftStore
 import run.nuri.getagrip.runner.RunnerSession
@@ -90,6 +92,8 @@ import run.nuri.getagrip.store.Profiles
 import run.nuri.getagrip.store.ReminderAlarms
 import run.nuri.getagrip.store.settingsDataStore
 import run.nuri.getagrip.ui.builder.BuilderMode
+import run.nuri.getagrip.ui.criticalforce.CriticalForceSession
+import run.nuri.getagrip.ui.criticalforce.CriticalForceTestRequest
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -344,7 +348,7 @@ class ProfileMenuTests {
         row("Delete").performClick()
         assertEquals(added, application.profiles.active.id, "the first tap only opens the way to it")
         row("Me").assertDoesNotExist()
-        row("Delete").performClick()
+        row("Delete Alexandra").performClick()
         settleOn(ProfileID.own)
         compose.onNodeWithText("Morning").assertExists()
         compose.onNodeWithText("Alexandra deleted").assertIsDisplayed()
@@ -398,6 +402,21 @@ class ProfileMenuTests {
 
     @Test fun theNameFitsInLight() = everyScreen("light")
 
+    /// The red step takes as many lines as the name needs.
+    @Test @Config(qualifiers = "fr-w360dp-h640dp-notnight-xhdpi")
+    fun theRedStepFitsALongNameAtTheLargestText() {
+        RuntimeEnvironment.setFontScale(2f)
+        alexWasTraining()
+        launch()
+        val longest = "Maximilian-Alexander"
+        compose.runOnIdle { application.storeScope.launch { application.profiles.rename(alex, longest) } }
+        settle { application.profiles.name(alex) == longest }
+        openMenu()
+        row("Supprimer").performClick()
+        shot("large-text-fr", "3-menu-delete-long")
+        row("Supprimer $longest").assertIsDisplayed()
+    }
+
     @Test @Config(qualifiers = "fr-w360dp-h740dp-night-xhdpi")
     fun theNameFitsInFrenchInTheDark() = everyScreen("dark-fr", "Aujourd'hui", "Historique", "Tests", "Profils",
         "Ajouter un profil", "Supprimer")
@@ -426,7 +445,7 @@ class ProfileMenuTests {
         shot(folder, "2-menu-extra")
         row(delete).performClick()
         shot(folder, "3-menu-delete")
-        row(delete).performClick()
+        row("$delete Alex").performClick()
         settleOn(ProfileID.own)
         shot(folder, "4-deleted")
         compose.runOnIdle { application.storeScope.launch { application.profiles.undoDelete() } }
@@ -440,6 +459,7 @@ class ProfileMenuTests {
         show(ProfileID.own)
         shot(folder, "7-today-you")
         openMenu()
+        row(delete).assertDoesNotExist()
         shot(folder, "8-menu-you")
         row(name(ProfileID.own)).performClick()
         tab(history).performClick()
@@ -497,6 +517,37 @@ class ProfileMenuTests {
         assertEquals(1, bells())
         assertTrue(remindersOffered())
         assertTrue(logSaysReminders())
+    }
+
+    /// The screens that take a number or save one cover the tabs, and their names with them.
+    @Test fun theNameIsOnEveryScreenThatTakesANumber() {
+        alexWasTraining()
+        launch()
+        fun covers(): List<Int> {
+            val up = presentation()
+            fun saying(name: String, open: () -> Unit, close: () -> Unit): Int {
+                compose.runOnIdle(open)
+                compose.waitForIdle()
+                return count(name).also {
+                    compose.runOnIdle(close)
+                    compose.waitForIdle()
+                }
+            }
+            val measured = MeasureRequest(GripSpec(), Side.left)
+            return listOf(
+                saying("Alex", { up.measuring = measured }, { up.measuring = null }),
+                saying("Alex", { up.measuring = measured; up.liveMaxSession(measured).reviewing = true }, { up.measuring = null }),
+                saying("Alex", { up.editingMax = MaxEditRequest(GripSpec()) }, { up.editingMax = null }),
+                saying("Alex", {
+                    val scope = application.storeScope
+                    up.criticalForce = CriticalForceTestRequest(GripSpec(), CriticalForceHands.Single(Side.left), scope,
+                        newSession = { CriticalForceSession(scope, CueSink { }) })
+                }, { up.criticalForce = null }),
+            )
+        }
+        assertEquals(listOf(1, 1, 1, 1), covers())
+        show(ProfileID.own)
+        assertEquals(listOf(0, 0, 0, 0), covers())
     }
 
     /// Every way a file leaves History: all of it, one workout, the picture.
