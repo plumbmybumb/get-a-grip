@@ -282,7 +282,10 @@ fun RootTabView() {
     var building by presentation::building
     val builderMode = building
     if (builderMode != null) {
-        RoutineBuilderHost(mode = builderMode, onDone = { building = null })
+        RoutineBuilderHost(mode = builderMode, onDone = { saved ->
+            presentation.builtRoutine = saved
+            building = null
+        })
         return
     }
 
@@ -452,6 +455,7 @@ fun RootTabView() {
                     canPresentImport = !loggingSession && presentation.importing == null &&
                         LocalWhatsNew.current?.isUp != true,
                     canChangePerson = isFree,
+                    openAt = remember { presentation.builtRoutine.also { presentation.builtRoutine = null } },
                 )
                 Tab.History -> HistoryScreen(onLogSession = { loggingSession = true })
                 Tab.Maxes -> MaxesTabScreen(

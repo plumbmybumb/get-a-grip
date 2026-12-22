@@ -37,6 +37,8 @@ struct RoutineImportSheet: View {
     /// "Edit before adding": the presenter closes this sheet and opens the builder on the
     /// draft. nil hides the button.
     var onEdit: ((RoutineDraft) -> Void)?
+    /// The routine it became, for Today to turn to.
+    var onAdded: (UUID) -> Void
 
     @Environment(TemplateStore.self) private var templates
     @Environment(\.dismiss) private var dismiss
@@ -52,9 +54,10 @@ struct RoutineImportSheet: View {
     private let summary: RoutineSummary
 
     init(draft: RoutineDraft, origin: ImportOrigin = .shared,
-         onEdit: ((RoutineDraft) -> Void)? = nil) {
+         onEdit: ((RoutineDraft) -> Void)? = nil, onAdded: @escaping (UUID) -> Void = { _ in }) {
         self.origin = origin
         self.onEdit = onEdit
+        self.onAdded = onAdded
         // Normalized HERE so the preview shows what will land (default name, emptied
         // sets dropped, inheritance consolidated); previewing raw and saving
         // normalized is how a preview and its card disagree. Idempotent.
@@ -484,7 +487,7 @@ struct RoutineImportSheet: View {
 
     /// The new card appears on Today by itself (its list is a `@Query`).
     private func add() {
-        guard templates.importRoutine(draft) != nil else {
+        guard let added = templates.importRoutine(draft) else {
             // INLINE, and the store's copy is consumed: the global "Couldn't save"
             // alert watches the same field from the presenting view, and one rollback
             // stated twice reads as two.
@@ -493,6 +496,7 @@ struct RoutineImportSheet: View {
             return
         }
         saveFailed = false
+        onAdded(added.id)
         dismiss()
     }
 }

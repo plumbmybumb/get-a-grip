@@ -146,29 +146,16 @@ struct SecondaryGlassButton: View {
     var fullWidth = false
     var action: () -> Void
 
-    var body: some View {
-        Button(action: action) { Self.label(title: title, systemImage: systemImage, fullWidth: fullWidth) }
-            .buttonStyle(.glass)
-            .tint(tint)
-    }
-
-    /// What the button draws, for a menu that has to look like one.
-    static func label(title: String, systemImage: String? = nil, fullWidth: Bool = false) -> some View {
-        SecondaryActionLabel(title: title, systemImage: systemImage, fullWidth: fullWidth)
-    }
-}
-
-private struct SecondaryActionLabel: View {
-    let title: String
-    let systemImage: String?
-    let fullWidth: Bool
-
     @ScaledMetric(relativeTo: .headline) private var textSize: CGFloat = 17
 
     var body: some View {
-        ActionTitle(title: title, systemImage: systemImage, spacing: 6)
-            .font(.system(size: textSize, weight: .semibold))
-            .actionLabelLayout(minHeight: Metrics.fieldHeight, fullWidth: fullWidth)
+        Button(action: action) {
+            ActionTitle(title: title, systemImage: systemImage, spacing: 6)
+                .font(.system(size: textSize, weight: .semibold))
+                .actionLabelLayout(minHeight: Metrics.fieldHeight, fullWidth: fullWidth)
+        }
+        .buttonStyle(.glass)
+        .tint(tint)
     }
 }
 

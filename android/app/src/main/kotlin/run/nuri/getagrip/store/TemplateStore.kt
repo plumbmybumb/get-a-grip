@@ -711,15 +711,17 @@ class TemplateStore(
 
     // MARK: - Starting from somebody else's routines
 
-    /// Somebody else's routines as this person's own: all of them in one write, and only for
-    /// somebody with none, so a second tap adds nothing. New ids and reminders off, as in
-    /// `importRoutine`.
-    suspend fun startFrom(drafts: List<RoutineDraft>): Boolean = persistAndSync(maxesChanged = false) { writer ->
-        if (!writer.allRoutines().isNullOrEmpty()) return@persistAndSync
+    /// Somebody else's routines as this person's own, in one write. New ids, a name nobody
+    /// here has yet and reminders off, as in `importRoutine`.
+    suspend fun addCopies(drafts: List<RoutineDraft>): Boolean = persistAndSync(maxesChanged = false) { writer ->
+        val existing = writer.allRoutines().orEmpty()
+        val taken = existing.map { it.name }.toMutableSet()
+        val first = (existing.maxOfOrNull { it.sortIndex } ?: -1) + 1
         drafts.forEachIndexed { index, source ->
             val copy = RoutineDraft.copying(source)
-            val draft = copy.copy(plan = copy.plan.copy(name = source.plan.name), remindersEnabled = false)
-            writer.putRoutine(SessionTemplateEntity.from(draft = draft.normalized, sortIndex = index))
+            val name = uniqueName(source.plan.name, taken).also { taken += it }
+            val draft = copy.copy(plan = copy.plan.copy(name = name), remindersEnabled = false)
+            writer.putRoutine(SessionTemplateEntity.from(draft = draft.normalized, sortIndex = first + index))
         }
     }
 
@@ -795,8 +797,10 @@ class TemplateStore(
 
     /// The chooser rail shows names only, so two routines called "Copy of X" make one
     /// unpickable by sight. Suffixes count up from 2 — "Copy of X", "Copy of X 2".
-    private suspend fun uniqueName(wanted: String): String {
-        val taken = (gateway.allRoutines() ?: emptyList()).map { it.name }.toSet()
+    private suspend fun uniqueName(wanted: String): String =
+        uniqueName(wanted, (gateway.allRoutines() ?: emptyList()).map { it.name }.toSet())
+
+    private fun uniqueName(wanted: String, taken: Set<String>): String {
         if (!taken.contains(wanted)) return wanted
         var suffix = 2
         while (taken.contains("$wanted $suffix")) suffix += 1

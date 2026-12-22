@@ -3827,16 +3827,6 @@
         }
       }
     },
-    "Copy my routines": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copier mes routines"
-          }
-        }
-      }
-    },
     "Copy of %@": {
       "localizations": {
         "fr": {
@@ -3853,16 +3843,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copier des routines"
-          }
-        }
-      }
-    },
-    "Copy routines from %@": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copier les routines de %@"
           }
         }
       }

@@ -184,7 +184,7 @@ fun SessionSummaryScreen(
         }
         // This sibling reserves its own space; expanded details scroll above the actions.
         Column(
-            Modifier.fillMaxWidth()
+            Modifier.align(Alignment.CenterHorizontally).widthIn(max = Metrics.maxContentWidth)
                 .padding(horizontal = Metrics.hPadding, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -194,7 +194,6 @@ fun SessionSummaryScreen(
             }
             PrimaryButton(
                 title = if (outcome.didAnyWork) tr("Save and finish") else tr("Finish"),
-                modifier = Modifier.widthIn(max = Metrics.maxContentWidth),
             ) { finish(save = true) }
 
             if (!outcome.didAnyWork) {

@@ -827,21 +827,19 @@ final class TemplateStore {
         return all.filter { newest[$0.id] === $0 }.map(\.draft)
     }
 
-    /// Somebody else's routines as this person's own: all of them in one save, and only for
-    /// somebody with none, so a second tap adds nothing. New ids and reminders off, as in
-    /// `importRoutine`.
-    @discardableResult
-    func startFrom(_ drafts: [RoutineDraft]) -> Bool {
+    /// Somebody else's routines as this person's own, in one save. New ids, a name nobody
+    /// here has yet and reminders off, as in `importRoutine`.
+    func addCopies(of drafts: [RoutineDraft]) -> Bool {
         guard let existing = fetchRoutines() else {
             saveError = String(localized: "Couldn't load your routines, so the new one wasn't saved.")
             return false
         }
-        guard existing.isEmpty else { return false }
+        let first = (existing.map(\.sortIndex).max() ?? -1) + 1
         for (index, source) in drafts.enumerated() {
             var draft = RoutineDraft.copying(source)
-            draft.plan.name = source.plan.name
+            draft.plan.name = uniqueName(source.plan.name)
             draft.remindersEnabled = false
-            context.insert(SessionTemplate(draft: storable(draft), sortIndex: index))
+            context.insert(SessionTemplate(draft: storable(draft), sortIndex: first + index))
         }
         persistAndSync(maxesChanged: false)
         return saveError == nil

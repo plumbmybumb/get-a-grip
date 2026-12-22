@@ -3,6 +3,7 @@
 
 package run.nuri.getagrip.ui.share
 
+import java.util.UUID
 import run.nuri.getagrip.ui.units.WeightUnits
 
 import androidx.compose.foundation.layout.Arrangement
@@ -124,6 +125,8 @@ fun RoutineImportSheet(
     /// "Edit before adding": the presenter closes this sheet and opens the builder on the draft.
     /// null hides the button.
     onEdit: ((RoutineDraft) -> Unit)? = null,
+    /// The routine it became, for Today to turn to.
+    onAdded: (UUID) -> Unit = {},
     onClose: () -> Unit,
 ) {
     val palette = LocalGripPalette.current
@@ -207,8 +210,10 @@ fun RoutineImportSheet(
                 scope.launch {
                     try {
                         // The card appears on Today by itself: the routine list is store state.
-                        if (templates.importRoutine(draft) != null) {
+                        val added = templates.importRoutine(draft)
+                        if (added != null) {
                             saveFailed = false
+                            onAdded(added.id)
                             onClose()
                         } else {
                             // INLINE, and the store's copy is consumed: the global "Couldn't save" watches the same

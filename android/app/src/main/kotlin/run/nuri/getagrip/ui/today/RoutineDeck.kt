@@ -21,9 +21,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.platform.testTag
+import run.nuri.getagrip.ui.components.SecondaryButton
 import run.nuri.getagrip.ui.theme.InstrumentSurface as Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -315,8 +318,8 @@ fun EmptyRoutineCard(
     /// Null (previews) removes the row rather than drawing a dead one.
     onScan: (() -> Unit)? = null,
     onCreateWithAI: (() -> Unit)? = null,
-    /// "Copy routines", where somebody else here has any.
-    copy: @Composable () -> Unit = {},
+    /// Null where nobody else here has a routine to copy.
+    onCopy: (() -> Unit)? = null,
 ) {
     val palette = LocalGripPalette.current
     Surface(
@@ -349,7 +352,14 @@ fun EmptyRoutineCard(
 
             PrimaryButton(tr("Build my routine"), onClick = onBuild)
 
-            copy()
+            if (onCopy != null) {
+                SecondaryButton(
+                    tr("Copy routines"),
+                    icon = Icons.Outlined.ContentCopy,
+                    modifier = Modifier.fillMaxWidth().testTag("today.copyRoutines"),
+                    onClick = onCopy,
+                )
+            }
 
             if (onScan != null || onCreateWithAI != null) {
                 OtherWaysIn(tr("Scan a shared routine"), onScan, onCreateWithAI)

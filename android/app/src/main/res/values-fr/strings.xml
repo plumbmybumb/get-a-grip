@@ -388,10 +388,8 @@
     <string name="s_copied">Copié</string>
     <string name="s_copy">Copier</string>
     <string name="s_copy_instructions">Copier les instructions</string>
-    <string name="s_copy_my_routines">Copier mes routines</string>
     <string name="s_copy_of">Copie de %s</string>
     <string name="s_copy_routines">Copier des routines</string>
-    <string name="s_copy_routines_from">Copier les routines de %s</string>
     <string name="s_copy_the_diagnostics_to_the_clipboard">Copier les diagnostics dans le presse-papiers</string>
     <string name="s_copy_the_support_address_to_the_clipboard">Copier l\'adresse d\'assistance dans le presse-papiers</string>
     <string name="s_copy_the_whole_document_to_the_clipboard">Copier tout le document dans le presse-papiers</string>

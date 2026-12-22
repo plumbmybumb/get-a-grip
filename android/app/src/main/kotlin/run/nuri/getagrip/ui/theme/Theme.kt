@@ -10,6 +10,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 
@@ -22,10 +23,13 @@ fun GetAGripTheme(
     content: @Composable () -> Unit,
 ) {
     val palette = if (darkTheme) DarkPalette else LightPalette
+    // Chosen chips and slider tracks. Material's own is lavender, which nothing else here is.
+    val selected = palette.graphite.copy(alpha = 0.12f).compositeOver(palette.card)
     val scheme = if (darkTheme) {
         darkColorScheme(
             primary = palette.graphite, onPrimary = palette.graphiteInverse,
             secondary = palette.calm, onSecondary = palette.graphiteInverse,
+            secondaryContainer = selected, onSecondaryContainer = palette.inkPrimary,
             tertiary = palette.bleu, onTertiary = palette.graphiteInverse,
             error = palette.alarm, onError = palette.graphiteInverse,
             background = palette.field, onBackground = palette.inkPrimary,
@@ -40,6 +44,7 @@ fun GetAGripTheme(
         lightColorScheme(
             primary = palette.graphite, onPrimary = palette.graphiteInverse,
             secondary = palette.calm, onSecondary = palette.graphiteInverse,
+            secondaryContainer = selected, onSecondaryContainer = palette.inkPrimary,
             tertiary = palette.bleu, onTertiary = palette.graphiteInverse,
             error = palette.alarm, onError = palette.graphiteInverse,
             background = palette.field, onBackground = palette.inkPrimary,

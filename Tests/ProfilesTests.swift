@@ -122,25 +122,28 @@ final class ProfilesTests: XCTestCase {
     /// The copy is theirs alone: their own ids, no reminders, and yours untouched.
     func testSomebodyNewStartsFromTheRoutinesOfSomebodyWhoHasSome() throws {
         let profiles = launch()
-        XCTAssertEqual(profiles.peopleWithRoutines(), [], "nobody else is here")
+        XCTAssertTrue(profiles.routinesToCopy().isEmpty, "nobody else is here")
         let morning = try XCTUnwrap(own.templates.create(routine("Morning", reminding: true)))
         let evening = try XCTUnwrap(own.templates.create(routine("Evening")))
         profiles.add("Zoe")
         profiles.add("Alex")
-        XCTAssertEqual(profiles.peopleWithRoutines().map(\.id), [.own], "Zoe has none to give")
+        XCTAssertEqual(profiles.routinesToCopy().map(\.person.id), [.own], "Zoe has none to give")
+        let yours = try XCTUnwrap(profiles.routinesToCopy().first).routines
+        XCTAssertEqual(yours.map(\.plan.name), ["Morning", "Evening"], "in your order")
 
-        profiles.copyRoutines(from: .own)
-        profiles.copyRoutines(from: .own)
-        XCTAssertEqual(try routineNames(profiles.active).sorted(), ["Evening", "Morning"], "a second tap adds nothing")
-        let theirs = profiles.active.templates.routineDrafts()
-        XCTAssertEqual(theirs.map(\.plan.name), ["Morning", "Evening"], "in your order")
+        let alex = profiles.active.templates
+        XCTAssertTrue(alex.addCopies(of: [yours[1]]))
+        XCTAssertEqual(alex.routineDrafts().map(\.plan.name), ["Evening"], "only what was chosen")
+        XCTAssertTrue(alex.addCopies(of: yours))
+        let theirs = alex.routineDrafts()
+        XCTAssertEqual(theirs.map(\.plan.name), ["Evening", "Morning", "Evening 2"], "no two alike")
         XCTAssertTrue(theirs.allSatisfy { !$0.remindersEnabled })
         XCTAssertTrue(Set(theirs.compactMap(\.templateID)).isDisjoint(with: [morning.id, evening.id]))
-        XCTAssertEqual(theirs.map(\.plan.holdSeconds), own.templates.routineDrafts().map(\.plan.holdSeconds))
+        XCTAssertEqual(theirs.map(\.plan.holdSeconds), [yours[1], yours[0], yours[1]].map(\.plan.holdSeconds))
         XCTAssertEqual(own.templates.routineDrafts().map(\.remindersEnabled), [true, false], "yours keep theirs")
 
         profiles.show(profiles.people[1].id)
-        XCTAssertEqual(profiles.peopleWithRoutines().map(\.name), ["Me", "Alex"], "now there are two to choose from")
+        XCTAssertEqual(profiles.routinesToCopy().map(\.person.name), ["Me", "Alex"], "now there are two to choose from")
     }
 
     func testARenameIsKeptForYouAndForThem() {

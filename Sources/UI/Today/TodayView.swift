@@ -70,8 +70,9 @@ struct TodayView: View {
     @State private var shareFailed = false
     @State private var scanningRoutine = false
     @State private var scannedRoutine: String?
-    /// Who else has routines, for the card a person with none is shown.
-    @State private var routineSources: [Profiles.Person] = []
+    /// Whether anybody else has routines, for the card a person with none is shown.
+    @State private var canCopyRoutines = false
+    @State private var copyRequest: CopyRoutinesRequest?
     /// "Create with AI": the sheet is up, and the routine it read, held until it has gone.
     @State private var creatingWithAI = false
     @State private var agentReading: AgentRoutine.Reading?
@@ -90,7 +91,7 @@ struct TodayView: View {
     private var canPresentImport: Bool {
         builder == nil && running == nil
             && overview == nil && pendingOverviewEditID == nil
-            && !loggingSession && shareRequest == nil && !scanningRoutine && !creatingWithAI
+            && !loggingSession && shareRequest == nil && copyRequest == nil && !scanningRoutine && !creatingWithAI
             && !showingGauge && importPreview == nil && importError == nil
             && whatsNew?.isUp != true
     }
@@ -229,6 +230,7 @@ struct TodayView: View {
         .sheet(item: $shareRequest, onDismiss: { drainImportInbox() }) { request in
             RoutineShareSheet(request: request) { shareRequest = nil }
         }
+        .sheet(item: $copyRequest, onDismiss: { drainImportInbox() }) { CopyRoutinesSheet(request: $0) }
         .sheet(isPresented: $creatingWithAI, onDismiss: {
             // Same hand-off as a scan: into the inbox once this sheet is gone, so the
             // preview never stacks on top of it.
@@ -283,6 +285,9 @@ struct TodayView: View {
             RoutineImportSheet(draft: request.draft, origin: request.origin, onEdit: { draft in
                 importToEdit = draft
                 importPreview = nil
+            }, onAdded: { id in
+                chosenRoutineID = id
+                chosenOnDay = clock.today
             })
         }
         // Non-constant binding, same reason as the saveError alert in RootTabView; the
@@ -605,7 +610,13 @@ struct TodayView: View {
                     builder = .firstRun
                 }
 
-                if !routineSources.isEmpty { CopyRoutinesButton(people: routineSources) }
+                if canCopyRoutines {
+                    SecondaryGlassButton(title: String(localized: "Copy routines"),
+                                         systemImage: "square.on.square", fullWidth: true) {
+                        copyRequest = CopyRoutinesRequest(profiles.routinesToCopy())
+                    }
+                    .accessibilityIdentifier("today.copyRoutines")
+                }
 
                 otherWaysIn
 
@@ -618,7 +629,7 @@ struct TodayView: View {
             }
         }
         .matchedTransitionSource(id: "build-routine", in: zoom)
-        .onAppear { routineSources = profiles.peopleWithRoutines() }
+        .onAppear { canCopyRoutines = !profiles.routinesToCopy().isEmpty }
     }
 
     // MARK: - Bottom chrome

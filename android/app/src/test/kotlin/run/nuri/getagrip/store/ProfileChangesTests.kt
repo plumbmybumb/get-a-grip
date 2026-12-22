@@ -155,17 +155,21 @@ class ProfileChangesTests {
     /// The copy is theirs alone: their own ids, no reminders, and yours untouched.
     @Test fun somebodyNewStartsFromTheRoutinesOfSomebodyWhoHasSome() = runBlocking<Unit> {
         val run = Run().started()
-        assertEquals(emptyList(), run.profiles.peopleWithRoutines(), "nobody else is here")
+        assertEquals(emptyList(), run.profiles.routinesToCopy(), "nobody else is here")
         val morning = assertNotNull(run.profiles.own.templates.create(routine("Morning").copy(remindersEnabled = true)))
         val evening = assertNotNull(run.profiles.own.templates.create(routine("Evening").copy(remindersEnabled = false)))
         val zoe = run.add("Zoe")
         val alex = run.add("Alex")
-        assertEquals(listOf(ProfileID.own), run.profiles.peopleWithRoutines(), "Zoe has none to give")
+        val source = run.profiles.routinesToCopy().single()
+        assertEquals(ProfileID.own, source.id, "Zoe has none to give")
+        assertEquals(listOf("Morning", "Evening"), source.routines.map { it.plan.name }, "in your order")
 
-        assertTrue(run.profiles.copyRoutines(ProfileID.own))
-        run.profiles.copyRoutines(ProfileID.own)
+        assertTrue(alex.templates.addCopies(source.routines.takeLast(1)))
+        assertEquals(listOf("Evening"), alex.templates.routines.map { it.name }, "only what was chosen")
+        assertTrue(alex.templates.addCopies(source.routines))
+        assertEquals(listOf("Evening", "Morning", "Evening 2"), alex.templates.routines.map { it.name }, "no two alike")
+        assertNotNull(alex.templates.delete(alex.templates.routines.first()))
         val theirs = alex.templates.routines
-        assertEquals(listOf("Morning", "Evening"), theirs.map { it.name }, "in your order, and a second tap adds nothing")
         assertTrue(theirs.none { it.remindersEnabled })
         assertTrue(theirs.none { it.id == morning.id || it.id == evening.id })
         val yours = assertNotNull(run.profiles.own.gateway.allRoutines()).sortedBy { it.sortIndex }
@@ -173,7 +177,7 @@ class ProfileChangesTests {
         assertEquals(listOf(true, false), yours.map { it.remindersEnabled }, "yours keep theirs")
 
         run.show(zoe.id)
-        assertEquals(listOf(ProfileID.own, alex.id), run.profiles.peopleWithRoutines(), "now there are two to choose from")
+        assertEquals(listOf(ProfileID.own, alex.id), run.profiles.routinesToCopy().map { it.id }, "now there are two to choose from")
     }
 
     @Test fun namesLastAndSoDoesWhoWasOnScreen() = runBlocking<Unit> {

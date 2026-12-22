@@ -3,9 +3,11 @@
 
 package run.nuri.getagrip.ui.today
 
+import androidx.compose.runtime.produceState
 import run.nuri.getagrip.R
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.graphics.vector.ImageVector
+import run.nuri.getagrip.store.Profiles
 import run.nuri.getagrip.ui.l10n.LocalizedPattern
 import run.nuri.getagrip.ui.components.LocalFloatingTabBarInset
 import androidx.compose.foundation.layout.Arrangement
@@ -111,6 +113,8 @@ fun TodayScreen(
     canPresentImport: Boolean = true,
     /// Whether nothing is up that belongs to whoever is on screen — see `RootTabView`.
     canChangePerson: () -> Boolean = { true },
+    /// The routine to open on, when the builder has just saved one.
+    openAt: UUID? = null,
 ) {
     val palette = LocalGripPalette.current
     val templates = LocalTemplateStore.current
@@ -140,6 +144,12 @@ fun TodayScreen(
     var scannerError by remember { mutableStateOf<String?>(null) }
     /// "Create with AI" is up. Its routine reaches the inbox only once the sheet has gone.
     var creatingWithAI by rememberSaveable { mutableStateOf(false) }
+    val profiles = LocalProfiles.current
+    /// Whether anybody else has routines, for the card a person with none is shown.
+    val canCopyRoutines by produceState(false, profiles?.active?.id, routines.isEmpty()) {
+        value = routines.isEmpty() && profiles?.routinesToCopy().orEmpty().isNotEmpty()
+    }
+    var copyingFrom by remember { mutableStateOf<List<Profiles.RoutineSource>?>(null) }
     var overviewID by rememberSaveable { mutableStateOf<String?>(null) }
     val overview = routines.firstOrNull { it.id.toString() == overviewID }
 
@@ -148,7 +158,7 @@ fun TodayScreen(
     fun drainImportInbox() {
         if (!canPresentImport) return
         if (shareRequest != null || importPreview != null || importError != null || overviewID != null ||
-            creatingWithAI) return
+            creatingWithAI || copyingFrom != null) return
         val message = templates.claimPendingImportError()
         if (message != null) {
             importError = message
@@ -202,8 +212,8 @@ fun TodayScreen(
 
     /// Rung 1 of the selection rule: an explicit swipe made TODAY. Never persisted; "what meets
     /// you every time" is a promise about the primary, not yesterday's browsing.
-    var chosenRoutineID by remember { mutableStateOf<UUID?>(null) }
-    var chosenOnDay by remember { mutableStateOf<DayStamp?>(null) }
+    var chosenRoutineID by remember { mutableStateOf(openAt) }
+    var chosenOnDay by remember { mutableStateOf(clock.today.takeIf { openAt != null }) }
 
     // The day-scoped guard below IS the expiry: every read also checks `chosenOnDay == today`,
     // and clearing the pin in composition would write state during its own read.
@@ -252,7 +262,9 @@ fun TodayScreen(
                     // With no routine there is no card menu: these are the ONLY doors here.
                     onScan = startScan,
                     onCreateWithAI = { creatingWithAI = true },
-                    copy = { LocalProfiles.current?.let { CopyRoutinesButton(it) } },
+                    onCopy = if (canCopyRoutines) {
+                        { scope.launch { copyingFrom = profiles?.routinesToCopy()?.ifEmpty { null } } }
+                    } else null,
                 )
             } else {
                 // FULL-BLEED, so the neighbouring card peeks at the edge; the deck's own content padding
@@ -338,6 +350,13 @@ fun TodayScreen(
         }
     }
 
+    copyingFrom?.let { sources ->
+        CopyRoutinesSheet(sources) {
+            copyingFrom = null
+            drainImportInbox()
+        }
+    }
+
     if (creatingWithAI) {
         AgentRoutineSheet(
             onRoutine = { reading ->
@@ -364,6 +383,10 @@ fun TodayScreen(
                     val named = draft.copy(plan = draft.plan.copy(name = templates.plannedImportName(draft.plan.name)))
                     onEditImport(named)
                 }
+            },
+            onAdded = { id ->
+                chosenRoutineID = id
+                chosenOnDay = today
             },
         ) {
             importPreview = null

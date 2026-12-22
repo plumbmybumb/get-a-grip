@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import java.util.UUID
 import run.nuri.getagrip.engine.GripSpec
 import run.nuri.getagrip.engine.Side
 import run.nuri.getagrip.store.BackupExport
@@ -31,6 +32,9 @@ import run.nuri.getagrip.ui.maxes.NewMaxDraft
 internal class RootPresentation : ViewModel() {
     /// THE BUILDER IS A FULL-SCREEN COVER — which door it was opened through, or null.
     var building: BuilderMode? by mutableStateOf(null)
+
+    /// The routine the builder just saved, for Today to open at. Today takes it once.
+    var builtRoutine: UUID? = null
 
     var newMax: NewMaxDraft? by mutableStateOf(null)
     var editingMax: MaxEditRequest? by mutableStateOf(null)

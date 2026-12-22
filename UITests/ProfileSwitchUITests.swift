@@ -53,9 +53,9 @@ final class ProfileSwitchUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
-    /// Somebody new has your routines after one more tap, and yours have not moved.
-    func testSomebodyNewCopiesYourRoutinesInOneTap() {
-        let app = launch(["-seedRoutine"])
+    /// Somebody new takes only the routines they tick, and yours have not moved.
+    func testSomebodyNewCopiesOnlyTheRoutinesTheyTick() {
+        let app = launch(["-seedTwoRoutines"])
         defer { app.terminate() }
         XCTAssertTrue(menu(in: app).waitForExistence(timeout: 10))
         menu(in: app).tap()
@@ -65,12 +65,25 @@ final class ProfileSwitchUITests: XCTestCase {
         type("Alex", in: dialog, of: app)
         dialog.buttons["Save"].tap()
 
-        let copy = app.buttons["Copy my routines"]
+        let copy = app.buttons["today.copyRoutines"]
         XCTAssertTrue(copy.waitForExistence(timeout: 10))
         attachScreenshot(app, name: "copy-routines")
         copy.tap()
+        let first = app.buttons["copyRoutines.row.0"], second = app.buttons["copyRoutines.row.1"]
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["copyRoutines.copy"].isEnabled)
+        second.tap()
+        first.tap()
+        second.tap()
+        XCTAssertTrue(first.isSelected)
+        XCTAssertFalse(second.isSelected)
+        attachScreenshot(app, name: "copy-routines-picked")
+        app.buttons["copyRoutines.copy"].tap()
+
+        XCTAssertTrue(first.waitForNonExistence(timeout: 5))
         XCTAssertTrue(routineCard(yours, in: app).waitForExistence(timeout: 10))
         XCTAssertFalse(copy.exists)
+        XCTAssertFalse(routineCard("Max pulls", in: app).exists)
         XCTAssertEqual(menu(in: app).value as? String, "Alex")
         show("Me", in: app)
         XCTAssertTrue(routineCard(yours, in: app).waitForExistence(timeout: 10))
@@ -281,11 +294,11 @@ final class ProfileSwitchUITests: XCTestCase {
         let add = app.buttons["Add to my routines"]
         XCTAssertTrue(add.waitForExistence(timeout: 20))
         add.tap()
-        XCTAssertTrue(routineCard("Max day", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(routineCard("Max pulls", in: app).waitForExistence(timeout: 10))
         XCTAssertTrue(line(beginning: "Alex · ", in: app).exists)
         show("Me", in: app)
         XCTAssertTrue(routineCard(yours, in: app).waitForExistence(timeout: 10))
-        XCTAssertFalse(routineCard("Max day", in: app).exists)
+        XCTAssertFalse(routineCard("Max pulls", in: app).exists)
     }
 
     /// A real notification, tapped from outside the app with a cover open inside it: the

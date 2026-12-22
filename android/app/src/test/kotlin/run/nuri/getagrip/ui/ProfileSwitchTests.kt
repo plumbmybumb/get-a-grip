@@ -7,6 +7,9 @@ import android.Manifest
 import android.app.AlarmManager
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -124,16 +127,27 @@ class ProfileSwitchTests {
 
     private fun tab(name: String) = compose.onNode(hasText(name) and hasClickAction())
 
-    @Test fun somebodyNewCopiesYourRoutinesInOneTap() {
+    @Test fun somebodyNewCopiesOnlyTheRoutinesTheyTick() {
+        compose.runOnIdle { application.storeScope.launch { application.templates.create(routine("Evening").draft) } }
+        settle { application.templates.routines.size == 2 }
         compose.onNodeWithTag("today.copyRoutines").assertDoesNotExist()
         show(friend)
         settle { compose.onAllNodesWithTag("today.copyRoutines").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Copy my routines").performScrollTo().performClick()
+        compose.onNodeWithTag("today.copyRoutines").performScrollTo().performClick()
+        settle { compose.onAllNodesWithTag("copyRoutines.row.1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("copyRoutines.copy").assertIsNotEnabled()
+        compose.onNodeWithTag("copyRoutines.row.1").performClick()
+        compose.onNodeWithTag("copyRoutines.row.0").performClick()
+        compose.onNodeWithTag("copyRoutines.row.1").performClick().assertIsOff()
+        compose.onNodeWithTag("copyRoutines.row.0").assertIsOn()
+        compose.onNodeWithTag("copyRoutines.copy").performClick()
         settle { application.profiles.active.templates.routines.isNotEmpty() }
+        settle { compose.onAllNodesWithTag("copyRoutines.copy").fetchSemanticsNodes().isEmpty() }
+        assertEquals(listOf("Morning"), application.profiles.active.templates.routines.map { it.name })
         compose.onNodeWithText("Morning").assertExists()
         compose.onNodeWithTag("today.copyRoutines").assertDoesNotExist()
         assertFalse(application.profiles.active.templates.routines.single().remindersEnabled)
-        assertTrue(application.templates.routines.single().remindersEnabled)
+        assertEquals(2, application.templates.routines.size, "yours have not moved")
     }
 
     @Test fun eachPersonHasTheirOwnAppAndTheirOwnPlaceInIt() {

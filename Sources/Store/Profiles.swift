@@ -216,20 +216,19 @@ final class Profiles {
 
     // MARK: - Starting from somebody else's routines
 
-    /// Who has routines that whoever is on screen could start from. Asked only by a Today
-    /// with none on it, because it opens everybody. Somebody who cannot be opened is left
-    /// out: nobody asked for them.
-    func peopleWithRoutines() -> [Person] {
-        people.filter { person in
-            person.id != active.id && !((try? profile(person.id))?.templates.routineDrafts() ?? []).isEmpty
-        }
+    struct RoutineSource {
+        let person: Person
+        let routines: [RoutineDraft]
     }
 
-    /// Their routines, for whoever is on screen. Theirs stay as they are, and nothing else
-    /// of theirs comes along: no sessions, no maxes.
-    func copyRoutines(from id: Profile.ID) {
-        guard id != active.id, let source = try? profile(id) else { return }
-        active.templates.startFrom(source.templates.routineDrafts())
+    /// Everybody else's routines, for whoever is on screen to start from. Asked only by a
+    /// Today with none on it, because it opens everybody. Somebody with none is left out, and
+    /// so is somebody who cannot be opened: nobody asked for them.
+    func routinesToCopy() -> [RoutineSource] {
+        people.filter { $0.id != active.id }.compactMap { person in
+            let routines = (try? profile(person.id))?.templates.routineDrafts() ?? []
+            return routines.isEmpty ? nil : RoutineSource(person: person, routines: routines)
+        }
     }
 
     // MARK: - Deleting somebody

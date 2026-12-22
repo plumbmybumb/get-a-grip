@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import run.nuri.getagrip.data.GetAGripDatabase
 import run.nuri.getagrip.engine.L10n
+import run.nuri.getagrip.engine.RoutineDraft
 import run.nuri.getagrip.engine.RoutineShare
 import run.nuri.getagrip.runner.FinishedSessionDraftStore
 import java.io.File
@@ -223,21 +224,16 @@ class Profiles(
 
     // MARK: - Starting from somebody else's routines
 
-    /// Who has routines that whoever is on screen could start from. Asked only by a Today
-    /// with none on it, because it opens everybody. Somebody who cannot be read is left out:
-    /// nobody asked for them.
-    suspend fun peopleWithRoutines(): List<ProfileID> =
-        people.filter { it != active.id && !world(it).gateway.allRoutines().isNullOrEmpty() }
+    data class RoutineSource(val id: ProfileID, val name: String, val routines: List<RoutineDraft>)
 
-    /// Their routines, for whoever is on screen. Theirs stay as they are, and nothing else of
-    /// theirs comes along: no sessions, no maxes.
-    suspend fun copyRoutines(from: ProfileID): Boolean {
-        val target = active
-        return outliving {
-            val theirs = world(from).gateway.allRoutines().orEmpty()
-            from != target.id && target.templates.startFrom(theirs.map { it.draft })
+    /// Everybody else's routines, for whoever is on screen to start from. Asked only by a
+    /// Today with none on it, because it opens everybody. Somebody with none is left out, and
+    /// so is somebody who cannot be read: nobody asked for them.
+    suspend fun routinesToCopy(): List<RoutineSource> =
+        people.filter { it != active.id }.mapNotNull { id ->
+            val routines = world(id).gateway.allRoutines().orEmpty().map { it.draft }
+            if (routines.isEmpty()) null else RoutineSource(id, name(id), routines)
         }
-    }
 
     // MARK: - Deleting somebody
     //
