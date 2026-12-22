@@ -328,9 +328,9 @@ enum PlanMath {
     }
 
     /// The edge, only when every set agrees on one. nil → the meta line omits it rather
-    /// than naming one of several.
+    /// than naming one of several. A custom exercise has no edge and no say in it.
     static func sharedEdgeMM(_ plan: SessionPlan) -> Int? {
-        let edges = plan.executable.sets.map(\.grip.edgeMM)
+        let edges = plan.executable.sets.filter { !$0.grip.position.isExercise }.map(\.grip.edgeMM)
         guard let first = edges.first, edges.allSatisfy({ $0 == first }) else { return nil }
         return first
     }

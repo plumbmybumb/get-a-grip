@@ -74,7 +74,15 @@ object RoutineShare {
     /// Bumped only when the ENVELOPE changes shape; a new `SessionPlan` field does not
     /// need it, since the plan decoder tolerates unknown keys. A bump means "an older
     /// build cannot read this at all".
-    const val currentVersion = 1
+    ///
+    /// 2 = a set holds an exercise somebody named. Builds from before that refuse the name,
+    /// and "update the app" is truer than "damaged".
+    const val currentVersion = 2
+
+    /// The version a plan is written as: the OLDEST that can read it, so a routine without
+    /// an exercise still makes the code every build in use can open.
+    fun version(plan: SessionPlan): Int =
+        if (plan.sets.any { it.grip.position.isExercise }) 2 else 1
 
     // MARK: - Out
 
@@ -93,7 +101,7 @@ object RoutineShare {
         if (!hasWireSafeStrings(plan)) return null
         plan = plan.copy(name = sanitizedName(plan.name))
         val envelope = Envelope(
-            v = currentVersion,
+            v = version(plan),
             plan = plan,
             sessionsPerDay = draft.sessionsPerDay,
             isOnDemand = draft.isOnDemand,
@@ -329,18 +337,7 @@ object RoutineShare {
     /// never cut through one. The trim is Foundation's set (`FoundationWhitespace`), not
     /// Kotlin's `trim()`, which would leave a ZERO WIDTH SPACE that iOS removes.
     fun sanitizedName(name: String): String {
-        val cleaned = StringBuilder(name.length)
-        var index = 0
-        while (index < name.length) {
-            val scalar = name.codePointAt(index)
-            index += Character.charCount(scalar)
-            when (scalar) {
-                0x061C, 0x200E, 0x200F, in 0x202A..0x202E, in 0x2066..0x2069 -> Unit
-                in 0x00..0x1F, in 0x7F..0x9F, 0x2028, 0x2029 -> cleaned.append(' ')
-                else -> cleaned.appendCodePoint(scalar)
-            }
-        }
-        val trimmed = FoundationWhitespace.trimmed(cleaned.toString())
+        val trimmed = FoundationWhitespace.trimmed(singleLine(name))
         val capped = if (trimmed.codePointCount(0, trimmed.length) <= maxNameScalars) {
             trimmed
         } else {
@@ -349,16 +346,39 @@ object RoutineShare {
         return FoundationWhitespace.trimmed(capped)
     }
 
+    /// The first two of those rules, with nothing trimmed or capped yet. An exercise's
+    /// name (`ExerciseName`) starts from the same text.
+    fun singleLine(text: String): String {
+        val cleaned = StringBuilder(text.length)
+        var index = 0
+        while (index < text.length) {
+            val scalar = text.codePointAt(index)
+            index += Character.charCount(scalar)
+            when (scalar) {
+                0x061C, 0x200E, 0x200F, in 0x202A..0x202E, in 0x2066..0x2069 -> Unit
+                in 0x00..0x1F, in 0x7F..0x9F, 0x2028, 0x2029 -> cleaned.append(' ')
+                else -> cleaned.appendCodePoint(scalar)
+            }
+        }
+        return cleaned.toString()
+    }
+
     /// Every string the plan decoder keeps verbatim, checked as a vocabulary word. The
     /// name is cleaned instead (`sanitizedName`); fingers and hands decode into closed
     /// types and keep nothing of what arrived.
     private fun hasWireSafeStrings(plan: SessionPlan): Boolean {
         if (plan.targetBasisRaw?.let { isWireToken(it) } == false) return false
         return plan.sets.all { set ->
-            isWireToken(set.grip.position.rawValue) &&
+            isWirePosition(set.grip.position) &&
                 set.targetBasisRaw?.let { isWireToken(it) } != false
         }
     }
+
+    /// A vocabulary word, or an exercise whose name is already exactly what
+    /// `ExerciseName` would have kept of it. An unclean one is refused rather than cleaned:
+    /// no build of this app writes it, and cleaning would hide that it arrived.
+    fun isWirePosition(position: GripPosition): Boolean =
+        if (position.isExercise) position.hasCleanName else isWireToken(position.rawValue)
 
     /// `^[A-Za-z][A-Za-z0-9]{0,31}$` — an ASCII letter followed by at most 31 ASCII
     /// letters or digits: the shape of every position and basis this app has ever written
