@@ -347,17 +347,18 @@ final class BackupTransferTests: XCTestCase {
 
     func testAnImportIntoSomebodyElseReachesNobodyElse() async throws {
         let (mine, theirs) = (try you(), try somebody())
-        XCTAssertNotNil(mine.templates.create(RoutineDraft.starter))
+        let routine = try XCTUnwrap(mine.templates.create(RoutineDraft.starter))
+        // Your own plan arrives when it arrives, which on a busy machine is not at once.
+        try await waitUntil { self.reminders.plans.last?.map(\.id) == [routine.id] }
         let before = try await contents(mine)
-        try await Task.sleep(for: .milliseconds(50))
-        let plans = reminders.plans.count
         try await bring(file(BackupSample.rows), into: theirs)
         let after = try await contents(mine)
         XCTAssertEqual(after, before)
         XCTAssertEqual(try ModelContext(theirs.container).fetchCount(FetchDescriptor<WorkoutLog>()), 2)
         XCTAssertFalse(try ModelContext(theirs.container).fetch(FetchDescriptor<SessionTemplate>()).contains(where: \.remindersEnabled))
         try await Task.sleep(for: .milliseconds(50))
-        XCTAssertEqual(reminders.plans.count, plans, "only yours are ever planned")
+        XCTAssertEqual(reminders.plans.last?.map(\.id), [routine.id])
+        XCTAssertTrue(reminders.plans.flatMap { $0 }.allSatisfy { $0.id == routine.id }, "only yours are ever planned")
     }
 
     /// Rows that came in are rows like any other, and the same file has no say over what was
