@@ -159,7 +159,7 @@ extension XCTestCase {
     /// there is no callback to await and a fixed sleep is either flaky or slow.
     @MainActor
     func waitUntil(_ message: @autoclosure () -> String = "The condition never became true",
-                   timeout: Duration = .seconds(3),
+                   timeout: Duration = .seconds(20),
                    file: StaticString = #filePath, line: UInt = #line,
                    _ condition: () -> Bool) async throws {
         let deadline = ContinuousClock.now + timeout

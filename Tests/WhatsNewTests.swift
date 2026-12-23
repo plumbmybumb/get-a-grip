@@ -130,7 +130,7 @@ final class WhatsNewTests: XCTestCase {
         taps.opened(notification: ReminderPlanner.identifier(routine: UUID(), slot: ReminderTime(hour: 7, minute: 30)))
         _ = try host(whatsNew, taps, profiles: profiles)
         try await clearTheHostApp()
-        try await waitUntil(timeout: .seconds(6)) { whatsNew.isUp }
+        try await waitUntil { whatsNew.isUp }
         XCTAssertFalse(taps.isPending)
         XCTAssertEqual(profiles.active.id, .own, "and it is over your Today that it is told")
     }

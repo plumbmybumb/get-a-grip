@@ -78,8 +78,7 @@ final class RunnerSessionDisplayTests: XCTestCase {
         defer { session.end() }
         let screen = session.snapshot
         let initial = try XCTUnwrap(session.phaseRemainingFraction)
-        try await Task.sleep(for: .milliseconds(250))
-        XCTAssertLessThan(try XCTUnwrap(session.phaseRemainingFraction), initial)
+        try await waitUntil { (session.phaseRemainingFraction ?? 1) < initial }
         XCTAssertEqual(session.snapshot, screen,
                        "Subsecond timer motion must stay outside the whole-screen snapshot")
     }
@@ -177,9 +176,7 @@ final class RunnerSessionDisplayTests: XCTestCase {
         session.startIfReady(cause: .initial)
 
         // The session's own 100 ms ticker drives `secondsShown`; let it bank real time.
-        try await Task.sleep(for: .milliseconds(1200))
-        let running = session.snapshot.secondsShown
-        XCTAssertLessThan(running, 10, "the hold has started counting down")
+        try await waitUntil("the hold has started counting down") { session.snapshot.secondsShown < 10 }
 
         session.send(.pause)
         let atPause = session.snapshot.secondsShown

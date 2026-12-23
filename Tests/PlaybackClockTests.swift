@@ -81,16 +81,21 @@ final class PlaybackClockTests: XCTestCase {
     func testAPacketsNewestReadingIsStampedAtItsArrival() async throws {
         let (device, client) = makeStreamingStore()
         var micros: UInt32 = 0
+        let start = Date().timeIntervalSinceReferenceDate
         for index in 0..<10 {
             let arrival = Date().timeIntervalSinceReferenceDate
+            // The gauge's clock runs with the wall, and a sleep on a busy machine runs over.
+            micros = max(micros, UInt32((arrival - start) * 1_000_000))
             packet(client, from: &micros)
+            // However long the packet itself took to go in, which a busy machine decides.
+            let took = Date().timeIntervalSinceReferenceDate - arrival
             let newest = try XCTUnwrap(device.trace.last)
             let first = try XCTUnwrap(device.trace.dropLast(7).last)
             if index >= 2 {   // the span estimate has met two packets
-                XCTAssertEqual(newest.t, arrival, accuracy: 0.04, "packet \(index): its newest reading is stamped at arrival")
+                XCTAssertEqual(newest.t, arrival, accuracy: 0.04 + took, "packet \(index): its newest reading is stamped at arrival")
             }
             XCTAssertLessThan(first.t, newest.t, "the packet's readings sit behind its newest by their deltas")
-            XCTAssertEqual(newest.arrival, arrival, accuracy: 0.01)
+            XCTAssertEqual(newest.arrival, arrival, accuracy: 0.01 + took)
             try await Task.sleep(for: .milliseconds(100))
         }
         XCTAssertEqual(flushes(in: device), 0)

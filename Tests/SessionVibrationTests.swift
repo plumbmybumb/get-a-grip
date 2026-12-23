@@ -101,7 +101,8 @@ final class SessionVibrationTests: XCTestCase {
                                         cues: CuePlayer { _ in asked += 1 }, draftStore: nil)
             try host(RunnerView(template: template, timerOnly: true, previewSession: session), device: device)
             session.begin()
-            try await waitUntil(timeout: .seconds(20)) { session.isFinished }
+            try await waitUntil { session.isFinished }
+            if vibration { try await waitUntil { generators.asked == [.impact, .selection] } }
             try await Task.sleep(for: .milliseconds(300))
             XCTAssertEqual(asked > 0, vibration)
             XCTAssertEqual(generators.asked, vibration ? [.impact, .selection] : [])
@@ -120,6 +121,7 @@ final class SessionVibrationTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(300))
             visit.start(device: device)
             XCTAssertEqual(visit.armings, 1)
+            if vibration { try await waitUntil { generators.asked == [.impact] } }
             try await Task.sleep(for: .milliseconds(300))
             XCTAssertEqual(generators.asked, vibration ? [.impact] : [])
         }
@@ -142,6 +144,7 @@ final class SessionVibrationTests: XCTestCase {
                 }
                 try await Task.sleep(for: .milliseconds(100))
             }
+            if vibration { try await waitUntil { generators.asked == [.notification] } }
             XCTAssertEqual(generators.asked, vibration ? [.notification] : [])
         }
     }

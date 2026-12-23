@@ -26,7 +26,10 @@ final class MockProgressorClientTests: XCTestCase {
         XCTAssertEqual(samples[next].kg, 0, accuracy: 1e-9,
                        "Taring twice against one raw load must still mean zero")
         XCTAssertEqual(samples[next].deviceMicros, 0, "A real stream re-kick may reset the device epoch")
-        for (index, sample) in samples.enumerated() { XCTAssertEqual(sample.isBatchStart, index % 8 == 0) }
+        // A late wake hands over several batches as one packet, marked once.
+        for (index, sample) in samples.enumerated() where sample.isBatchStart { XCTAssertEqual(index % 8, 0) }
+        XCTAssertTrue(samples[0].isBatchStart)
+        XCTAssertTrue(samples[next].isBatchStart)
     }
 
     func testSecondSessionStartsUnloadedAfterEndingOnTheLoadedProfile() async throws {

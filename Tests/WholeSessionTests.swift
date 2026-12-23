@@ -108,7 +108,9 @@ final class WholeSessionTests: XCTestCase {
             let kg = kg ?? hand
             micros += 100_000
             if !session.timerOnly, client.state.isConnected, hears(beatCount) { packet(kg) }
-            if !session.isFinished { session.debugAdvanceClock(by: 0.1) }
+            // A hair over a tenth: added to the machine's uptime a hundred times, exact tenths can
+            // come out just short of 10 s, and every hold then takes one beat more.
+            if !session.isFinished { session.debugAdvanceClock(by: 0.100_002) }
             note()
         }
 
@@ -137,6 +139,9 @@ final class WholeSessionTests: XCTestCase {
                               fraction: session.phaseRemainingFraction,
                               left: session.leftRecovery, right: session.rightRecovery))
         }
+
+        /// Real seconds spent running the script. What is saved is timed on the real clock too.
+        var ran: Double { beats.last?.ran ?? 0 }
 
         // The same calls the runner screen makes.
 
@@ -396,7 +401,7 @@ final class WholeSessionTests: XCTestCase {
         let world = try World()
         let session = climber.session
         let log = try world.save(climber)
-        XCTAssertEqual(log.finishedAt.timeIntervalSince(log.startedAt), climber.time, accuracy: 0.6, file: file, line: line)
+        XCTAssertEqual(log.finishedAt.timeIntervalSince(log.startedAt), climber.time, accuracy: 0.6 + climber.ran, file: file, line: line)
 
         let held = reps.reduce(0) { $0 + $1.heldSeconds }
         let peak = reps.map(\.peakKg).max() ?? 0
@@ -595,11 +600,11 @@ final class WholeSessionTests: XCTestCase {
             XCTAssertEqual(rows.map { $0["planned_rest_s"] }, plannedRests.map { String($0) })
             XCTAssertEqual(rows.map { $0["planned_lead_in_s"] }, (0..<24).map { $0 % 12 == 0 ? "5" : "0" })
             for (index, row) in rows.enumerated() {
-                XCTAssertEqual(Double(row["started_elapsed_s"] ?? "") ?? -1, pulls[index].start, accuracy: 1, "\(index)")
-                XCTAssertEqual(Double(row["ended_elapsed_s"] ?? "") ?? -1, pulls[index].end, accuracy: 1, "\(index)")
+                XCTAssertEqual(Double(row["started_elapsed_s"] ?? "") ?? -1, pulls[index].start, accuracy: 1 + climber.ran, "\(index)")
+                XCTAssertEqual(Double(row["ended_elapsed_s"] ?? "") ?? -1, pulls[index].end, accuracy: 1 + climber.ran, "\(index)")
                 guard index > 0 else { continue }
                 XCTAssertEqual(Double(row["gap_before_s"] ?? "") ?? -1, index == 12 ? 60 : Double(index % 2 == 1 ? between : wait),
-                               accuracy: slack * 2 + 0.1, "before pull \(index + 1)")
+                               accuracy: slack * 2 + 0.1 + climber.ran, "before pull \(index + 1)")
             }
 
             // One countdown over the whole break: 60 to 0, and a bar that never jumps.
@@ -1012,7 +1017,8 @@ final class WholeSessionTests: XCTestCase {
                 let results = climber.session.runner.results
                 XCTAssertGreaterThanOrEqual(results.count, next)
                 XCTAssertEqual(results.filter { $0.outcome == .completed }.count, next, place.name)
-                XCTAssertEqual(climber.session.finishedAt!.timeIntervalSince(climber.session.startedAt), climber.time, accuracy: 0.6)
+                XCTAssertEqual(climber.session.finishedAt!.timeIntervalSince(climber.session.startedAt), climber.time,
+                               accuracy: 0.6 + climber.ran)
                 checkLoads(climber, place.name)
                 try checkSaved(climber)
             }

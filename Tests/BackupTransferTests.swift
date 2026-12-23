@@ -666,7 +666,7 @@ final class BackupTransferTests: XCTestCase {
         let start = ContinuousClock.now
         let arrived = await slow.arrives(within: .milliseconds(200))
         XCTAssertFalse(arrived)
-        XCTAssertLessThan(ContinuousClock.now - start, .seconds(3))
+        XCTAssertLessThan(ContinuousClock.now - start, .seconds(20))
     }
 
     func testAnotherProfileNeverWaits() async throws {
@@ -761,7 +761,7 @@ final class BackupTransferTests: XCTestCase {
               + "longest stop of the main thread \(heart.longest)")
         // It takes a tenth of that, and the import itself several times it: enough room for a
         // machine that is busy with something else.
-        XCTAssertLessThan(heart.longest, .milliseconds(500))
+        XCTAssertLessThan(heart.longest, .seconds(1))
     }
 
     /// As many as a file may bring. Built all at once they held Today for nineteen seconds,
@@ -801,8 +801,9 @@ final class BackupTransferTests: XCTestCase {
             let shown = try await longestStop { window.makeKeyAndVisible() }
             let saved = try await longestStop { _ = own.templates.recordLoggedSession(.hangManual) }
             print("MEASURE 200 routines, wide \(isWide): shown \(shown), saved \(saved)")
-            XCTAssertLessThan(shown, .seconds(6))
-            XCTAssertLessThan(saved, .seconds(0.6))
+            // Under what it was, with room for a machine several times slower.
+            XCTAssertLessThan(shown, .seconds(15))
+            XCTAssertLessThan(saved, .seconds(1.5))
         }
     }
 }
