@@ -263,7 +263,8 @@ struct ValueRow: View {
     private var ladderTitle: some View {
         if let titleMenu {
             Menu {
-                Picker(title, selection: Binding(get: { title }, set: titleMenu.choose)) {
+                // A closure, not `set: titleMenu.choose`: Xcode 26.6 crashes converting the function.
+                Picker(title, selection: Binding(get: { title }, set: { titleMenu.choose($0) })) {
                     ForEach(titleMenu.choices, id: \.self) { Text($0).tag($0) }
                 }
                 .pickerStyle(.inline)
