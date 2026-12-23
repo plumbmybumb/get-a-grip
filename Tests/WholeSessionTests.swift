@@ -589,8 +589,10 @@ final class WholeSessionTests: XCTestCase {
             // The file's own clock: what was asked between two pulls, and what went by.
             let world = try World()
             let rows = try world.csv(world.save(climber), .pulls).filter { $0["record"] == "pull" }
-            XCTAssertEqual(rows.map { $0["planned_rest_s"] },
-                           [60, 0].flatMap { last in Array(repeating: [between, wait], count: 6).flatMap { $0 }.dropLast() + [last] }.map(String.init))
+            // In steps: as one expression this is more than Xcode 26.6 will type-check.
+            let withinSet: [Int] = (0..<11).map { $0 % 2 == 0 ? between : wait }
+            let plannedRests: [Int] = withinSet + [60] + withinSet + [0]
+            XCTAssertEqual(rows.map { $0["planned_rest_s"] }, plannedRests.map { String($0) })
             XCTAssertEqual(rows.map { $0["planned_lead_in_s"] }, (0..<24).map { $0 % 12 == 0 ? "5" : "0" })
             for (index, row) in rows.enumerated() {
                 XCTAssertEqual(Double(row["started_elapsed_s"] ?? "") ?? -1, pulls[index].start, accuracy: 1, "\(index)")
