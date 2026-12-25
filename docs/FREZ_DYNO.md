@@ -1,7 +1,7 @@
 # Frez Dyno
 
-Status: implemented on both platforms from Frez's published Dyno API. **Unverified on
-hardware** until a Dyno has pulled on this app; the gauge picker says so.
+Status: implemented on both platforms from Frez's published Dyno API, and marked tested on
+hardware since 1.4.0 (4 October 2026).
 
 ## What is different about this gauge
 
